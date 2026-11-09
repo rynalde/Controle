@@ -1,0 +1,58 @@
+<section id="roteiro">
+  <div class="sec-head"><span class="sec-num">01</span><h2>O roteiro das fases</h2></div>
+  <p class="sub">Tudo o que as três fases pedem, na ordem em que vamos fazer.</p>
+  <p>As três fases são as atividades da Avaliação da Unidade 3 (período 2025.1). Cada linha abaixo é uma entrega. A coluna da direita diz o que você precisa entender antes de fazer aquele item, e esse é o assunto das próximas seções do caderno.</p>
+  <div class="warn">
+    <span class="tag">Atenção</span>
+    <p>Os números dos PDFs são de um levitador <em>de exemplo</em> (com sensor ultrassônico). O nosso usa sensor ToF e ainda não foi medido. Vamos fazer tudo primeiro com os números do curso, para conferir com a solução, e depois repetir com os números do nosso equipamento.</p>
+  </div>
+
+  <h3>Fase 1 · Modelagem</h3>
+  <p>Escrever as equações que descrevem o sistema e colocá-las nas três formas que a engenharia de controle usa.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Entrega</th><th>Estado</th><th>O que aprender antes</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#motor">Modelo do atuador (motor CC do ventilador)</a></td><td><span class="status doing">escrito, revisar</span></td><td>Lei de Ohm, torque, equação diferencial de 1ª ordem</td></tr>
+        <tr><td>Modelo do processo (forças na bola: peso e arrasto)</td><td><span class="status doing">escrito, revisar</span></td><td>2ª lei de Newton, força de arrasto</td></tr>
+        <tr><td>Linearização por série de Taylor</td><td><span class="status doing">escrito, revisar</span></td><td>Derivada, reta tangente, ponto de equilíbrio</td></tr>
+        <tr><td>Documento do projeto (título, resumo, introdução, modelo, funções de transferência)</td><td><span class="status todo">a fazer</span></td><td>Estrutura de relatório técnico</td></tr>
+        <tr><td>Função de transferência da planta</td><td><span class="status doing">escrito, revisar</span></td><td>Transformada de Laplace, polos e zeros</td></tr>
+        <tr><td>Função de transferência no domínio da frequência</td><td><span class="status doing">escrito, revisar</span></td><td>Números complexos, \(s = j\omega\)</td></tr>
+        <tr><td>Representação em espaço de estados</td><td><span class="status doing">escrito, revisar</span></td><td>Matrizes, estados (o massa-mola do outro caderno ajuda)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Fase 2 · Análise da dinâmica</h3>
+  <p>Descobrir como o sistema se comporta sozinho (malha aberta) e com a realimentação mais simples possível (malha fechada com ganho 1).</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Entrega</th><th>Estado</th><th>O que aprender antes</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#degrau">Resposta ao degrau e ao impulso em malha aberta</a></td><td><span class="status doing">escrito, revisar</span></td><td>Sinais de teste, simulação em Python</td></tr>
+        <tr><td><a href="#lgr">Mapa de polos e zeros</a></td><td><span class="status doing">escrito, revisar</span></td><td>Plano \(s\), estabilidade</td></tr>
+        <tr><td><a href="#lgr">Lugar das raízes</a></td><td><span class="status doing">escrito, revisar</span></td><td>Como os polos andam quando o ganho muda</td></tr>
+        <tr><td>Diagrama de Bode</td><td><span class="status todo">a fazer</span></td><td>Decibéis, fase, margens de ganho e de fase</td></tr>
+        <tr><td>Avaliação dos resultados</td><td><span class="status todo">a fazer</span></td><td>Juntar tudo numa conclusão</td></tr>
+        <tr><td>Itens 1 a 5 em malha fechada, realimentação unitária, \(K_p = 1\)</td><td><span class="status todo">a fazer</span></td><td>Realimentação, tempo de subida, sobressinal, acomodação</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Fase 3 · Projeto do PID</h3>
+  <p>Escolher as metas de desempenho e projetar o controlador de três jeitos diferentes.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Entrega</th><th>Estado</th><th>O que aprender antes</th></tr></thead>
+      <tbody>
+        <tr><td>Especificações de projeto (a partir das figuras de mérito da Fase 2)</td><td><span class="status todo">a fazer</span></td><td>O que cada figura de mérito significa na prática</td></tr>
+        <tr><td>PID pelo 2º método de Ziegler–Nichols</td><td><span class="status todo">a fazer</span></td><td>Critério de Routh, ganho e período críticos</td></tr>
+        <tr><td>PID pelo lugar das raízes</td><td><span class="status todo">a fazer</span></td><td>Amortecimento \(\zeta\), polos dominantes</td></tr>
+        <tr><td>PID por alocação de polos (com compensador)</td><td><span class="status todo">a fazer</span></td><td>Polinômio característico, igualar coeficientes</td></tr>
+        <tr><td>Avaliar os três PIDs frente às especificações</td><td><span class="status todo">a fazer</span></td><td>Comparar respostas e margens</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>A lista completa, com os valores da solução do curso para conferência, está em <code>knowledge/pneumatic-ball-levitator/project/course-assignment.md</code>. Os PDFs originais estão em <code>docs/fases/</code>.</p>
+</section>

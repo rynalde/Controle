@@ -1,0 +1,202 @@
+<section id="estados">
+  <div class="sec-head"><span class="sec-num">08</span><h2>Fase 1 · Espaço de estados</h2></div>
+  <p class="sub">Entrega F1-T2, item 3: o mesmo levitador visto por dentro, em matrizes. Fecha a Fase 1.</p>
+  <p>Na seção 07 olhamos o levitador “de fora”: uma entrada (\(\delta v_a\)), uma saída (\(\delta z\)) e uma fração em \(s\) no meio. Agora abrimos a caixa. Vamos escrever as três equações da seção 06 como <strong>uma única equação com matrizes</strong>, conferir que ela dá a mesma função de transferência, e responder duas perguntas que a Quinzena 2 vai exigir: <em>dá para levar o sistema a qualquer estado mexendo só na tensão?</em> (controlabilidade) e <em>dá para descobrir tudo o que acontece por dentro olhando só a altura?</em> (observabilidade).</p>
+  <p>A ideia de estado e de matrizes \(A\), \(B\) também aparece, com um exemplo de massa e mola e todas as contas, na seção <a href="/formacao#s1a">“Massa-mola passo a passo”</a> do Caderno de Formação. Aqui repetimos o essencial para esta seção se sustentar sozinha.</p>
+
+  <div class="warn">
+    <span class="tag">Tudo aqui continua em variáveis de desvio</span>
+    <p>Como na seção 07: \(\delta z = z - z^*\), \(\delta\dot z = \dot z\), \(\delta V_w = V_w - V_{eq}\) e \(\delta v_a = v_a - v_a^*\), com \(v_a^* = V_{eq}/K\). A equação (35) da Fase 1, \(\ddot z = \beta v_w - \beta\dot z - 2g\), tem o termo solto \(-2g\) e só a matriz (36) é linear; ela vale <strong>em desvios</strong> (seção 06). Quando o controlador por estados calcular \(\delta v_a\), a tensão no ventilador continua sendo \(v_a = v_a^* + \delta v_a\).</p>
+  </div>
+
+  <h3>Ideia 1 · O que é “estado”</h3>
+  <p>O <strong>estado</strong> de um sistema é o <strong>mínimo de informação</strong> que, junto com a entrada daqui para a frente, determina todo o futuro. O passado não importa: o estado já resume tudo o que o passado deixou de relevante.</p>
+  <p>Teste no levitador. Alguém diz “a bola está 5 cm acima do equilíbrio”. Isso basta para prever o futuro? Não: ela pode estar subindo, parada ou caindo. Então precisamos também da velocidade \(\delta\dot z\). Isso basta? Ainda não: se o ar já estiver soprando mais forte que o necessário, a bola vai acelerar, e o ar não é a tensão (o atuador demora \(\tau\) para responder). Falta \(\delta V_w\). Com os três números, e a tensão \(\delta v_a\) que vamos aplicar, dá para calcular o resto da história.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Estado</th><th>Símbolo</th><th>Unidade</th><th>De onde vem</th></tr></thead>
+      <tbody>
+        <tr><td>\(x_1\): altura (desvio)</td><td class="num">\(\delta z\)</td><td class="num">m</td><td>o que o sensor ToF mede</td></tr>
+        <tr><td>\(x_2\): velocidade da bola</td><td class="num">\(\delta\dot z\)</td><td class="num">m/s</td><td>derivada da altura</td></tr>
+        <tr><td>\(x_3\): velocidade do ar</td><td class="num">\(\delta V_w\)</td><td class="num">m/s</td><td>saída do atuador (motor e ventilador)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><strong>Por que três e não dois ou quatro?</strong> A bola obedece a uma equação diferencial de <strong>2ª ordem</strong> (\(\delta\ddot z\) aparece), que pede dois números: posição e velocidade. O atuador obedece a uma de <strong>1ª ordem</strong> (\(\delta\dot V_w\)), que pede um. Total: \(2 + 1 = 3\). É a mesma conta da seção 07: a função de transferência tem denominador de grau 3, e o <strong>número de estados é a ordem do sistema</strong>.</p>
+  <p>A entrada \(\delta v_a\) <em>não</em> é estado: ela é escolhida por nós a cada instante e não carrega memória nenhuma do sistema.</p>
+
+  <h3>Ideia 2 · A equação de estado e a equação de saída</h3>
+  <p>Empilhe os estados num vetor \(x\), chame a entrada de \(u\) e a saída de \(y\):</p>
+  <div class="math-block">\[ x = \begin{bmatrix} \delta z \\ \delta\dot z \\ \delta V_w \end{bmatrix}, \qquad u = \delta v_a, \qquad y = \delta z \]</div>
+  <p>A forma geral é a <strong>equação de estado</strong> e a <strong>equação de saída</strong>:</p>
+  <div class="math-block">\[ \dot x = A\,x + B\,u, \qquad\qquad y = C\,x + D\,u \]</div>
+  <p>\(\dot x\) é “a velocidade com que o estado muda”. \(A\) diz como o estado muda sozinho, \(B\) como a entrada empurra o estado, \(C\) quais combinações do estado o sensor enxerga, e \(D\) quanto da entrada passa direto para a saída.</p>
+
+  <h4 class="step">Passo 1 · A derivada de cada estado, uma por linha</h4>
+  <p>Cada linha precisa ter a forma “derivada de um estado = combinação dos estados e da entrada”. Da seção 06:</p>
+  <ul class="plain">
+    <li><strong>Linha 1.</strong> \(\dfrac{d}{dt}\delta z = \delta\dot z\). Trivial: a derivada da altura é a velocidade, que é o estado 2. Só o estado 2 aparece, com coeficiente 1.</li>
+    <li><strong>Linha 2.</strong> \(\dfrac{d}{dt}\delta\dot z = \delta\ddot z = -\beta\,\delta\dot z + \beta\,\delta V_w\). É a equação da bola, só com os termos reorganizados. Aparecem o estado 2 (coeficiente \(-\beta\)) e o estado 3 (coeficiente \(+\beta\)).</li>
+    <li><strong>Linha 3.</strong> \(\dfrac{d}{dt}\delta V_w = -\dfrac{1}{\tau}\,\delta V_w + \dfrac{K}{\tau}\,\delta v_a\). É o atuador isolado: \(\tau\,\delta\dot V_w + \delta V_w = K\,\delta v_a\), dividido por \(\tau\). Aparecem o estado 3 e a entrada.</li>
+  </ul>
+
+  <h4 class="step">Passo 2 · Coeficientes viram matrizes</h4>
+  <p>Cada linha acima dá uma linha de \(A\) (coeficientes dos estados) e uma de \(B\) (coeficiente da entrada). Onde um estado não aparece, o coeficiente é zero:</p>
+  <div class="math-block">\[ \underbrace{\begin{bmatrix} \delta\dot z \\ \delta\ddot z \\ \delta\dot V_w \end{bmatrix}}_{\dot x} = \underbrace{\begin{bmatrix} 0 & 1 & 0 \\ 0 & -\beta & \beta \\ 0 & 0 & -1/\tau \end{bmatrix}}_{A} \underbrace{\begin{bmatrix} \delta z \\ \delta\dot z \\ \delta V_w \end{bmatrix}}_{x} + \underbrace{\begin{bmatrix} 0 \\ 0 \\ K/\tau \end{bmatrix}}_{B}\,\delta v_a \]</div>
+  <p>A saída é a altura, a primeira componente de \(x\). Não há caminho direto da tensão até a altura (a tensão não move a bola instantaneamente), então \(D = 0\):</p>
+  <div class="math-block">\[ y = \delta z = \underbrace{\begin{bmatrix} 1 & 0 & 0 \end{bmatrix}}_{C}\,x + \underbrace{0}_{D}\,\delta v_a \]</div>
+  <p>Conferência de uma linha, multiplicando à mão: linha 2 de \(A\) vezes \(x\) dá \(0\cdot\delta z + (-\beta)\,\delta\dot z + \beta\,\delta V_w\), e \(B\) não contribui (zero). Bate com o Passo 1. Esta é exatamente a matriz que a seção 06 obteve pela Jacobiana: lá era só uma tabela de derivadas parciais, agora ela tem nome.</p>
+
+  <h4 class="step">Passo 3 · O que cada entrada não nula significa</h4>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Entrada</th><th>Valor</th><th>Significado físico</th><th>Unidade</th></tr></thead>
+      <tbody>
+        <tr><td>\(A_{12}\)</td><td class="num">\(1\)</td><td>a velocidade é a derivada da altura (cinemática, sem parâmetro nenhum)</td><td>adimensional</td></tr>
+        <tr><td>\(A_{22}\)</td><td class="num">\(-\beta\)</td><td>arrasto: quanto mais rápida a bola, mais o ar a freia</td><td>1/s</td></tr>
+        <tr><td>\(A_{23}\)</td><td class="num">\(+\beta\)</td><td>o ar empurra a bola: mais vento, mais aceleração</td><td>1/s</td></tr>
+        <tr><td>\(A_{33}\)</td><td class="num">\(-1/\tau\)</td><td>o ar perde a “memória” do passado com constante de tempo \(\tau\) (inércia do motor)</td><td>1/s</td></tr>
+        <tr><td>\(B_3\)</td><td class="num">\(K/\tau\)</td><td>a tensão empurra a velocidade do ar, com ganho \(K\) e rapidez \(1/\tau\)</td><td>m/(s²·V)</td></tr>
+        <tr><td>\(C_1\)</td><td class="num">\(1\)</td><td>o sensor mede a altura, e só ela</td><td>adimensional</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>As unidades saem de “unidade da linha ÷ unidade da coluna”. \(A_{12}\) relaciona m/s com m/s, por isso é adimensional; \(A_{22}\) relaciona m/s² com m/s, por isso é 1/s; \(B_3\) relaciona m/s² com V. A <strong>primeira coluna</strong> de \(A\) é toda zero: a altura não influencia a derivada de nenhum estado (é o integrador da seção 06). A matriz é <strong>triangular superior</strong>: cada estado só é afetado pelos de índice maior ou igual ao seu. Isso reflete a cadeia física <em>tensão \(\to\) ar \(\to\) velocidade da bola \(\to\) altura</em>, e vai facilitar as contas.</p>
+
+  <h4 class="step">Passo 4 · Os números do curso</h4>
+  <p>Com \(\beta = 4{,}842\) s\(^{-1}\), \(K = 1\) m/(s·V) e \(\tau = 1\) s:</p>
+  <div class="math-block">\[ A = \begin{bmatrix} 0 & 1 & 0 \\ 0 & -4{,}842 & 4{,}842 \\ 0 & 0 & -1 \end{bmatrix}, \quad B = \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}, \quad C = \begin{bmatrix} 1 & 0 & 0 \end{bmatrix}, \quad D = 0 \]</div>
+
+  <h3>Ideia 3 · Autovalores e estabilidade</h3>
+  <p>Para um sistema \(\dot x = Ax\) sem entrada, a evolução é uma mistura de exponenciais \(e^{\lambda t}\), uma para cada <strong>autovalor</strong> \(\lambda\) de \(A\). Eles são as raízes de \(\det(sI - A) = 0\). Como \(A\) é triangular, o determinante é o produto da diagonal de \(sI - A\):</p>
+  <div class="math-block">\[ \det(sI - A) = \det\begin{bmatrix} s & -1 & 0 \\ 0 & s+\beta & -\beta \\ 0 & 0 & s + 1/\tau \end{bmatrix} = s\,(s + \beta)\,\Bigl(s + \frac{1}{\tau}\Bigr) \]</div>
+  <p>Autovalores: \(0\), \(-\beta\) e \(-1/\tau\), ou seja, \(0\), \(-4{,}842\) e \(-1\). São <strong>os mesmos polos da função de transferência</strong> da seção 07. Não é coincidência, e a Ideia 5 mostra por quê.</p>
+  <p>O que cada um diz sobre o sistema sozinho (\(u = 0\)):</p>
+  <ul class="plain">
+    <li>\(-1/\tau\): \(\delta V_w\) tenderia a zero, com constante de tempo \(\tau\): o ar volta ao valor de equilíbrio.</li>
+    <li>\(-\beta\): a velocidade da bola tenderia a acompanhar o ar, com constante de tempo \(1/\beta \approx 0{,}21\) s.</li>
+    <li>\(0\): <strong>não decai e não cresce</strong>. A altura fica onde estiver.</li>
+  </ul>
+  <p>Como há um autovalor em zero (e não todos com parte real negativa), o sistema <strong>não é assintoticamente estável</strong>: a altura não volta sozinha ao equilíbrio depois de um deslocamento. Fisicamente, qualquer altura é um equilíbrio (\(z^*\) livre). Ele também não é “instável” no sentido de explodir sozinho (sem entrada, o estado não cresce), mas basta uma tensão constante diferente de \(v_a^*\) para a bola subir ou cair sem parar, como o widget abaixo mostra.</p>
+
+  <h3>Ideia 4 · Ver os três estados se mexendo</h3>
+  <p>O widget aplica um degrau \(\delta v_a\) (a tensão sobe de \(v_a^*\) para \(v_a^* + \delta v_a\) no instante zero) e integra \(\dot x = Ax + Bu\) numericamente, partindo do equilíbrio (\(x(0) = 0\)).</p>
+  <div class="widget" id="w-estados">
+    <div class="widget-title">Experimente: resposta dos estados ao degrau de \(\delta v_a\) <span class="tag">simulação · β = 4,842, K = τ = 1</span></div>
+    <div class="controls">
+      <label class="ctl" for="es-u"><span>δv<sub>a</sub></span> <input id="es-u" type="range" min="-0.5" max="0.5" step="0.05" value="0.1"><output id="es-u-out"></output></label>
+    </div>
+    <svg id="es-plot" class="svg-plot" viewBox="0 0 640 260" role="img" aria-label="Curvas no tempo, de 0 a 8 segundos, dos três estados do levitador depois de um degrau na tensão: a altura sobe em rampa, a velocidade da bola e a velocidade do ar sobem e se acomodam"></svg>
+    <div class="legend"><span><i style="background:var(--d1)"></i>δz (m)</span><span><i style="background:var(--d2)"></i>δż (m/s)</span><span><i style="background:var(--d3)"></i>δV<sub>w</sub> (m/s)</span></div>
+    <div class="readout">
+      <div><span class="tag">δz em 8 s</span><output id="es-z">–</output></div>
+      <div><span class="tag">δż em 8 s</span><output id="es-zd">–</output></div>
+      <div><span class="tag">δV_w em 8 s</span><output id="es-vw">–</output></div>
+      <div><span class="tag">velocidade final prevista K·δv_a</span><output id="es-slope">–</output></div>
+    </div>
+  </div>
+  <div class="try">
+    <span class="tag">Tente</span>
+    <p>Com \(\delta v_a = +0{,}1\) V: \(\delta V_w\) sobe primeiro (é o atuador, com \(\tau = 1\) s), \(\delta\dot z\) vai atrás dele, e \(\delta z\) <strong>nunca para</strong>: sobe em rampa, com inclinação final \(K\,\delta v_a = 0{,}1\) m/s. Isso é o autovalor zero em ação. Mude o sinal: a bola desce em rampa. Volte a \(0\): nada se mexe, a bola fica onde está. Depois de passar o transitório (uns 5 s), \(\delta z \approx \delta v_a\,(t - 1{,}21)\): é a rampa atrasada de \(\tau + 1/\beta\).</p>
+  </div>
+
+  <h3>Ideia 5 · Da representação interna à função de transferência</h3>
+  <p>O que as matrizes dizem sobre a relação entre \(\delta v_a\) e \(\delta z\)? Com condições iniciais nulas, transforme \(\dot x = Ax + Bu\) por Laplace: \(sX = AX + BU\), logo \((sI - A)X = BU\) e \(X = (sI - A)^{-1}BU\). Com \(Y = CX\):</p>
+  <div class="math-block">\[ \boxed{\;G(s) = C\,(sI - A)^{-1}B + D\;} \]</div>
+  <p>Não precisamos inverter nenhuma matriz. Chame \(X = (sI - A)^{-1}B\) e resolva o sistema \((sI - A)X = B\) de trás para a frente, aproveitando que \(A\) é triangular. Escreva as três linhas:</p>
+  <div class="math-block">\[ \begin{aligned} s\,X_1 - X_2 &= 0 \\ (s + \beta)\,X_2 - \beta\,X_3 &= 0 \\ (s + 1/\tau)\,X_3 &= K/\tau \end{aligned} \]</div>
+  <ol class="plain">
+    <li>Da última: \(X_3 = \dfrac{K/\tau}{s + 1/\tau} = \dfrac{K}{\tau s + 1}\). É a função de transferência do atuador.</li>
+    <li>Da segunda: \(X_2 = \dfrac{\beta}{s + \beta}\,X_3\).</li>
+    <li>Da primeira: \(X_1 = \dfrac{1}{s}\,X_2\).</li>
+  </ol>
+  <p>Como \(C = [1\ 0\ 0]\) e \(D = 0\), \(G = X_1\):</p>
+  <div class="math-block">\[ G(s) = \frac{1}{s}\cdot\frac{\beta}{s + \beta}\cdot\frac{K}{\tau s + 1} = \frac{\beta K}{s\,(s + \beta)\,(\tau s + 1)} \]</div>
+  <p>É a \(G(s)\) da seção 07, linha por linha: os três fatores são as três linhas das equações de estado. Com os números do curso: \(G(s) = 4{,}842/\bigl[s\,(s + 4{,}842)(s + 1)\bigr] = 4{,}842/(s^3 + 5{,}842\,s^2 + 4{,}842\,s)\). A conferência numérica (<code>scipy.signal.ss2tf</code>) devolve numerador \(4{,}842\) e denominador \([1,\ 5{,}842,\ 4{,}842,\ 0]\).</p>
+  <div class="key">
+    <span class="tag">Ideia-chave</span>
+    <p>A função de transferência é a <strong>vista de fora</strong>: só relaciona a entrada com a saída. O espaço de estados é a <strong>vista de dentro</strong>: mostra também o que acontece em \(\delta\dot z\) e \(\delta V_w\). Dada a \(G(s)\), há <strong>infinitas</strong> representações em estados que a produzem. A física escolhe uma (a Ideia 2); a matemática permite outras (a Ideia 7).</p>
+  </div>
+
+  <h3>Ideia 6 · A forma canônica controlável</h3>
+  <p>Dada \(G(s) = b_0/(s^3 + a_2 s^2 + a_1 s + a_0)\), existe uma representação em estados que pode ser escrita <em>direto dos coeficientes</em>, sem olhar a física. Lê-se assim: a última linha de \(A_c\) é os coeficientes do denominador com o sinal trocado, e as outras linhas só dizem “cada estado é a derivada do anterior”. Para o levitador, comparando com a seção 07:</p>
+  <div class="math-block">\[ a_2 = \beta + \frac{1}{\tau} = 5{,}842, \qquad a_1 = \frac{\beta}{\tau} = 4{,}842, \qquad a_0 = 0, \qquad b_0 = \frac{\beta K}{\tau} = 4{,}842 \]</div>
+  <div class="math-block">\[ A_c = \begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & 1 \\ -a_0 & -a_1 & -a_2 \end{bmatrix} = \begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & 1 \\ 0 & -4{,}842 & -5{,}842 \end{bmatrix}, \quad B_c = \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}, \quad C_c = \begin{bmatrix} b_0 & 0 & 0 \end{bmatrix} \]</div>
+  <p>Os estados canônicos \(\bar x\) <strong>não têm significado físico direto</strong>: são \(\bar x_1 = y/b_0\) e suas duas primeiras derivadas, \(\bar x_2 = \dot y/b_0\) e \(\bar x_3 = \ddot y/b_0\). Eles existem para facilitar fórmulas (a fórmula de Ackermann para alocar polos, da Quinzena 2, é escrita nesta forma), não para serem medidos.</p>
+
+  <h3>Ideia 7 · O mesmo sistema, em outra base</h3>
+  <p>Duas representações diferentes do mesmo sistema se relacionam por uma <strong>mudança de coordenadas</strong>. Escolha uma matriz \(T\) invertível e defina os novos estados \(\bar x = T\,x\). Derivando, \(\dot{\bar x} = T\dot x = TAx + TBu = TAT^{-1}\bar x + TB\,u\), e \(y = Cx = CT^{-1}\bar x\). Então:</p>
+  <div class="math-block">\[ \bar A = T A T^{-1}, \qquad \bar B = T B, \qquad \bar C = C T^{-1}, \qquad \bar D = D \]</div>
+  <h4 class="step">O que não muda</h4>
+  <p>Autovalores e função de transferência. Para os autovalores: \(\det(sI - TAT^{-1}) = \det\bigl(T(sI - A)T^{-1}\bigr) = \det(sI - A)\). Para a função de transferência:</p>
+  <div class="math-block">\[ \bar C(sI - \bar A)^{-1}\bar B = C T^{-1}\,\bigl[T(sI - A)T^{-1}\bigr]^{-1}\,T B = C T^{-1}\,T\,(sI - A)^{-1}\,T^{-1}\,T B = C(sI - A)^{-1}B \]</div>
+  <p>Por isso a função de transferência não “enxerga” a base: ela é a mesma para a forma física e para a canônica.</p>
+
+  <h4 class="step">Como achar T entre a forma física e a canônica</h4>
+  <p>A matriz de controlabilidade (Ideia 8) é \(\mathcal C = [B\ \ AB\ \ A^2B]\). Depois da troca de base, \(\bar A^i\bar B = T A^i T^{-1} T B = T A^i B\), logo \(\bar{\mathcal C} = T\,\mathcal C\) e, se \(\mathcal C\) é invertível, \(T = \mathcal C_c\,\mathcal C^{-1}\). Com \(\tau = K = 1\) e \(\beta = 4{,}842\) (conferido em Python):</p>
+  <div class="math-block">\[ \mathcal C = \begin{bmatrix} 0 & 0 & 4{,}842 \\ 0 & 4{,}842 & -28{,}287 \\ 1 & -1 & 1 \end{bmatrix}, \qquad \mathcal C_c = \begin{bmatrix} 0 & 0 & 1 \\ 0 & 1 & -5{,}842 \\ 1 & -5{,}842 & 29{,}287 \end{bmatrix} \]</div>
+  <div class="math-block">\[ T = \mathcal C_c\,\mathcal C^{-1} = \begin{bmatrix} 0{,}2065 & 0 & 0 \\ 0 & 0{,}2065 & 0 \\ 0 & -1 & 1 \end{bmatrix} = \begin{bmatrix} 1/\beta & 0 & 0 \\ 0 & 1/\beta & 0 \\ 0 & -1 & 1 \end{bmatrix}, \qquad T^{-1} = \begin{bmatrix} 4{,}842 & 0 & 0 \\ 0 & 4{,}842 & 0 \\ 0 & 4{,}842 & 1 \end{bmatrix} \]</div>
+  <p>Leia \(T\) como uma tabela de definição dos novos estados: \(\bar x_1 = \delta z/\beta\), \(\bar x_2 = \delta\dot z/\beta\), \(\bar x_3 = \delta V_w - \delta\dot z\). Dá para conferir à mão. Derivando \(\bar x_2\): \(\dot{\bar x}_2 = \delta\ddot z/\beta = \delta V_w - \delta\dot z = \bar x_3\), que é a linha 2 de \(A_c\). Derivando \(\bar x_3\) e usando \(\delta\ddot z = \beta(\delta V_w - \delta\dot z)\) e \(\delta\dot V_w = -\delta V_w + u\) (com \(\tau = K = 1\)):</p>
+  <div class="math-block">\[ \dot{\bar x}_3 = \delta\dot V_w - \delta\ddot z = -\delta V_w + u - \beta\,\delta V_w + \beta\,\delta\dot z = 4{,}842\,\delta\dot z - 5{,}842\,\delta V_w + u \]</div>
+  <p>e, por outro lado, a linha 3 de \(A_c\) dá \(-4{,}842\,\bar x_2 - 5{,}842\,\bar x_3 + u = -\delta\dot z - 5{,}842\,\delta V_w + 5{,}842\,\delta\dot z + u = 4{,}842\,\delta\dot z - 5{,}842\,\delta V_w + u\). As duas expressões são iguais.</p>
+  <p>Conferência numérica completa em Python (<code>numpy</code>): <code>T @ A @ inv(T)</code> igual a \(A_c\), <code>T @ B</code> igual a \(B_c\), <code>C @ inv(T)</code> igual a \(C_c = [4{,}842\ 0\ 0]\), os três com <code>allclose = True</code>.</p>
+
+  <div class="key">
+    <span class="tag">Qual forma usar?</span>
+    <p>Para <strong>implementar</strong>, a forma física: os estados são altura, velocidade e vento, que têm significado e (em parte) são medidos, e o \(Q\) do controle ótimo (LQR) fica interpretável (“penalizar erro de altura”). Para <strong>fórmulas</strong> como a de Ackermann, a forma canônica, em que o polinômio característico está visível nos coeficientes. Trocar de uma para a outra custa uma multiplicação por \(T\).</p>
+  </div>
+
+  <h3>Ideia 8 · Controlabilidade</h3>
+  <p><strong>Intuição.</strong> Dá para levar o estado de qualquer ponto a qualquer outro, em tempo finito, mexendo <em>só na tensão</em>? Olhe a cadeia física: a tensão mexe no ar; o ar mexe na velocidade da bola; a velocidade da bola mexe na altura. Cada elo da corrente precisa funcionar. Se o ar não influenciasse a bola (\(\beta = 0\)), ou a tensão não influenciasse o ar (\(K = 0\)), a corrente quebraria e haveria estados fora de alcance.</p>
+  <p>A conta que testa isso é a <strong>matriz de controlabilidade</strong>. Cada coluna é um “jeito” de a entrada atingir o estado: \(B\) é o empurrão direto, \(AB\) é o que esse empurrão causa no instante seguinte, \(A^2B\) o efeito de segunda ordem:</p>
+  <div class="math-block">\[ \mathcal C = \bigl[\,B\quad AB\quad A^2B\,\bigr] \]</div>
+  <p>O sistema é controlável se e só se \(\mathcal C\) tem <strong>posto 3</strong> (o número de estados). Calculando as colunas com \(K\) e \(\tau\) gerais:</p>
+  <div class="math-block">\[ B = \begin{bmatrix} 0 \\ 0 \\ K/\tau \end{bmatrix}, \qquad AB = \begin{bmatrix} 0 \\ \beta K/\tau \\ -K/\tau^2 \end{bmatrix}, \qquad A^2B = A(AB) = \begin{bmatrix} \beta K/\tau \\ -\beta K\,(\beta + 1/\tau)/\tau \\ K/\tau^3 \end{bmatrix} \]</div>
+  <p>Conferindo a segunda coluna: \(AB\) tem na linha 2 \(-\beta\cdot 0 + \beta\cdot K/\tau\) e na linha 3 \(-(1/\tau)\,K/\tau\). Na terceira: linha 1 é a linha 2 de \(AB\), \(\beta K/\tau\); linha 2 é \(-\beta\cdot\beta K/\tau + \beta\cdot(-K/\tau^2) = -(\beta K/\tau)(\beta + 1/\tau)\); linha 3 é \(-(1/\tau)(-K/\tau^2) = K/\tau^3\).</p>
+  <h4 class="step">O determinante simbólico</h4>
+  <p>Expandindo pela primeira coluna, só o elemento \(K/\tau\) da linha 3 é diferente de zero (e o sinal do cofator é \(+\)):</p>
+  <div class="math-block">\[ \det\mathcal C = \frac{K}{\tau}\,\det\begin{bmatrix} 0 & \beta K/\tau \\ \beta K/\tau & -\beta K(\beta + 1/\tau)/\tau \end{bmatrix} = \frac{K}{\tau}\left(0 - \frac{\beta^2K^2}{\tau^2}\right) = \boxed{\;-\,\frac{K^3\beta^2}{\tau^3}\;} \]</div>
+  <p>Com \(K = \tau = 1\) e \(\beta = 4{,}842\):</p>
+  <div class="math-block">\[ \mathcal C = \begin{bmatrix} 0 & 0 & 4{,}842 \\ 0 & 4{,}842 & -28{,}287 \\ 1 & -1 & 1 \end{bmatrix}, \qquad \det\mathcal C = -\beta^2 = -(4{,}842)^2 = -23{,}445, \qquad \text{posto}\ \mathcal C = 3 \]</div>
+  <p>Conferência da terceira coluna: \(4{,}842\cdot 5{,}842 = 28{,}287\) (\(4{,}842\cdot 5 = 24{,}21\) e \(4{,}842\cdot 0{,}842 = 4{,}077\)). Com o \(\beta\) sem arredondar (\(\beta = 2g/V_{eq} = 4{,}8433\)), o plano de estudo e o script de verificação dão \(\det\mathcal C = -23{,}458\), \(A^2B\) com \(-28{,}301\), o mesmo resultado a menos do arredondamento.</p>
+  <p>O determinante só zera se \(K = 0\) (a tensão não move o ar) ou \(\beta = 0\) (o ar não move a bola; só ocorreria com \(V_{eq} \to \infty\), uma bola tão pesada que nenhum vento a ergue). Ou, no limite, \(\tau \to \infty\) (atuador infinitamente lento). Para qualquer levitador físico razoável, o sistema é <strong>controlável</strong>.</p>
+
+  <h3>Ideia 9 · Observabilidade</h3>
+  <p><strong>Intuição.</strong> Nosso sensor mede só a altura. Dá para descobrir o estado inteiro (velocidade da bola e velocidade do ar também) só <em>olhando a altura ao longo do tempo</em>? A altura derivada uma vez dá a velocidade da bola. A altura derivada duas vezes dá a aceleração, que é \(-\beta\,\delta\dot z + \beta\,\delta V_w\); como já sabemos \(\delta\dot z\), isolamos \(\delta V_w\). Parece que sim, e a conta confirma.</p>
+  <p>A <strong>matriz de observabilidade</strong> empilha “o que o sensor vê agora”, “o que vê da derivada” e assim por diante:</p>
+  <div class="math-block">\[ \mathcal O = \begin{bmatrix} C \\ CA \\ CA^2 \end{bmatrix} \]</div>
+  <p>Cada linha: \(C = [1\ 0\ 0]\); \(CA\) é a linha 1 de \(A\), \([0\ 1\ 0]\); \(CA^2 = (CA)A\) é a linha 2 de \(A\), \([0\ \ -\beta\ \ \beta]\). Então:</p>
+  <div class="math-block">\[ \mathcal O = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & -\beta & \beta \end{bmatrix} = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & -4{,}842 & 4{,}842 \end{bmatrix}, \qquad \det\mathcal O = \beta = 4{,}842 \neq 0, \qquad \text{posto}\ \mathcal O = 3 \]</div>
+  <p>O sistema é <strong>observável</strong> (conferido em Python). Consequência prática: \(\delta\dot z\) e \(\delta V_w\) <em>não precisam de sensor</em>. Dá para <strong>estimá-los</strong> a partir de \(z\) com um <strong>observador</strong>, uma cópia do modelo que roda no computador e se corrige com o que o sensor mede. Só citamos aqui; construir um observador fica para a Quinzena 2.</p>
+
+  <h3>Ideia 10 · Por que isso importa</h3>
+  <div class="key">
+    <span class="tag">Ideia-chave</span>
+    <p><strong>Controlabilidade</strong> é a condição para a <strong>alocação de polos por realimentação de estados</strong> (\(u = -Kx\), onde os polos de malha fechada são escolhidos por nós). Se o sistema não fosse controlável, haveria polos que nenhuma realimentação mexeria. <strong>Observabilidade</strong> é a condição para <strong>estimar os estados que não são medidos</strong>. As duas verificações dão posto 3 para o levitador: nada impede o projeto da Quinzena 2.</p>
+  </div>
+
+  <h3>Para fixar</h3>
+  <ol class="plain">
+    <li>Se o sensor medisse \(\delta V_w\) em vez de \(\delta z\) (\(C = [0\ 0\ 1]\)), o sistema seria observável? Calcule o posto de \(\mathcal O\) e explique.</li>
+    <li>Aplicamos \(u = 0\) e partimos de \(\delta z = 1\) cm, com \(\delta\dot z = \delta V_w = 0\). Qual estado muda com o tempo? Use \(\dot x = Ax\).</li>
+    <li>Escreva \(A\) e \(B\) para a bola de pingue-pongue da seção 05 (\(\beta \approx 3{,}62\) s\(^{-1}\), \(K = \tau = 1\)), dê os autovalores e calcule \(\det\mathcal C\).</li>
+  </ol>
+  <details>
+    <summary>Respostas</summary>
+    <ol class="plain">
+      <li>Com \(C = [0\ 0\ 1]\): \(CA = [0\ 0\ -1/\tau]\) (terceira linha de \(A\)) e \(CA^2 = [0\ 0\ 1/\tau^2]\). As três linhas de \(\mathcal O\) são múltiplas de \([0\ 0\ 1]\): <strong>posto 1</strong>, não 3. Não é observável. A razão: \(\delta V_w\) é movido só pela tensão e por si mesmo; \(\delta z\) e \(\delta\dot z\) não aparecem na equação dele. Olhar o ar não revela nada sobre onde a bola está. (O contrário é que funciona: a altura carrega informação sobre o ar, porque o ar acelera a bola.)</li>
+      <li>\(\dot x = Ax\) com \(x = [0{,}01,\ 0,\ 0]^T\): linha 1 é \(\delta\dot z = 0\); linha 2 é \(-\beta\cdot 0 + \beta\cdot 0 = 0\); linha 3 é \(-0 = 0\). Logo \(\dot x = [0,\ 0,\ 0]^T\): <strong>nenhum estado muda</strong>. A bola fica 1 cm acima do ponto de referência para sempre, porque esse ponto também é um equilíbrio (\(z^*\) é livre). É a primeira coluna de \(A\) ser toda zero: a altura não influencia a derivada de nenhum estado.</li>
+      <li>\(A = \begin{bmatrix} 0 & 1 & 0 \\ 0 & -3{,}62 & 3{,}62 \\ 0 & 0 & -1 \end{bmatrix}\), \(B = [0\ 0\ 1]^T\). Autovalores: \(0\), \(-3{,}62\) e \(-1\) (matriz triangular: diagonal). \(\mathcal C = \begin{bmatrix} 0 & 0 & 3{,}62 \\ 0 & 3{,}62 & -16{,}724 \\ 1 & -1 & 1 \end{bmatrix}\), com \(3{,}62\cdot 4{,}62 = 16{,}724\), e \(\det\mathcal C = -\beta^2 = -13{,}104\): controlável. O polo da bola, em \(-3{,}62\), é mais lento que o do exemplo do curso (\(-4{,}842\)), como na seção 07.</li>
+    </ol>
+  </details>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Entrega F1-T2</th><th>Estado</th></tr></thead>
+      <tbody>
+        <tr><td>Representação em espaço de estados: \(A\), \(B\), \(C\), \(D\) físicos, \(G(s) = C(sI - A)^{-1}B\), forma canônica, \(T\), controlabilidade (\(\det\mathcal C = -K^3\beta^2/\tau^3\)) e observabilidade</td><td><span class="status doing">escrito, revisar</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:15px;color:var(--muted)">Fica “feito” depois que você ler, resolver os exercícios e conseguir montar \(A\) e \(B\) a partir das equações da seção 06 e refazer a conta de \(\det\mathcal C\) sem olhar. Com esta seção, a Fase 1 está escrita (falta o documento do projeto, que é a montagem de tudo num relatório). Próxima seção: abre a Fase 2, com as respostas ao degrau e ao impulso em malha aberta (seção 09).</p>
+</section>

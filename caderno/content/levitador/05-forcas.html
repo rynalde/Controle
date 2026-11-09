@@ -1,0 +1,149 @@
+<section id="forcas">
+  <div class="sec-head"><span class="sec-num">05</span><h2>Fase 1 · As forças na bola</h2></div>
+  <p class="sub">Entrega F1-T1.2: a equação que descreve como a bola sobe e desce dentro do tubo.</p>
+  <p>O segundo bloco do diagrama da seção 02 é o <strong>processo</strong>: recebe a velocidade do ar \(V_w\) (que o motor produz) e devolve a altura \(z\) da bola. Aqui vale a mesma receita da seção 04: primeiro as ideias, depois as contas, em passos curtos. Não vamos linearizar nada ainda. Isso fica para a próxima seção.</p>
+
+  <h3>Ideia 1 · Duas forças disputam a bola</h3>
+  <p>Escolha o eixo \(z\) apontando <strong>para cima</strong>, com \(z = 0\) na base do tubo. Só duas forças agem na bola:</p>
+  <ul class="plain">
+    <li>O <strong>peso</strong>, que puxa para baixo: \(F_g = m\,g\).</li>
+    <li>O <strong>arrasto</strong> do ar, que empurra para cima: \(F_{ar} = \tfrac12\,C_a\,\rho\,A\,V^2\).</li>
+  </ul>
+  <p>Cuidado com uma confusão frequente. \(m\) é a <strong>massa</strong> (kg). O <strong>peso</strong> é \(mg\) (newtons). Os PDFs das Fases 2 e 3 escrevem “\(m\) o peso do objeto”, o que está errado: aqui, \(m\) é massa e \(mg\) é peso.</p>
+  <p>O arrasto cresce com o <strong>quadrado</strong> da velocidade \(V\): dobrar o vento quadruplica a força. Também cresce com a área \(A\) que a bola oferece ao vento e com a densidade do ar \(\rho\). O coeficiente \(C_a\) resume o “formato” do objeto: uma esfera tem um valor típico, uma placa plana tem outro.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Símbolo</th><th>Nome</th><th>Unidade</th><th>Intuição</th></tr></thead>
+      <tbody>
+        <tr><td>\(m\)</td><td>massa da bola</td><td class="num">kg</td><td>quanto a bola resiste a mudar de velocidade</td></tr>
+        <tr><td>\(g\)</td><td>aceleração da gravidade</td><td class="num">m/s²</td><td>9,81 perto da superfície da Terra</td></tr>
+        <tr><td>\(C_a\)</td><td>coeficiente de arrasto</td><td class="num">adimensional</td><td>“formato” da bola para o ar</td></tr>
+        <tr><td>\(\rho\)</td><td>densidade do ar</td><td class="num">kg/m³</td><td>quanto ar há em cada metro cúbico</td></tr>
+        <tr><td>\(A\)</td><td>área da seção da bola</td><td class="num">m²</td><td>a “sombra” da bola vista de baixo</td></tr>
+        <tr><td>\(V_w\)</td><td>velocidade do ar (vento)</td><td class="num">m/s</td><td>a entrada do processo, vinda do motor</td></tr>
+        <tr><td>\(z\)</td><td>altura da bola</td><td class="num">m</td><td>posição, com o eixo apontando para cima</td></tr>
+        <tr><td>\(\dot z,\ \ddot z\)</td><td>velocidade e aceleração da bola</td><td class="num">m/s, m/s²</td><td>quanto a posição e a velocidade mudam por segundo</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 640 300" role="img" aria-label="Diagrama de corpo livre: uma bola dentro de um tubo vertical. O ar sobe com velocidade V_w. Uma seta para cima mostra o arrasto e uma seta para baixo mostra o peso m vezes g. O eixo z aponta para cima.">
+        <line x1="190" y1="20" x2="190" y2="285" class="s-ln"/>
+        <line x1="350" y1="20" x2="350" y2="285" class="s-ln"/>
+        <circle cx="270" cy="140" r="34" class="s-box-soft"/>
+        <text x="270" y="145" text-anchor="middle" class="s-t">bola</text>
+        <line x1="270" y1="106" x2="270" y2="44" class="s-ln-acc" marker-end="url(#a-acc)"/>
+        <text x="282" y="62" class="s-m">F</text><text x="291" y="66" class="s-s">ar</text>
+        <line x1="270" y1="174" x2="270" y2="236" class="s-ln-alert" marker-end="url(#a-alert)"/>
+        <text x="282" y="226" class="s-m">F</text><text x="291" y="230" class="s-s">g</text><text x="302" y="226" class="s-s">= m·g</text>
+        <line x1="215" y1="280" x2="215" y2="200" class="s-ln-mut" marker-end="url(#a-mut)"/>
+        <line x1="325" y1="280" x2="325" y2="200" class="s-ln-mut" marker-end="url(#a-mut)"/>
+        <text x="372" y="250" class="s-m">V</text><text x="381" y="254" class="s-s">w</text>
+        <text x="392" y="250" class="s-s">ar subindo</text>
+        <line x1="120" y1="250" x2="120" y2="150" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="108" y="140" class="s-m">z</text>
+        <text x="420" y="130" class="s-s">se F_ar = m·g, a bola flutua</text>
+      </svg>
+    </div>
+    <figcaption><b>Diagrama de corpo livre.</b> O peso aponta para baixo; o arrasto, causado pelo ar que sobe, aponta para cima. A soma das duas, dividida pela massa, é a aceleração \(\ddot z\).</figcaption>
+  </figure>
+
+  <h3>Ideia 2 · O arrasto depende da velocidade relativa</h3>
+  <p>Qual é o \(V\) da fórmula do arrasto? <strong>Não</strong> é só a velocidade do ar \(V_w\). É a velocidade do ar <em>em relação à bola</em>.</p>
+  <p>Pense em correr contra o vento: se o vento sopra a 5 m/s e você está parado, sente 5 m/s no rosto. Se você corre a 3 m/s contra ele, sente 8 m/s. Se corre a favor, a 3 m/s, sente só 2 m/s. O que conta é a diferença.</p>
+  <p>Aqui, o ar sobe com \(V_w\) e a bola sobe com \(\dot z\). A velocidade relativa é:</p>
+  <div class="math-block">\[ V = V_w - \dot z \]</div>
+  <ul class="plain">
+    <li>Bola parada (\(\dot z = 0\)): \(V = V_w\), arrasto máximo para aquele vento.</li>
+    <li>Bola subindo quase na velocidade do ar (\(\dot z \to V_w\)): \(V \to 0\), o arrasto some.</li>
+    <li>Bola caindo (\(\dot z \lt 0\)): \(V > V_w\), o ar “bate” com mais força, e isso freia a queda.</li>
+  </ul>
+  <p>Esse efeito faz a bola “se segurar”: quanto mais rápido ela se move, mais o arrasto reage contra o movimento. É um freio embutido.</p>
+
+  <h3>Juntando tudo, em quatro passos</h3>
+  <h4 class="step">Passo 1 · Segunda lei de Newton</h4>
+  <p>Massa vezes aceleração é a soma das forças (positivo para cima):</p>
+  <div class="math-block">\[ m\,\ddot z = F_{ar} - F_g \]</div>
+
+  <h4 class="step">Passo 2 · Colocar as forças</h4>
+  <p>Troque \(F_{ar}\) pelo arrasto com a velocidade relativa, e \(F_g\) por \(mg\):</p>
+  <div class="math-block">\[ m\,\ddot z = \tfrac12\,C_a\,\rho\,A\,(V_w - \dot z)^2 - m\,g \qquad (4) \]</div>
+
+  <h4 class="step">Passo 3 · Agrupar as constantes e dividir pela massa</h4>
+  <p>Os três números \(C_a\), \(\rho\) e \(A\) aparecem sempre juntos. Dê um nome ao pacote:</p>
+  <div class="math-block">\[ \alpha = \frac{C_a\,\rho\,A}{2} \qquad [\text{kg/m}] \]</div>
+  <p>A unidade confere: \(\alpha V^2\) tem de ser newton, e \(\text{kg/m} \cdot \text{m}^2/\text{s}^2 = \text{kg·m/s}^2\). Dividindo (4) por \(m\):</p>
+  <div class="math-block">\[ \ddot z = \frac{\alpha}{m}\,(V_w - \dot z)^2 - g \qquad (5) \]</div>
+
+  <h4 class="step">Passo 4 · O equilíbrio de flutuação e a forma final</h4>
+  <p>A bola <strong>flutua</strong> quando para no ar: \(\ddot z = 0\) e \(\dot z = 0\). Chame de \(V_{eq}\) o vento que faz isso. Em (5):</p>
+  <div class="math-block">\[ 0 = \frac{\alpha}{m}\,V_{eq}^2 - g \quad\Rightarrow\quad g = \frac{\alpha}{m}\,V_{eq}^2 \quad\Rightarrow\quad V_{eq} = \sqrt{\frac{m\,g}{\alpha}} \]</div>
+  <p>Isso diz, em palavras: o vento de flutuação é aquele em que o arrasto iguala o peso. Agora use \(g = (\alpha/m)\,V_{eq}^2\), ou seja, \(\alpha/m = g/V_{eq}^2\), em (5):</p>
+  <div class="math-block">\[ \boxed{\;\ddot z = g\left[\left(\frac{V_w - \dot z}{V_{eq}}\right)^2 - 1\right]\;} \]</div>
+
+  <div class="key">
+    <span class="tag">Ideia-chave</span>
+    <p>Nesta forma, a conta fica fácil de ler. Se \(V_w - \dot z\) é <em>maior</em> que \(V_{eq}\), o colchete é positivo e a bola acelera para cima. Se é <em>menor</em>, ela acelera para baixo. Se é <em>igual</em>, ela não acelera. E repare: com \(V_w = 0\) e a bola parada, \(\ddot z = -g\), a queda livre.</p>
+  </div>
+
+  <h3>Os números do curso</h3>
+  <p>As equações acima valem para qualquer levitador. Para conferir as contas, use os números do <strong>levitador de exemplo do curso</strong>:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Grandeza</th><th>Valor</th><th>Como sai</th></tr></thead>
+      <tbody>
+        <tr><td>\(C_a\)</td><td class="num">1,17</td><td>dado do curso</td></tr>
+        <tr><td>\(\rho\)</td><td class="num">1,225 kg/m³</td><td>dado do curso</td></tr>
+        <tr><td>\(A\)</td><td class="num">0,0025 m²</td><td>dado do curso</td></tr>
+        <tr><td>\(mg\)</td><td class="num">0,0294 N</td><td>dado do curso (peso)</td></tr>
+        <tr><td>\(g\)</td><td class="num">9,81 m/s²</td><td>dado do curso</td></tr>
+        <tr><td>\(\alpha\)</td><td class="num">1,7916×10⁻³ kg/m</td><td>\(\tfrac12 \cdot 1{,}17 \cdot 1{,}225 \cdot 0{,}0025\)</td></tr>
+        <tr><td>\(m\)</td><td class="num">≈ 3,0 g</td><td>\(0{,}0294/9{,}81 \approx 2{,}997\times10^{-3}\) kg</td></tr>
+        <tr><td>\(V_{eq}\)</td><td class="num">4,051 m/s</td><td>\(\sqrt{0{,}0294 / 1{,}7916\times10^{-3}}\)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Confira você mesmo: \(0{,}0294 / 0{,}0017916 \approx 16{,}41\), e \(\sqrt{16{,}41} \approx 4{,}051\).</p>
+  <p>Repare no truque: como \(V_{eq} = \sqrt{mg/\alpha}\), basta o <strong>peso</strong> \(mg\) para calculá-lo. A massa em separado só é necessária se você quiser \(\alpha/m\).</p>
+
+  <div class="warn">
+    <span class="tag">Esses números são do exemplo, não do nosso levitador</span>
+    <p>Todos os valores acima vêm do levitador de exemplo do curso. No <strong>nosso equipamento</strong> (sensor ToF, ESP8266) eles ainda <strong>não foram medidos</strong>: nem a massa, nem a área, nem \(C_a\). Em particular, \(A = 0{,}0025\) m² corresponde a uma bola de cerca de <strong>5,6 cm de diâmetro</strong> (de \(A = \pi d^2/4\), sai \(d \approx 5{,}64\) cm). Isso é maior que uma bola de pingue-pongue oficial (4,0 cm de diâmetro, 2,7 g). É preciso <strong>medir a bola e o tubo reais</strong> antes de confiar em qualquer valor numérico deste caderno.</p>
+  </div>
+
+  <div class="warn">
+    <span class="tag">Hipóteses que o modelo assume</span>
+    <p>(a) <strong>Escoamento quase estacionário</strong>: o arrasto de cada instante é o que o ar daria se a velocidade relativa fosse constante. (b) <strong>\(C_a\) constante</strong>, sem variar com a velocidade. (c) <strong>Arrasto de esfera isolada</strong>: ignora a folga entre a bola e a parede do tubo. (d) <strong>\(V_w\) uniforme e independente da altura \(z\)</strong>. É por isso que, neste modelo, qualquer altura serve de equilíbrio (o próximo exercício explora isso). Em bancadas reais o fluxo muda com a altura, então isso precisa ser <strong>verificado experimentalmente</strong>, não tomado como fato. (e) <strong>\(V_w > \dot z\)</strong>: o termo quadrado pressupõe o ar passando de baixo para cima da bola. Se \(\dot z > V_w\), o termo correto é \(\operatorname{sgn}(V_w - \dot z)\,(V_w - \dot z)^2\), porque o arrasto inverte de sentido.</p>
+  </div>
+
+  <h3>Para fixar</h3>
+  <ol class="plain">
+    <li>Se a massa da bola dobra (mesmo formato e mesma área), o que acontece com \(V_{eq}\)?</li>
+    <li>Por que, neste modelo, a bola em equilíbrio não tem altura preferida?</li>
+    <li>Calcule \(V_{eq}\) para uma bola de pingue-pongue oficial: \(A = 1{,}257\times10^{-3}\) m², \(m = 2{,}7\) g, com os mesmos \(C_a\) e \(\rho\) do curso.</li>
+  </ol>
+  <details>
+    <summary>Respostas</summary>
+    <ol class="plain">
+      <li>\(V_{eq} = \sqrt{mg/\alpha}\), e \(m\) entra dentro da raiz. Dobrando \(m\), \(V_{eq}\) é multiplicado por \(\sqrt 2 \approx 1{,}414\). No exemplo, de 4,051 para cerca de 5,73 m/s. Precisa de menos que o dobro do vento, porque o arrasto cresce com \(V^2\).</li>
+      <li>Porque a equação (5) não tem \(z\) em lugar nenhum: a força de arrasto só depende de \(V_w - \dot z\), e o peso é constante. Se o vento é uniforme, o balanço de forças é o mesmo em qualquer altura. Daí qualquer \(z\) ser equilíbrio, desde que \(V_w = V_{eq}\) e \(\dot z = 0\). Na bancada real isso deve falhar um pouco (o fluxo varia com a altura), e precisa ser medido.</li>
+      <li>\(\alpha = \tfrac12 \cdot 1{,}17 \cdot 1{,}225 \cdot 1{,}257\times10^{-3} \approx 9{,}01\times10^{-4}\) kg/m. O peso é \(mg = 0{,}0027 \cdot 9{,}81 \approx 0{,}02649\) N. Logo \(V_{eq} = \sqrt{0{,}02649 / 9{,}01\times10^{-4}} = \sqrt{29{,}40} \approx 5{,}42\) m/s. A bola de pingue-pongue, mais leve mas bem menor, pede um vento maior que a do exemplo.</li>
+    </ol>
+  </details>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Entrega F1-T1.2</th><th>Estado</th></tr></thead>
+      <tbody>
+        <tr><td>Peso e arrasto, com a notação corrigida (\(m\) é massa, \(mg\) é peso)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+        <tr><td>Equação de Newton (4) e forma com \(\alpha\) (5)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+        <tr><td>Equilíbrio de flutuação \(V_{eq}\) e forma final</td><td><span class="status doing">escrito, revisar</span></td></tr>
+        <tr><td>Hipóteses e parâmetros do nosso equipamento (a medir)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:15px;color:var(--muted)">Fica “feito” depois que você ler, resolver os exercícios e conseguir refazer os quatro passos sem olhar. Próxima seção: equilíbrio e linearização (F1-T1.3).</p>
+</section>

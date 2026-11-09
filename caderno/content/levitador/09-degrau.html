@@ -1,0 +1,327 @@
+<section id="degrau">
+  <div class="sec-head"><span class="sec-num">09</span><h2>Fase 2 · Respostas ao degrau e ao impulso</h2></div>
+  <p class="sub">Entrega F2-T2, item 1: o que acontece com a bola ao ligar a tensão ou aplicar um pulso rápido em malha aberta. Abre a Fase 2.</p>
+  <p>Na Fase 1 construímos as três ferramentas que descrevem o levitador: a equação diferencial da bola (seção 05), a linearização em torno do ponto de operação (seção 06), a função de transferência (seção 07) e o espaço de estados (seção 08). Agora começamos a <strong>Fase 2: Análise da dinâmica</strong>.</p>
+  <p>Antes de tentar controlar qualquer coisa, precisamos saber como a planta se comporta <strong>sozinha</strong> (em <em>malha aberta</em>, sem sensor nem realimentação). A função de transferência em variáveis de desvio, com os números do curso (\(\beta = 4{,}842\) s\(^{-1}\), \(K = 1\) m/(s·V) e \(\tau = 1\) s), é:</p>
+  <div class="math-block">\[ G(s) = \frac{\delta Z(s)}{\delta V_a(s)} = \frac{\beta K}{s\,(s + \beta)\,(\tau s + 1)} = \frac{4{,}842}{s\,(s + 4{,}842)(s + 1)} = \frac{4{,}842}{s^3 + 5{,}842\,s^2 + 4{,}842\,s} \]</div>
+  <p>Nesta seção vamos descobrir o que acontece com a altura da bola diante de dois testes padrão da engenharia: o <strong>degrau</strong> (ligar uma tensão constante extra) e o <strong>impulso</strong> (dar um tapa rápido de tensão). Vamos deduzir as respostas analíticas por frações parciais, interpretar fisicamente cada termo e resolver uma pergunta essencial: <em>a planta sozinha é estável?</em></p>
+
+  <div class="warn">
+    <span class="tag">Lembrete de variáveis de desvio</span>
+    <p>Como em toda a Fase 1, \(\delta z = z - z^*\) e \(\delta v_a = v_a - v_a^*\). O equilíbrio tem tensão \(v_a^* = V_{eq}/K \approx 4{,}051\) V (seção 06). Quando dizemos “aplicamos um degrau de \(1\) V”, a tensão física total que entra no ventilador é \(v_a(t) = 4{,}051 + 1 = 5{,}051\) V. Se \(\delta z(t) = 2\) m, a bola está 2 metros acima da sua posição inicial de referência.</p>
+  </div>
+
+  <h3>Ideia 1 · Os dois sinais de teste fundamentais</h3>
+  <p>Para estudar um sistema dinâmico no tempo, a teoria de controle usa sinais de teste padronizados. Dois deles são os mais importantes:</p>
+  <ul class="plain">
+    <li><strong>O degrau unitário \(u(t)\):</strong> vale \(0\) para \(t \lt 0\) e pula para \(1\) em \(t = 0\), ficando em \(1\) para sempre. É o teste de <em>“ligar e deixar ligado”</em>. Revela a velocidade de resposta do sistema e como ele se comporta em regime permanente diante de uma mudança constante. No levitador, equivale a subir a tensão do ventilador em \(\delta v_a = 1\) V constante. Em Laplace: \(U(s) = 1/s\).</li>
+    <li><strong>O impulso unitário \(\delta(t)\) (delta de Dirac):</strong> é um pulso concentrado num instante infinitesimal (\(t = 0\)), com largura tendendo a zero e área total igual a 1 (\(\int_{-\infty}^\infty \delta(t)\,dt = 1\)). É o teste de <em>“um tapa rápido”</em>. Injeta uma quantidade finita de energia no sistema num piscar de olhos e o deixa livre logo em seguida. No levitador, equivale a um pulso muito curto de tensão com área \(\delta v_a \cdot \Delta t = 1\) V·s. Em Laplace: \(U(s) = 1\).</li>
+  </ul>
+  <p>Existe uma relação matemática direta e elegante entre os dois. Como a derivada temporal do degrau é o impulso, \(\delta(t) = \frac{d}{dt}u(t)\), e o sistema é linear e invariante no tempo (LTI), a <strong>resposta ao impulso é a derivada da resposta ao degrau</strong>:</p>
+  <div class="math-block">\[ g(t) = \frac{d}{dt} y(t) \]</div>
+  <p>onde \(y(t)\) é a resposta ao degrau unitário e \(g(t)\) é a resposta ao impulso unitário. Vamos calcular as duas e conferir essa derivada.</p>
+
+  <h3>Ideia 2 · Resposta analítica ao degrau unitário</h3>
+  <p>Aplicamos um degrau unitário na entrada: \(U(s) = 1/s\). A saída em Laplace é:</p>
+  <div class="math-block">\[ Y(s) = G(s)\,U(s) = \frac{G(s)}{s} = \frac{\beta K}{s^2\,(s + \beta)\,(\tau s + 1)} \]</div>
+  <p>Com os números do curso, \(K = 1\) e \(\tau = 1\), ficamos com:</p>
+  <div class="math-block">\[ Y(s) = \frac{\beta}{s^2\,(s + 1)\,(s + \beta)} \]</div>
+  <p>O denominador tem quatro raízes: um <strong>polo duplo em \(s = 0\)</strong> (um do integrador da planta, outro do próprio degrau), um polo em \(s = -1\) (atuador) e um polo em \(s = -\beta\) (processo). A expansão em frações parciais tem a forma:</p>
+  <div class="math-block">\[ \frac{\beta}{s^2\,(s + 1)\,(s + \beta)} = \frac{A}{s^2} + \frac{B}{s} + \frac{C}{s + 1} + \frac{D}{s + \beta} \]</div>
+
+  <h4 class="step">Passo 1 · Coeficiente A (termo quadrático em s = 0)</h4>
+  <p>Multiplicamos os dois lados por \(s^2\) e fazemos \(s \to 0\):</p>
+  <div class="math-block">\[ A = \lim_{s \to 0} s^2\,Y(s) = \left. \frac{\beta}{(s + 1)\,(s + \beta)} \right|_{s = 0} = \frac{\beta}{1 \cdot \beta} = 1 \]</div>
+
+  <h4 class="step">Passo 2 · Coeficiente B (termo simples em s = 0)</h4>
+  <p>Para o polo repetido, derivamos \(s^2 Y(s)\) em relação a \(s\) antes de zerar \(s\):</p>
+  <div class="math-block">\[ B = \lim_{s \to 0} \frac{d}{ds}\left[ \frac{\beta}{(s + 1)\,(s + \beta)} \right] = \left. \frac{-\beta\,\bigl[(s + \beta) + (s + 1)\bigr]}{\bigl[(s + 1)(s + \beta)\bigr]^2} \right|_{s = 0} = \frac{-\beta\,(\beta + 1)}{\beta^2} = -\,\frac{\beta + 1}{\beta} = -\left(1 + \frac{1}{\beta}\right) \]</div>
+
+  <h4 class="step">Passo 3 · Coeficiente C (polo do atuador em s = −1)</h4>
+  <p>Multiplicamos por \(s + 1\) e avaliamos em \(s = -1\):</p>
+  <div class="math-block">\[ C = \left. (s + 1)\,Y(s) \right|_{s = -1} = \frac{\beta}{(-1)^2\,(\beta - 1)} = \frac{\beta}{\beta - 1} \]</div>
+
+  <h4 class="step">Passo 4 · Coeficiente D (polo do processo em s = −β)</h4>
+  <p>Multiplicamos por \(s + \beta\) e avaliamos em \(s = -\beta\):</p>
+  <div class="math-block">\[ D = \left. (s + \beta)\,Y(s) \right|_{s = -\beta} = \frac{\beta}{(-\beta)^2\,(1 - \beta)} = \frac{\beta}{\beta^2\,(1 - \beta)} = -\,\frac{1}{\beta\,(\beta - 1)} \]</div>
+
+  <h4 class="step">Passo 5 · Antitransformada de Laplace</h4>
+  <p>Lembrando que \(\mathcal{L}^{-1}\{1/s^2\} = t\), \(\mathcal{L}^{-1}\{1/s\} = 1\) e \(\mathcal{L}^{-1}\{1/(s + a)\} = e^{-at}\), a resposta no tempo para \(t \ge 0\) é:</p>
+  <div class="math-block">\[ \boxed{\;y(t) = t - \left(1 + \frac{1}{\beta}\right) + \frac{\beta}{\beta - 1}\,e^{-t} - \frac{1}{\beta\,(\beta - 1)}\,e^{-\beta t}\;} \]</div>
+
+  <h4 class="step">Passo 6 · Substituição dos valores numéricos</h4>
+  <p>Com \(\beta = 4{,}842\) s\(^{-1}\) e \(\beta - 1 = 3{,}842\):</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Termo</th><th>Fórmula simbólica</th><th>Cálculo</th><th>Valor numérico</th></tr></thead>
+      <tbody>
+        <tr><td>Rampa</td><td class="num">\(A\)</td><td class="num">\(1\)</td><td class="num">\(1{,}0000\)</td></tr>
+        <tr><td>Atraso constante</td><td class="num">\(1 + 1/\beta\)</td><td class="num">\(1 + 1/4{,}842 = 1 + 0{,}206526\)</td><td class="num">\(1{,}2065\)</td></tr>
+        <tr><td>Exponencial lenta (motor)</td><td class="num">\(\beta/(\beta - 1)\)</td><td class="num">\(4{,}842 / 3{,}842\)</td><td class="num">\(1{,}2603\)</td></tr>
+        <tr><td>Exponencial rápida (bola)</td><td class="num">\(1/[\beta(\beta - 1)]\)</td><td class="num">\(1 / (4{,}842 \times 3{,}842) = 1 / 18{,}603\)</td><td class="num">\(0{,}0537\)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Substituindo os coeficientes:</p>
+  <div class="math-block">\[ y(t) = t - 1{,}2065 + 1{,}2603\,e^{-t} - 0{,}0537\,e^{-4{,}842\,t} \qquad [t \ge 0] \]</div>
+
+  <h4 class="step">Passo 7 · Conferência das condições iniciais em t = 0</h4>
+  <p>A física exige que a bola parta do repouso (\(y(0) = 0\)), com velocidade inicial zero (\(\dot y(0) = 0\)) e aceleração inicial zero (\(\ddot y(0) = 0\)), porque a tensão no motor não mexe na bola instantaneamente:</p>
+  <ul class="plain">
+    <li><strong>Posição em \(t = 0\):</strong> \(y(0) = 0 - 1{,}2065 + 1{,}2603 - 0{,}0537 = 0{,}0001 \approx 0\). Simbolicamente: \(-\frac{\beta+1}{\beta} + \frac{\beta}{\beta-1} - \frac{1}{\beta(\beta-1)} = -\frac{\beta+1}{\beta} + \frac{\beta^2-1}{\beta(\beta-1)} = -\frac{\beta+1}{\beta} + \frac{\beta+1}{\beta} = 0\) exato!</li>
+    <li><strong>Velocidade em \(t = 0\):</strong> derivando, \(\dot y(t) = 1 - 1{,}2603\,e^{-t} + 0{,}0537 \times 4{,}842\,e^{-4{,}842 t} = 1 - 1{,}2603\,e^{-t} + 0{,}2603\,e^{-4{,}842 t}\). Em \(t = 0\): \(\dot y(0) = 1 - 1{,}2603 + 0{,}2603 = 0\).</li>
+    <li><strong>Aceleração em \(t = 0\):</strong> derivando de novo, \(\ddot y(t) = 1{,}2603\,e^{-t} - 0{,}2603 \times 4{,}842\,e^{-4{,}842 t} = 1{,}2603\,e^{-t} - 1{,}2603\,e^{-4{,}842 t}\). Em \(t = 0\): \(\ddot y(0) = 1{,}2603 - 1{,}2603 = 0\).</li>
+  </ul>
+  <p>Por que as duas primeiras derivadas zeram? Porque a planta tem <strong>grau relativo 3</strong> (grau do denominador 3 menos grau do numerador 0; sem zeros). A entrada precisa atravessar 3 integrações (tensão \(\to\) vento \(\to\) velocidade \(\to\) altura) antes de alterar a posição da bola. Apenas a terceira derivada (o solavanco ou <em>jerk</em>) dá um salto inicial em \(t = 0^+\): \(\dddot y(0^+) = -1{,}2603 + 1{,}2603 \times 4{,}842 = 4{,}842\) m/s\(^3\), que é exatamente \(\beta K/\tau\).</p>
+
+  <h4 class="step">Passo 8 · O que a fórmula nos ensina sobre o movimento da bola</h4>
+  <p>Veja como cada termo da soma se comporta quando o tempo passa:</p>
+  <ul class="plain">
+    <li>O termo \(0{,}0537\,e^{-4{,}842 t}\) é a dinâmica da bola no ar: tem constante de tempo \(1/\beta \approx 0{,}207\) s. Em cerca de \(4/\beta \approx 0{,}83\) s ele já reduziu a menos de 2% do valor inicial. Some muito rápido.</li>
+    <li>O termo \(1{,}2603\,e^{-t}\) é a inércia mecânica do motor do ventilador: tem constante de tempo \(\tau = 1\) s. Leva cerca de \(4\tau = 4\) s para morrer.</li>
+    <li>Para \(t \ge 4\) a \(5\) s, as duas exponenciais praticamente zeraram. O que sobra é apenas a reta:</p>
+  </ul>
+  <div class="math-block">\[ y(t) \approx t - 1{,}2065 \]</div>
+  <p>Esta reta é a <strong>assíntota</strong> da resposta ao degrau. Ela tem duas interpretações fundamentais:</p>
+  <ol class="plain">
+    <li><strong>Inclinação:</strong> vale \(1\) m/s. Para um degrau genérico \(\delta v_a\), a inclinação é \(K\,\delta v_a\). A bola sobe com velocidade constante igual ao ganho do atuador vezes a tensão aplicada. Bate exatamente com o que vimos no widget de estados da seção 08.</li>
+    <li><strong>Atraso aparente:</strong> a reta cruza o eixo do tempo em \(t = 1{,}2065\) s. Esse atraso aparente é exatamente a <strong>soma das duas constantes de tempo</strong> do sistema: \(\tau + 1/\beta = 1 + 0{,}2065 = 1{,}2065\) s. O sistema age no regime permanente como se fosse um integrador puro atrasado da inércia combinada do motor e do arrasto.</li>
+  </ol>
+
+  <h3>Ideia 3 · Gráfico da resposta ao degrau</h3>
+  <p>O gráfico abaixo mostra a resposta analítica \(y(t)\) de 0 a 10 segundos, comparada com a reta assíntota tracejada.</p>
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 640 280" role="img" aria-label="Gráfico da resposta ao degrau unitário: a curva δz(t) parte do repouso com derivadas nulas e converge para a reta assíntota t − 1,2065 s">
+        <line x1="56.0" y1="24" x2="56.0" y2="244" class="s-grid"/>
+        <text x="56.0" y="260" class="s-s" text-anchor="middle">0 s</text>
+        <line x1="168.8" y1="24" x2="168.8" y2="244" class="s-grid"/>
+        <text x="168.8" y="260" class="s-s" text-anchor="middle">2 s</text>
+        <line x1="281.6" y1="24" x2="281.6" y2="244" class="s-grid"/>
+        <text x="281.6" y="260" class="s-s" text-anchor="middle">4 s</text>
+        <line x1="394.4" y1="24" x2="394.4" y2="244" class="s-grid"/>
+        <text x="394.4" y="260" class="s-s" text-anchor="middle">6 s</text>
+        <line x1="507.2" y1="24" x2="507.2" y2="244" class="s-grid"/>
+        <text x="507.2" y="260" class="s-s" text-anchor="middle">8 s</text>
+        <line x1="620.0" y1="24" x2="620.0" y2="244" class="s-grid"/>
+        <text x="620.0" y="260" class="s-s" text-anchor="middle">10 s</text>
+        <line x1="56" y1="244.0" x2="620" y2="244.0" class="s-ln"/>
+        <text x="48" y="248.0" class="s-s" text-anchor="end">0</text>
+        <line x1="56" y1="200.0" x2="620" y2="200.0" class="s-grid"/>
+        <text x="48" y="204.0" class="s-s" text-anchor="end">2</text>
+        <line x1="56" y1="156.0" x2="620" y2="156.0" class="s-grid"/>
+        <text x="48" y="160.0" class="s-s" text-anchor="end">4</text>
+        <line x1="56" y1="112.0" x2="620" y2="112.0" class="s-grid"/>
+        <text x="48" y="116.0" class="s-s" text-anchor="end">6</text>
+        <line x1="56" y1="68.0" x2="620" y2="68.0" class="s-grid"/>
+        <text x="48" y="72.0" class="s-s" text-anchor="end">8</text>
+        <line x1="56" y1="24.0" x2="620" y2="24.0" class="s-grid"/>
+        <text x="48" y="28.0" class="s-s" text-anchor="end">10</text>
+        <text x="56" y="16" class="s-s">δz (m)</text>
+        <text x="620" y="236" class="s-s" text-anchor="end">tempo t (s)</text>
+        <line x1="124.0" y1="244.0" x2="620.0" y2="50.5" class="s-ln-mut" style="stroke-width:1.6; stroke-dasharray: 6 4;"/>
+        <path d="M56.0,244.0 L63.0,244.0 L70.1,243.8 L77.2,243.4 L84.2,242.8 L91.2,242.0 L98.3,241.0 L105.3,239.8 L112.4,238.4 L119.5,236.8 L126.5,235.1 L133.6,233.3 L140.6,231.4 L147.7,229.3 L154.7,227.2 L161.8,225.0 L168.8,222.8 L175.8,220.5 L182.9,218.1 L189.9,215.7 L197.0,213.3 L204.1,210.8 L211.1,208.3 L218.1,205.7 L225.2,203.2 L232.2,200.6 L239.3,198.0 L246.4,195.3 L253.4,192.7 L260.4,190.1 L267.5,187.4 L274.6,184.7 L281.6,182.0 L288.6,179.3 L295.7,176.6 L302.8,173.9 L309.8,171.2 L316.9,168.5 L323.9,165.8 L330.9,163.1 L338.0,160.4 L345.0,157.6 L352.1,154.9 L359.1,152.2 L366.2,149.4 L373.2,146.7 L380.3,144.0 L387.4,141.2 L394.4,138.5 L401.5,135.7 L408.5,133.0 L415.5,130.2 L422.6,127.5 L429.6,124.8 L436.7,122.0 L443.8,119.3 L450.8,116.5 L457.9,113.8 L464.9,111.0 L472.0,108.3 L479.0,105.5 L486.0,102.8 L493.1,100.0 L500.1,97.3 L507.2,94.5 L514.2,91.8 L521.3,89.0 L528.4,86.3 L535.4,83.5 L542.5,80.8 L549.5,78.0 L556.5,75.3 L563.6,72.5 L570.6,69.8 L577.7,67.0 L584.8,64.3 L591.8,61.5 L598.9,58.8 L605.9,56.0 L613.0,53.3 L620.0,50.5" class="s-ln-acc" style="stroke-width:2.4"/>
+        <circle cx="124.0" cy="244.0" r="3.5" class="s-fill-ink"/>
+        <text x="124.0" y="234.0" class="s-s" text-anchor="middle">1,2065 s</text>
+        <line x1="380" y1="70" x2="408" y2="70" class="s-ln-acc" style="stroke-width:2.4"/>
+        <text x="416" y="74" class="s-s">resposta y(t)</text>
+        <line x1="380" y1="94" x2="408" y2="94" class="s-ln-mut" style="stroke-width:1.6; stroke-dasharray: 6 4;"/>
+        <text x="416" y="98" class="s-s">assíntota: t − 1,2065</text>
+      </svg>
+    </div>
+    <figcaption><b>Resposta analítica ao degrau unitário \(\delta v_a = 1\) V.</b> Note o início perfeitamente suave (\(y = \dot y = \ddot y = 0\) em \(t = 0\)). Passados cerca de 4 segundos, as exponenciais desaparecem e a curva cola na reta assíntota \(t - 1{,}2065\), subindo com velocidade constante de 1 m/s.</figcaption>
+  </figure>
+
+  <h3>Ideia 4 · Resposta analítica ao impulso: o “tapa” de tensão</h3>
+  <p>Agora aplicamos um impulso unitário na entrada: \(U(s) = 1\). A saída em Laplace é a própria função de transferência da planta:</p>
+  <div class="math-block">\[ Y_{imp}(s) = G(s) = \frac{\beta}{s\,(s + 1)\,(s + \beta)} \]</div>
+  <p>Repare que agora todos os polos são <strong>simples</strong> (não há mais polo repetido em zero). A expansão em frações parciais é:</p>
+  <div class="math-block">\[ \frac{\beta}{s\,(s + 1)\,(s + \beta)} = \frac{A_i}{s} + \frac{B_i}{s + 1} + \frac{C_i}{s + \beta} \]</div>
+  <ul class="plain">
+    <li>\(A_i = \left. s\,G(s) \right|_{s = 0} = \dfrac{\beta}{1 \cdot \beta} = 1\).</li>
+    <li>\(B_i = \left. (s + 1)\,G(s) \right|_{s = -1} = \dfrac{\beta}{(-1)\,(\beta - 1)} = -\,\dfrac{\beta}{\beta - 1}\).</li>
+    <li>\(C_i = \left. (s + \beta)\,G(s) \right|_{s = -\beta} = \dfrac{\beta}{(-\beta)\,(1 - \beta)} = \dfrac{1}{\beta - 1}\).</li>
+  </ul>
+  <p>Antitransformando termo a termo, obtemos a resposta ao impulso unitário \(g(t)\):</p>
+  <div class="math-block">\[ \boxed{\;g(t) = 1 - \frac{\beta}{\beta - 1}\,e^{-t} + \frac{1}{\beta - 1}\,e^{-\beta t}\;} \]</div>
+  <p>Com \(\beta = 4{,}842\) s\(^{-1}\):</p>
+  <div class="math-block">\[ g(t) = 1 - 1{,}2603\,e^{-t} + 0{,}2603\,e^{-4{,}842\,t} \qquad [t \ge 0] \]</div>
+
+  <h4 class="step">Conferência com a derivada do degrau</h4>
+  <p>Na Ideia 1 vimos que \(g(t) = \frac{d}{dt}y(t)\). Derivando a expressão do degrau:</p>
+  <div class="math-block">\[ \frac{d}{dt}\left[ t - 1{,}2065 + 1{,}2603\,e^{-t} - 0{,}0537\,e^{-4{,}842 t} \right] = 1 - 1{,}2603\,e^{-t} + (0{,}0537 \times 4{,}842)\,e^{-4{,}842 t} = 1 - 1{,}2603\,e^{-t} + 0{,}2603\,e^{-4{,}842 t} \]</div>
+  <p>Bate com absoluta exatidão.</p>
+
+  <h4 class="step">Condições de contorno e significado físico</h4>
+  <ul class="plain">
+    <li><strong>Início suave:</strong> em \(t = 0\), \(g(0) = 1 - 1{,}2603 + 0{,}2603 = 0\). E derivando, \(\dot g(0) = 1{,}2603 - 0{,}2603 \times 4{,}842 = 0\). A resposta ao impulso da altura também começa parada, porque a força do ar leva um tempo para se manifestar.</li>
+    <li><strong>Regime permanente:</strong> quando \(t \to \infty\), os termos exponenciais vão a zero e sobra:</p>
+  </ul>
+  <div class="math-block">\[ g(\infty) = 1\ \text{m/(V}\cdot\text{s)} \]</div>
+  <p><strong>O que isso significa na prática?</strong> Um pulso rápido de tensão deu uma rajada curta de vento no ventilador. Essa rajada acelerou a bola para cima. Quando a rajada cessou, a bola foi freada pelo atrito viscoso do ar (\(-\beta\dot z\)) até parar. Só que, como <em>nada traz a bola de volta</em> (não existe mola e o peso é cancelado pelo vento de equilíbrio), <strong>a bola fica parada para sempre deslocada de 1 metro</strong>!</p>
+  <p>A unidade da resposta ao impulso é metro por volt-segundo: m/(V·s). Para um pulso prático de tensão com amplitude \(\delta v_a\) e duração \(\Delta t\) curta (com área \(\delta v_a \Delta t\)), o deslocamento permanente resultante será \(\Delta z = 1{,}0 \times (\delta v_a\,\Delta t)\) metros.</p>
+
+  <h3>Ideia 5 · Gráfico da resposta ao impulso</h3>
+  <p>O gráfico abaixo ilustra a curva \(g(t)\) convergindo assintoticamente para o novo patamar permanente em \(1{,}0\) m/(V·s).</p>
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 640 280" role="img" aria-label="Gráfico da resposta ao impulso unitário: a curva g(t) parte do repouso e converge para o patamar permanente de 1 m/(V·s)">
+        <line x1="56.0" y1="24" x2="56.0" y2="244" class="s-grid"/>
+        <text x="56.0" y="260" class="s-s" text-anchor="middle">0 s</text>
+        <line x1="168.8" y1="24" x2="168.8" y2="244" class="s-grid"/>
+        <text x="168.8" y="260" class="s-s" text-anchor="middle">2 s</text>
+        <line x1="281.6" y1="24" x2="281.6" y2="244" class="s-grid"/>
+        <text x="281.6" y="260" class="s-s" text-anchor="middle">4 s</text>
+        <line x1="394.4" y1="24" x2="394.4" y2="244" class="s-grid"/>
+        <text x="394.4" y="260" class="s-s" text-anchor="middle">6 s</text>
+        <line x1="507.2" y1="24" x2="507.2" y2="244" class="s-grid"/>
+        <text x="507.2" y="260" class="s-s" text-anchor="middle">8 s</text>
+        <line x1="620.0" y1="24" x2="620.0" y2="244" class="s-grid"/>
+        <text x="620.0" y="260" class="s-s" text-anchor="middle">10 s</text>
+        <line x1="56" y1="244.0" x2="620" y2="244.0" class="s-ln"/>
+        <text x="48" y="248.0" class="s-s" text-anchor="end">0,0</text>
+        <line x1="56" y1="207.3" x2="620" y2="207.3" class="s-grid"/>
+        <text x="48" y="211.3" class="s-s" text-anchor="end">0,2</text>
+        <line x1="56" y1="170.7" x2="620" y2="170.7" class="s-grid"/>
+        <text x="48" y="174.7" class="s-s" text-anchor="end">0,4</text>
+        <line x1="56" y1="134.0" x2="620" y2="134.0" class="s-grid"/>
+        <text x="48" y="138.0" class="s-s" text-anchor="end">0,6</text>
+        <line x1="56" y1="97.3" x2="620" y2="97.3" class="s-grid"/>
+        <text x="48" y="101.3" class="s-s" text-anchor="end">0,8</text>
+        <line x1="56" y1="60.7" x2="620" y2="60.7" class="s-ln-mut" style="stroke-width:1.6; stroke-dasharray: 6 4;"/>
+        <text x="48" y="64.7" class="s-s" text-anchor="end">1,0</text>
+        <line x1="56" y1="24.0" x2="620" y2="24.0" class="s-grid"/>
+        <text x="48" y="28.0" class="s-s" text-anchor="end">1,2</text>
+        <text x="56" y="16" class="s-s">g(t) [m/(V·s)]</text>
+        <text x="620" y="236" class="s-s" text-anchor="end">tempo t (s)</text>
+        <path d="M56.0,244.0 L63.0,238.5 L70.1,226.4 L77.2,211.7 L84.2,196.6 L91.2,182.0 L98.3,168.5 L105.3,156.3 L112.4,145.3 L119.5,135.5 L126.5,126.8 L133.6,119.0 L140.6,112.2 L147.7,106.1 L154.7,100.8 L161.8,96.1 L168.8,91.9 L175.8,88.3 L182.9,85.0 L189.9,82.2 L197.0,79.6 L204.1,77.4 L211.1,75.4 L218.1,73.7 L225.2,72.2 L232.2,70.8 L239.3,69.6 L246.4,68.6 L253.4,67.6 L260.4,66.8 L267.5,66.1 L274.6,65.5 L281.6,64.9 L288.6,64.4 L295.7,64.0 L302.8,63.6 L309.8,63.2 L316.9,62.9 L323.9,62.7 L330.9,62.4 L338.0,62.2 L345.0,62.0 L352.1,61.9 L359.1,61.7 L366.2,61.6 L373.2,61.5 L380.3,61.4 L387.4,61.3 L394.4,61.2 L401.5,61.2 L408.5,61.1 L415.5,61.1 L422.6,61.0 L429.6,61.0 L436.7,60.9 L443.8,60.9 L450.8,60.9 L457.9,60.9 L464.9,60.8 L472.0,60.8 L479.0,60.8 L486.0,60.8 L493.1,60.8 L500.1,60.8 L507.2,60.7 L514.2,60.7 L521.3,60.7 L528.4,60.7 L535.4,60.7 L542.5,60.7 L549.5,60.7 L556.5,60.7 L563.6,60.7 L570.6,60.7 L577.7,60.7 L584.8,60.7 L591.8,60.7 L598.9,60.7 L605.9,60.7 L613.0,60.7 L620.0,60.7" class="s-ln-acc" style="stroke-width:2.4"/>
+        <circle cx="56.0" cy="244.0" r="3.5" class="s-fill-ink"/>
+        <line x1="380" y1="100" x2="408" y2="100" class="s-ln-acc" style="stroke-width:2.4"/>
+        <text x="416" y="104" class="s-s">resposta g(t)</text>
+        <text x="615" y="52" class="s-s" text-anchor="end">patamar final: g(∞) = 1,0</text>
+      </svg>
+    </div>
+    <figcaption><b>Resposta analítica ao impulso unitário (1 V·s).</b> A velocidade inicial da resposta é nula; a bola acelera com a rajada de vento e depois desacelera por arrasto, acomodando-se em \(t \approx 4\) s exatamente 1 metro acima da posição inicial (\(g(\infty) = 1\)).</figcaption>
+  </figure>
+
+  <h3>Ideia 6 · Estabilidade: o que dá para concluir afinal?</h3>
+  <p>No roteiro da Fase 2, ao analisar a estabilidade em malha aberta, o texto afirma que <em>“não podemos concluir nada”</em> e cita o método de Lyapunov por causa do polo em \(s = 0\). O que isso realmente significa? Vamos analisar sem mistério:</p>
+  <ul class="plain">
+    <li><strong>Os polos da planta:</strong> \(s_1 = 0\), \(s_2 = -1\) e \(s_3 = -4{,}842\). Não há nenhum polo no semiplano direito aberto (\(\text{Re}(s) \gt 0\)). Dois polos são estritamente estáveis, mas um polo fica <strong>exatamente sobre o eixo imaginário</strong> (\(s = 0\)).</li>
+    <li><strong>Estabilidade BIBO (Entrada Limitada \(\to\) Saída Limitada):</strong> o sistema <strong>NÃO é BIBO-estável</strong>. A definição exige que <em>toda</em> entrada limitada produza uma saída limitada. Aplicamos uma entrada perfeitamente limitada: o degrau unitário (\(|u(t)| \le 1\) para todo \(t\)). E o que aconteceu com a saída? Ela virou uma rampa \(y(t) \sim t\), que cresce até o infinito (\(y \to \infty\)). Como entrada limitada gerou saída ilimitada, o teste BIBO falha.</li>
+    <li><strong>Estabilidade Assintótica:</strong> o sistema <strong>NÃO é assintoticamente estável</strong>. Para ser assintoticamente estável, a resposta ao impulso precisaria decair a zero (\(g(t) \to 0\)), retornando espontaneamente ao repouso. Aqui, \(g(t) \to 1 \neq 0\): a bola fica deslocada para sempre.</li>
+    <li><strong>Estabilidade no sentido de Lyapunov (marginal):</strong> o sistema é <strong>marginalmente estável</strong> (estável no sentido de Lyapunov, mas não assintoticamente). Na representação em espaço de estados (seção 08), quando a entrada externa é nula (\(u = 0\)), a evolução livre do sistema é \(\dot x = Ax \Rightarrow x(t) = e^{At}x(0)\). Como o autovalor \(0\) é <strong>simples</strong> (não é repetido na matriz \(A\)), o bloco de Jordan associado a ele tem tamanho \(1 \times 1\), não gerando potências de \(t\) na matriz exponencial. O estado livre permanece limitado para sempre. Se você colocar a bola em repouso em qualquer altura com o vento de equilíbrio, ela não sai dali voando sozinha nem despenca.</li>
+  </ul>
+
+  <div class="key">
+    <span class="tag">Síntese de estabilidade em malha aberta</span>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Conceito de estabilidade</th><th>A planta atende?</th><th>Por quê?</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Estabilidade BIBO</strong></td><td><strong style="color:var(--alert)">Não</strong></td><td>O degrau (entrada limitada) produz uma rampa ilimitada (\(y \sim t \to \infty\)).</td></tr>
+          <tr><td><strong>Estabilidade Assintótica</strong></td><td><strong style="color:var(--alert)">Não</strong></td><td>O polo em \(s = 0\) não decai; a resposta ao impulso converge para 1 em vez de 0.</td></tr>
+          <tr><td><strong>Estabilidade de Lyapunov</strong></td><td><strong style="color:var(--ok)">Sim (marginal)</strong></td><td>Sem entrada externa (\(u = 0\)), o autovalor 0 é simples e todo estado livre fica limitado.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>A lição prática para a engenharia:</strong> a planta em malha aberta não possui autocorreção. Sem realimentação, uma perturbação minúscula de tensão ou corrente de ar faz a bola subir até bater na grade do topo ou cair no fundo do tubo. É exatamente essa impossibilidade de manter a bola parada numa altura escolhida que <strong>motiva a fechar a malha com controle</strong> (seção 12 em diante).</p>
+  </div>
+
+  <h3>Ideia 7 · Comparação com a simulação numérica</h3>
+  <p>As duas curvas analíticas que deduzimos nesta seção coincidem com exatidão matemática com as Figuras 6 e 7 do relatório oficial da Fase 2. Para conferir no seu computador com Python e a biblioteca <code>scipy.signal</code>, basta rodar o bloco de código abaixo:</p>
+
+  <pre style="background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:14px 18px;overflow-x:auto;font-family:var(--f-mono);font-size:13.5px;line-height:1.5;max-width:68ch;margin:18px 0;"><code style="background:transparent;padding:0;color:var(--ink);">import numpy as np
+from scipy import signal
+import matplotlib.pyplot as plt
+
+# Função de transferência: G(s) = 4.842 / (s³ + 5.842 s² + 4.842 s)
+num = [4.842]
+den = [1.0, 5.842, 4.842, 0.0]
+G = signal.TransferFunction(num, den)
+
+t = np.linspace(0, 10, 1000)
+
+# Simulação numérica do degrau e do impulso
+t_deg, y_deg = signal.step(G, T=t)
+t_imp, y_imp = signal.impulse(G, T=t)
+
+# Comparação com a fórmula analítica
+beta = 4.842
+y_analitica = t - (1 + 1/beta) + (beta/(beta - 1))*np.exp(-t) - (1/(beta*(beta - 1)))*np.exp(-beta*t)
+g_analitica = 1 - (beta/(beta - 1))*np.exp(-t) + (1/(beta - 1))*np.exp(-beta*t)
+
+print("Diferença máxima no degrau:", np.max(np.abs(y_deg - y_analitica)))   # < 1e-11
+print("Diferença máxima no impulso:", np.max(np.abs(y_imp - g_analitica))) # < 1e-13</code></pre>
+
+  <p>A diferença entre a solução numérica do SciPy e a fórmula analítica que deduzimos é inferior a \(10^{-11}\) metros — ou seja, é mero ruído numérico de ponto flutuante.</p>
+
+  <h3>Ideia 8 · Experimente: degrau e impulso em malha aberta</h3>
+  <p>Use o widget interativo abaixo para alternar entre a resposta ao degrau e ao impulso e ajustar a amplitude do sinal de entrada. O gráfico traça as curvas pelas fórmulas exatas deduzidas acima.</p>
+
+  <div class="widget" id="w-degrau">
+    <div class="widget-title">Experimente: degrau e impulso em malha aberta <span class="tag">analítico · β = 4,842, K = τ = 1</span></div>
+    <div class="controls">
+      <div class="seg">
+        <label><input type="radio" name="dg-tipo" value="step" checked><span>Degrau</span></label>
+        <label><input type="radio" name="dg-tipo" value="impulse"><span>Impulso</span></label>
+      </div>
+      <label class="ctl" for="dg-amp"><span>amplitude</span> <input id="dg-amp" type="range" min="0.1" max="1.0" step="0.05" value="0.5"><output id="dg-amp-out"></output></label>
+    </div>
+    <svg id="dg-plot" class="svg-plot" viewBox="0 0 640 260" role="img" aria-label="Curva da resposta no tempo de 0 a 10 segundos calculada analiticamente"></svg>
+    <div class="legend">
+      <span><i style="background:var(--accent)"></i>resposta y(t)</span>
+      <span><i style="background:var(--muted)"></i>referência / assíntota</span>
+    </div>
+    <div class="readout">
+      <div><span class="tag">sinal e entrada</span><output id="dg-sig">–</output></div>
+      <div><span class="tag">em t = 2 s</span><output id="dg-y2">–</output></div>
+      <div><span class="tag">em t = 5 s</span><output id="dg-y5">–</output></div>
+      <div><span class="tag">em t = 10 s</span><output id="dg-y10">–</output></div>
+      <div><span class="tag" id="dg-lbl-regime">velocidade final</span><output id="dg-regime">–</output></div>
+    </div>
+  </div>
+
+  <div class="try">
+    <span class="tag">Tente</span>
+    <p>Selecione <strong>Degrau</strong> com amplitude \(0{,}5\) V: note que a curva de subida tem inclinação final de \(0{,}5\) m/s (metade de 1 m/s), mas a reta assíntota cruza o zero no mesmo ponto \(t = 1{,}2065\) s. Mude para <strong>Impulso</strong> com amplitude \(0{,}5\) V·s: a bola estabiliza exatamente em \(\delta z = 0{,}5\) m. O deslocamento permanente é estritamente proporcional à área do pulso aplicado.</p>
+  </div>
+
+  <h3>Para fixar</h3>
+  <ol class="plain">
+    <li>Com um degrau de tensão de \(\delta v_a = 0{,}2\) V, quanto a bola subiu no instante \(t = 5\) s? Calcule usando a fórmula analítica completa e compare com a aproximação pela reta assíntota.</li>
+    <li>Por que a resposta ao degrau começa tão “achatada” nos primeiros instantes (\(y(0) = \dot y(0) = \ddot y(0) = 0\))? Explique pela física do atuador e do processo.</li>
+    <li>Se o ganho do motor \(K\) dobrar (de \(1\) para \(2\) m/(s·V)), o que acontece com a inclinação da rampa final? E com o atraso aparente de \(1{,}2065\) s da assíntota?</li>
+  </ol>
+
+  <details>
+    <summary>Respostas</summary>
+    <ol class="plain">
+      <li>Pela fórmula analítica com entrada unitária, em \(t = 5\) s temos:
+        \[ y(5) = 5 - 1{,}206526 + 1{,}260281\,e^{-5} - 0{,}053755\,e^{-4{,}842 \times 5} \]
+        Como \(e^{-5} \approx 0{,}006738\) e \(e^{-24{,}21} \approx 3{,}06 \times 10^{-11}\), o termo rápido zera e o termo lento contribui com apenas \(1{,}2603 \times 0{,}006738 \approx 0{,}0085\) m. Assim:
+        \[ y(5) \approx 5 - 1{,}2065 + 0{,}0085 = 3{,}8020\ \text{m} \]
+        Multiplicando pela amplitude \(\delta v_a = 0{,}2\) V:
+        \[ \delta z(5) = 0{,}2 \times 3{,}8020 = 0{,}7604\ \text{m} \approx 76{,}0\ \text{cm} \]
+        Se usarmos apenas a reta assíntota: \(0{,}2 \times (5 - 1{,}2065) = 0{,}2 \times 3{,}7935 = 0{,}7587\) m \(\approx 75{,}9\) cm. O erro de ignorar as exponenciais em \(t = 5\) s é de apenas 1,7 milímetro!</li>
+      <li>Porque o sistema tem <strong>grau relativo 3</strong> (ordem 3 sem zeros). Fisicamente, a cadeia de causalidade exige três passos sucessivos:
+        (1) a tensão entra no motor, que precisa de tempo para vencer sua inércia (\(\tau\)) e acelerar o ar;
+        (2) o ar mais rápido cria uma força de arrasto extra; no modelo linearizado (seção 06) ela é proporcional a \(\delta V_w - \delta\dot z\), e não a \(V_w^2\), que é a forma não linear;
+        (3) a força resultante precisa acelerar a massa da bola (\(\ddot z\)), que por sua vez precisa ser integrada no tempo para gerar velocidade (\(\dot z\)) e integrada de novo para gerar posição (\(z\)).
+        No instante \(t = 0^+\), a tensão já está presente, mas o desvio da velocidade do ar \(\delta V_w\) ainda é zero, a aceleração extra da bola é zero e a velocidade da bola é zero. A bola não tem como dar um solavanco de posição nem de velocidade.</li>
+      <li>Se \(K\) dobrar para \(2\) m/(s·V), a função de transferência ganha um fator 2: \(G(s) = \frac{2\,\beta}{s(s+\beta)(\tau s + 1)}\).
+        A <strong>inclinação da rampa dobra</strong>: a bola subirá com velocidade \(K\,\delta v_a = 2 \times 1 = 2\) m/s (para \(\delta v_a = 1\) V).
+        Por outro lado, o <strong>atraso aparente da assíntota NÃO muda</strong>: ele continua sendo \(\tau + 1/\beta = 1{,}2065\) s, porque depende exclusivamente dos polos do sistema (as constantes de tempo \(\tau\) e \(1/\beta\)), que não foram alterados pelo ganho.</li>
+    </ol>
+  </details>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Entrega F2-T2</th><th>Estado</th></tr></thead>
+      <tbody>
+        <tr><td>Resposta ao degrau e ao impulso em malha aberta: soluções analíticas \(y(t)\) e \(g(t)\), assíntota \(t - 1{,}2065\), conferência com scipy.signal e análise de estabilidade</td><td><span class="status doing">escrito, revisar</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:15px;color:var(--muted)">Fica “feito” quando você refizer as frações parciais de \(Y(s)\) e \(G(s)\) sem consultar as respostas e conferir os coeficientes na mão. Com esta seção, abrimos a Fase 2 entendendo por que o levitador não se sustenta sozinho em malha aberta. Próxima seção: o mapa de polos e zeros e o lugar das raízes em malha aberta (seção 10).</p>
+</section>

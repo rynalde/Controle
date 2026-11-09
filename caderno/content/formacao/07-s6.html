@@ -1,0 +1,22 @@
+<section id="s6">
+  <div class="sec-head"><span class="sec-num">06</span><h2>Lei 2: líder-seguidor</h2></div>
+  <p class="sub">Os seguidores mantêm a distância até a posição medida do líder.</p>
+  <p>Um drone é o líder \(L\), no nosso caso o cf1. Ele segue o seu ponto da formação. Os seguidores não olham para a estrutura: eles olham para onde o líder <em>está de verdade</em> e mantêm o deslocamento certo em relação a ele. A formulação clássica é de Desai, Ostrowski e Kumar (2001).</p>
+  <div class="math-block">\[
+    \text{líder: } \mathbf u_L = k\,(\mathbf c + R\,\mathbf d_L - \mathbf p_L)
+    \qquad
+    \text{seguidor: } \mathbf u_i = k\,\big(\mathbf p_L + R(\mathbf d_i - \mathbf d_L) - \mathbf p_i\big)
+  \]</div>
+  <h3>Em espaço de estados</h3>
+  <p>Como \(\mathbf p_L = \mathbf p_L^* + \mathbf e_L\), o alvo de cada seguidor é o seu alvo ideal deslocado pelo erro do líder. Isso dá \(\dot{\mathbf e}_i = k(\mathbf e_L - \mathbf e_i)\). Com o cf1 como líder:</p>
+  <div class="math-block">\[
+    \dot{\mathbf e} = A_{\text{lf}}\,\mathbf e, \qquad
+    A_{\text{lf}} = k\begin{bmatrix} -1&0&0\\ 1&-1&0\\ 1&0&-1 \end{bmatrix}
+  \]</div>
+  <p>A matriz é triangular inferior, então os polos são os elementos da diagonal: três polos em \(-k\), como na estrutura virtual. A diferença está nos <strong>1 fora da diagonal</strong>. O erro do líder entra como entrada nos seguidores, mas o erro dos seguidores nunca chega ao líder.</p>
+  <div class="pro-con">
+    <div class="good"><h4>Vantagens</h4><ul><li>Se o líder é perturbado, os seguidores vão junto e a forma relativa se mantém</li><li>Basta cada seguidor conhecer a posição do líder</li></ul></div>
+    <div class="bad"><h4>Limitações</h4><ul><li>O líder é ponto único de falha</li><li>O líder não espera seguidores atrasados</li><li>Em cadeias longas, os erros se acumulam de um drone para o próximo (estabilidade de cadeia)</li></ul></div>
+  </div>
+  <div class="try"><span class="tag">Experimente no laboratório</span><p>Escolha <b>Líder-seguidor</b> e empurre o <b>cf1</b>: os seguidores vão atrás dele. Depois empurre o <b>cf2</b>: o líder não reage. <a href="#lab">Ir ao laboratório ↓</a></p></div>
+</section>

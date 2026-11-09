@@ -1,0 +1,73 @@
+<section id="s3">
+  <div class="sec-head"><span class="sec-num">03</span><h2>O modelo que usamos: um ponto que obedece à velocidade</h2></div>
+  <p class="sub">Separação de escalas de tempo e o integrador simples.</p>
+  <p>O firmware fecha a malha de posição a 100 Hz, e a nossa camada roda a 20 Hz. Visto de fora, um Crazyflie que recebe "vá com velocidade \(\mathbf u_i\)" faz isso quase na hora. Por isso modelamos cada drone como um <strong>integrador simples</strong>:</p>
+  <div class="math-block">\[ \dot{\mathbf p}_i = \mathbf u_i, \qquad \mathbf p_i \in \mathbb R^3,\ \ \mathbf u_i = \text{velocidade comandada} \]</div>
+  <p>No protótipo, a velocidade vira setpoint de posição: o drone recebe \(\mathbf p_i + \tau\,\mathbf u_i\) com \(\tau = 0{,}5\) s, e \(\|\mathbf u_i\|\) é limitado a 0,3 m/s. O modelo é uma aproximação. Ele vale enquanto pedirmos movimentos lentos em relação à malha de posição do firmware.</p>
+
+  <h3>Os três drones num só sistema</h3>
+  <p>Empilhando as posições dos três drones num vetor só, o sistema inteiro fica em espaço de estados:</p>
+  <div class="math-block">\[
+    \mathbf X = \begin{bmatrix}\mathbf p_1\\ \mathbf p_2\\ \mathbf p_3\end{bmatrix} \in \mathbb R^9,
+    \qquad \dot{\mathbf X} = \underbrace{0}_{A}\,\mathbf X + \underbrace{I_9}_{B}\,\mathbf U
+  \]</div>
+  <p>Com \(B = I\), a matriz de controlabilidade tem posto 9: o sistema é <strong>controlável</strong>. Dá para levar os drones para qualquer configuração. A pergunta de controle é só <em>como</em> escolher \(\mathbf U\) a partir do que medimos.</p>
+
+  <h3>A malha fechada mais simples</h3>
+  <p>Chame de \(\mathbf p_i^*\) o alvo do drone e de \(\mathbf e_i = \mathbf p_i - \mathbf p_i^*\) o erro. Com a lei proporcional \(\mathbf u_i = k(\mathbf p_i^* - \mathbf p_i)\) e alvo parado:</p>
+  <div class="math-block">\[ \dot{\mathbf e}_i = -k\,\mathbf e_i \quad\Longrightarrow\quad \mathbf e_i(t) = \mathbf e_i(0)\,e^{-kt} \]</div>
+  <p>É um sistema de primeira ordem com <strong>polo</strong> em \(s = -k\) e <strong>constante de tempo</strong> \(T_c = 1/k\). Depois de \(T_c\), sobra 37% do erro inicial. Depois de \(3T_c\), sobra 5%.</p>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 720 190" role="img" aria-label="Diagrama de blocos: alvo menos posição dá o erro, multiplicado por k, somado ao feedforward, saturado, integrado, resulta na posição, que volta subtraindo.">
+        <text x="14" y="94" class="s-m">p*ᵢ</text>
+        <line x1="44" y1="90" x2="104" y2="90" class="s-ln" marker-end="url(#a-ink)"/>
+        <circle cx="118" cy="90" r="13" class="s-box"/>
+        <text x="112" y="95" class="s-s" style="fill:var(--ink)">Σ</text>
+        <text x="94" y="80" class="s-s">+</text>
+        <text x="124" y="122" class="s-s">−</text>
+        <line x1="131" y1="90" x2="178" y2="90" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="146" y="82" class="s-m">e</text>
+        <rect x="180" y="68" width="56" height="44" rx="5" class="s-box"/>
+        <text x="201" y="96" class="s-m">k</text>
+        <line x1="236" y1="90" x2="268" y2="90" class="s-ln" marker-end="url(#a-ink)"/>
+        <circle cx="282" cy="90" r="13" class="s-box"/>
+        <text x="276" y="95" class="s-s" style="fill:var(--ink)">Σ</text>
+        <line x1="282" y1="26" x2="282" y2="75" class="s-ln-mut" marker-end="url(#a-mut)"/>
+        <text x="292" y="30" class="s-s">ṗ*ᵢ  feedforward (§09)</text>
+        <line x1="295" y1="90" x2="330" y2="90" class="s-ln" marker-end="url(#a-ink)"/>
+        <rect x="332" y="68" width="76" height="44" rx="5" class="s-box"/>
+        <path d="M344,100 L358,100 L382,80 L396,80" class="s-ln"/>
+        <text x="338" y="128" class="s-s">saturação 0,3 m/s</text>
+        <line x1="408" y1="90" x2="462" y2="90" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="426" y="82" class="s-m">uᵢ</text>
+        <rect x="452" y="44" width="150" height="96" rx="8" class="s-frame"/>
+        <text x="460" y="60" class="s-s">drone (modelo reduzido)</text>
+        <rect x="464" y="68" width="60" height="44" rx="5" class="s-box-soft"/>
+        <text x="482" y="96" class="s-m">1/s</text>
+        <line x1="524" y1="90" x2="660" y2="90" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="664" y="95" class="s-m">pᵢ</text>
+        <path d="M630,90 L630,160 L118,160 L118,105" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="300" y="176" class="s-s">realimentação: posição estimada pelo Lighthouse + EKF</text>
+      </svg>
+    </div>
+    <figcaption><b>Figura 3.</b> Malha fechada de um drone no modelo reduzido. O bloco \(1/s\) é o integrador \(\dot{\mathbf p} = \mathbf u\). O ramo tracejado de feedforward aparece na seção 09.</figcaption>
+  </figure>
+
+  <div class="widget" id="w-resp">
+    <p class="widget-title"><span class="tag">Interativo</span>Resposta do erro a partir de 0,6 m</p>
+    <div class="controls">
+      <label class="ctl" for="r-k">k <input id="r-k" type="range" min="0.2" max="4" step="0.1" value="1"><output id="r-k-out">1,0 s⁻¹</output></label>
+    </div>
+    <svg id="r-plot" class="svg-plot" viewBox="0 0 640 240" role="img" aria-label="Gráfico do erro ao longo do tempo"></svg>
+    <div class="legend"><span><i style="background:var(--accent)"></i>linear ideal: e(0)·e^(−kt)</span><span><i style="background:var(--alert)"></i>com saturação de 0,3 m/s</span><span><i style="background:var(--muted)"></i>faixa de 5 cm</span></div>
+    <div class="readout">
+      <div><span class="tag">polo</span><output id="r-pole"></output></div>
+      <div><span class="tag">constante de tempo</span><output id="r-tc"></output></div>
+      <div><span class="tag">até 5 cm (ideal)</span><output id="r-t5"></output></div>
+      <div><span class="tag">até 5 cm (saturado)</span><output id="r-t5s"></output></div>
+    </div>
+  </div>
+  <p>Aumentar \(k\) acelera a parte final, mas no começo o drone já está no limite de 0,3 m/s e anda em linha reta. Quando o erro é grande, quem manda é a saturação.</p>
+</section>

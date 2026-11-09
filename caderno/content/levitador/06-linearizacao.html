@@ -1,0 +1,198 @@
+<section id="linearizacao">
+  <div class="sec-head"><span class="sec-num">06</span><h2>Fase 1 · Equilíbrio e linearização</h2></div>
+  <p class="sub">Entrega F1-T1.3: como trocar a curva ao quadrado por uma reta, e em torno de que ponto isso vale.</p>
+  <p>Temos duas equações. O atuador (seção 04) e o processo (seção 05):</p>
+  <div class="math-block">\[ \tau\,\dot V_w + V_w = K\,v_a \qquad\qquad \ddot z = g\left[\left(\frac{V_w - \dot z}{V_{eq}}\right)^2 - 1\right] \]</div>
+  <p>A primeira já é linear. A segunda não é: tem um quadrado. Esta seção resolve isso em seis passos curtos. O mais importante é o quarto, sobre as <strong>variáveis de desvio</strong>.</p>
+
+  <h3>Ideia 1 · Por que linearizar</h3>
+  <p>Transformada de Laplace, função de transferência, polos, espaço de estados: todas as ferramentas das próximas seções só funcionam para sistemas <strong>lineares</strong>. Um sistema é linear quando dobrar a entrada dobra a saída (lembra da seção 04, exercício 1?). O termo \((V_w - \dot z)^2\) quebra isso: dobrar o vento quadruplica o arrasto.</p>
+  <p>A saída é uma observação simples: <strong>perto de um ponto, uma curva parece uma reta</strong>. Dê zoom suficiente em qualquer curva suave e ela fica indistinguível da sua reta tangente. Se a bola vive perto do ponto de flutuação, podemos trocar a curva pela tangente e usar as ferramentas lineares. O preço: só vale <em>perto</em> daquele ponto.</p>
+
+  <h3>Ideia 2 · Série de Taylor de 1ª ordem</h3>
+  <p>Para uma função \(f(x)\), a reta tangente no ponto \(x_0\) é:</p>
+  <div class="math-block">\[ f(x) \approx f(x_0) + f'(x_0)\,(x - x_0) \]</div>
+  <p>Isso é a série de Taylor cortada no primeiro termo. Em palavras: o valor no ponto, mais a inclinação ali vezes o quanto você se afastou.</p>
+
+  <h4 class="step">Passo 1 · Dar nome à variável e ao ponto</h4>
+  <p>O que está elevado ao quadrado é a velocidade relativa dividida por \(V_{eq}\). Chame de \(x\):</p>
+  <div class="math-block">\[ x = \frac{V_w - \dot z}{V_{eq}} \qquad\qquad \ddot z = f(x) = g\,(x^2 - 1) \]</div>
+  <p>\(x\) é adimensional: vale 1 quando o vento relativo é exatamente o de flutuação. O ponto de linearização é \(x_0 = 1\), que é a bola parada com \(V_w = V_{eq}\).</p>
+
+  <div class="warn">
+    <span class="tag">Cuidado com a notação dos PDFs</span>
+    <p>Os PDFs escrevem “\(x_0 = (V_w - \dot z)/V_{eq}\)” e logo depois “\(x_0 = 1\)”. Isso confunde a <strong>variável</strong> com o <strong>ponto</strong>. O correto é: a variável é \(x = (V_w - \dot z)/V_{eq}\) e o ponto é \(x_0 = 1\). O resultado final dos PDFs (eq. 21) está certo; só a escrita atrapalha. Aqui usamos \(x\) para a variável e \(x_0\) para o ponto.</p>
+  </div>
+
+  <h4 class="step">Passo 2 · Valor e inclinação no ponto</h4>
+  <div class="math-block">\[ f(x_0) = f(1) = g\,(1 - 1) = 0 \qquad\qquad f'(x) = 2g\,x \;\Rightarrow\; f'(1) = 2g \]</div>
+  <p>O valor é zero porque \(x_0 = 1\) é o equilíbrio: a bola não acelera. A inclinação é \(2g\).</p>
+
+  <h4 class="step">Passo 3 · Montar a reta e voltar às variáveis físicas</h4>
+  <div class="math-block">\[ \ddot z \approx 0 + 2g\,(x - 1) = 2g\left(\frac{V_w - \dot z}{V_{eq}} - 1\right) = \frac{2g}{V_{eq}}\,\bigl(V_w - \dot z - V_{eq}\bigr) \]</div>
+  <p>O fator que multiplica tudo ganha nome:</p>
+  <div class="math-block">\[ \beta = \frac{2g}{V_{eq}} \qquad [1/\text{s}] \qquad\Rightarrow\qquad \ddot z \approx \beta\,(V_w - \dot z - V_{eq}) \]</div>
+  <p>Com os números do curso, \(V_{eq} = 4{,}051\) m/s: \(\beta = 2 \cdot 9{,}81 / 4{,}051 = 19{,}62/4{,}051 \approx 4{,}843\ \text{s}^{-1}\). Os PDFs das Fases 2 e 3 usam 4,842: a diferença (0,02%) é só arredondamento e não muda nenhum resultado. Neste caderno seguimos o 4,842 dos PDFs para conferir as contas com a solução do curso.</p>
+  <p>Unidades: \(\beta\) em \(\text{s}^{-1}\) vezes uma velocidade em m/s dá m/s², aceleração. Confere.</p>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 640 310" role="img" aria-label="Gráfico de f(x) = g(x² − 1) para x entre 0,5 e 1,5: uma parábola crescente. A reta tangente 2g(x − 1) toca a parábola em x = 1, onde f vale zero, e fica abaixo da parábola dos dois lados.">
+        <line x1="60" y1="20" x2="60" y2="270" class="s-grid"/>
+        <line x1="190" y1="20" x2="190" y2="270" class="s-grid"/>
+        <line x1="320" y1="20" x2="320" y2="270" class="s-grid"/>
+        <line x1="450" y1="20" x2="450" y2="270" class="s-grid"/>
+        <line x1="580" y1="20" x2="580" y2="270" class="s-grid"/>
+        <line x1="50" y1="165.7" x2="590" y2="165.7" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="60" y="288" class="s-s" text-anchor="middle">0,5</text>
+        <text x="190" y="288" class="s-s" text-anchor="middle">0,75</text>
+        <text x="320" y="288" class="s-s" text-anchor="middle">1</text>
+        <text x="450" y="288" class="s-s" text-anchor="middle">1,25</text>
+        <text x="580" y="288" class="s-s" text-anchor="middle">1,5</text>
+        <text x="596" y="170" class="s-m">x</text>
+        <text x="66" y="30" class="s-s">f(x) em m/s²</text>
+        <text x="54" y="270" class="s-s" text-anchor="end">−10</text>
+        <text x="54" y="118" class="s-s" text-anchor="end">+5</text>
+        <path d="M60.0,242.4 L73.0,239.8 L86.0,237.1 L99.0,234.2 L112.0,231.2 L125.0,228.0 L138.0,224.8 L151.0,221.4 L164.0,217.9 L177.0,214.2 L190.0,210.4 L203.0,206.5 L216.0,202.5 L229.0,198.3 L242.0,194.1 L255.0,189.6 L268.0,185.1 L281.0,180.4 L294.0,175.6 L307.0,170.7 L320.0,165.7 L333.0,160.5 L346.0,155.2 L359.0,149.7 L372.0,144.2 L385.0,138.5 L398.0,132.6 L411.0,126.7 L424.0,120.6 L437.0,114.4 L450.0,108.1 L463.0,101.6 L476.0,95.0 L489.0,88.3 L502.0,81.5 L515.0,74.5 L528.0,67.4 L541.0,60.2 L554.0,52.8 L567.0,45.3 L580.0,37.7" class="s-ln-alert"/>
+        <line x1="60" y1="268" x2="580" y2="63.3" class="s-ln-acc"/>
+        <circle cx="320" cy="165.7" r="5" class="s-fill-ink"/>
+        <text x="332" y="186" class="s-s">ponto x₀ = 1, f = 0</text>
+        <line x1="120" y1="82" x2="150" y2="82" class="s-ln-alert"/>
+        <text x="158" y="86" class="s-s">curva real g(x² − 1)</text>
+        <line x1="120" y1="102" x2="150" y2="102" class="s-ln-acc"/>
+        <text x="158" y="106" class="s-s">reta tangente 2g(x − 1)</text>
+        <text x="400" y="240" class="s-s">perto de x₀ elas coincidem;</text>
+        <text x="400" y="254" class="s-s">longe, a reta erra</text>
+      </svg>
+    </div>
+    <figcaption><b>A parábola e a sua tangente.</b> Em \(x = 1\) a reta encosta na curva e tem a mesma inclinação. Quanto mais longe do ponto, mais a curva se afasta da reta.</figcaption>
+  </figure>
+
+  <h3>Ideia 3 · O ponto de equilíbrio completo</h3>
+  <p>Até aqui só olhamos a equação da bola. Mas o sistema tem três variáveis que evoluem juntas: a altura, a velocidade da bola e a velocidade do ar (que o atuador produz). Junte-as num pacote de estados e deixe a tensão como entrada:</p>
+  <div class="math-block">\[ \xi = \begin{bmatrix} z \\ \dot z \\ V_w \end{bmatrix}, \qquad \text{entrada } v_a \]</div>
+  <p>As três equações, na forma “derivada = alguma coisa”, são:</p>
+  <div class="math-block">\[ \dot z = \dot z \qquad\qquad \frac{d\dot z}{dt} = g\left[\left(\frac{V_w - \dot z}{V_{eq}}\right)^2 - 1\right] \qquad\qquad \dot V_w = \frac{-V_w + K\,v_a}{\tau} \]</div>
+  <p>Um <strong>equilíbrio</strong> é um estado em que nada muda: as três derivadas são zero ao mesmo tempo. Chame os valores de equilíbrio com asterisco.</p>
+  <ul class="plain">
+    <li>\(\dot z = 0\) na primeira: \(\dot z^* = 0\). A bola está parada.</li>
+    <li>Na segunda, com \(\dot z^* = 0\): \(\left(V_w/V_{eq}\right)^2 = 1\), logo \(V_w^* = V_{eq}\) (a raiz positiva, pelas hipóteses da seção 05).</li>
+    <li>Na terceira, com \(V_w^* = V_{eq}\): \(0 = -V_{eq} + K\,v_a\), logo \(v_a^* = V_{eq}/K\).</li>
+    <li>\(z^*\) fica <strong>livre</strong>: qualquer altura serve.</li>
+  </ul>
+  <p>Por que \(z^*\) é livre? Porque \(z\) não aparece do lado direito de nenhuma equação. O que acelera a bola só depende de \(V_w - \dot z\); a altura em si não importa. Isso é a hipótese (d) da seção 05, \(V_w\) uniforme e independente de \(z\). Do ponto de vista do controle, \(z\) é a <strong>integral</strong> de \(\dot z\): um integrador puro. Ele vai aparecer como um polo em zero nas próximas seções.</p>
+
+  <div class="key">
+    <span class="tag">Ideia-chave</span>
+    <p>O equilíbrio do nosso levitador é: bola parada, ar a \(V_{eq}\), tensão \(v_a^* = V_{eq}/K\), em qualquer altura. Com os números do curso e \(K = 1\), a tensão de equilíbrio é \(v_a^* \approx 4{,}051\) V.</p>
+  </div>
+
+  <h3>Ideia 4 · Variáveis de desvio</h3>
+  <p>Esta é a parte mais importante da seção. A reta do passo 3 é escrita em termos de \(V_w - V_{eq}\), não de \(V_w\). Isso sugere medir tudo <strong>a partir do equilíbrio</strong>. Defina os desvios:</p>
+  <div class="math-block">\[ \delta z = z - z^*, \qquad \delta\dot z = \dot z - 0 = \dot z, \qquad \delta V_w = V_w - V_{eq}, \qquad \delta v_a = v_a - v_a^* \]</div>
+  <p>Como \(z^*\), \(V_{eq}\) e \(v_a^*\) são constantes, suas derivadas são zero e \(\delta\ddot z = \ddot z\), \(\delta\dot V_w = \dot V_w\).</p>
+
+  <h4 class="step">Passo 4 · Reescrever as duas equações nos desvios</h4>
+  <p>Na equação da bola, \(V_w - \dot z - V_{eq} = \delta V_w - \delta\dot z\). Então a reta do passo 3 vira:</p>
+  <div class="math-block">\[ \delta\ddot z = \beta\,(\delta V_w - \delta\dot z) \]</div>
+  <p>Na do atuador, substitua \(V_w = V_{eq} + \delta V_w\) e \(v_a = v_a^* + \delta v_a\):</p>
+  <div class="math-block">\[ \tau\,\delta\dot V_w + V_{eq} + \delta V_w = K\,v_a^* + K\,\delta v_a \]</div>
+  <p>Como \(K\,v_a^* = V_{eq}\), os termos constantes se cancelam:</p>
+  <div class="math-block">\[ \tau\,\delta\dot V_w + \delta V_w = K\,\delta v_a \]</div>
+  <p>Repare no que aconteceu: as constantes sumiram e sobraram duas equações <strong>lineares e sem termo solto</strong>. É essa forma que as próximas seções vão usar.</p>
+
+  <div class="warn">
+    <span class="tag">A armadilha da equação (35) da Fase 1</span>
+    <p>A Fase 1 escreve a equação do processo como \(\ddot z = \beta\,v_w - \beta\,\dot z - 2g\). O \(-2g\) é \(-\beta V_{eq}\), e aparece porque \(v_w\) está em <strong>valor absoluto</strong>, não em desvio. Essa equação é <strong>afim</strong> (uma reta com termo constante), não linear: dobrar \(v_w\) não dobra \(\ddot z\). A matriz de estado da Fase 1 (eq. 36) só vale em <strong>desvios</strong>, e o PDF não diz isso.</p>
+    <p><strong>Consequência prática:</strong> o controlador calcula \(\delta v_a\), mas a tensão que vai para o ventilador é \(v_a = v_a^* + \delta v_a\). Se você aplicar só \(\delta v_a\), o ventilador recebe a tensão de “desvio zero” como se fosse 0 V, o ar não chega a \(V_{eq}\) e a bola cai. Esquecer o \(v_a^*\) é o erro clássico.</p>
+  </div>
+
+  <h3>Ideia 5 · A mesma conta pela Jacobiana</h3>
+  <p>Fizemos a linearização à mão, uma equação por vez. Existe uma versão mais geral, que funciona para qualquer número de estados e é a que vamos usar no drone: derivar cada equação em relação a cada variável, e calcular no equilíbrio. Chame de \(f\) o lado direito do sistema completo:</p>
+  <div class="math-block">\[ f(\xi, v_a) = \begin{bmatrix} \dot z \\ g\left(\dfrac{V_w - \dot z}{V_{eq}}\right)^2 - g \\ \dfrac{-V_w + K\,v_a}{\tau} \end{bmatrix} \]</div>
+  <p>A <strong>Jacobiana</strong> é só a tabela das derivadas parciais: linha \(i\), coluna \(j\) é “quanto \(f_i\) muda quando mexo só em \(\xi_j\)”. Calculamos linha por linha:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Linha</th><th>\(\partial/\partial z\)</th><th>\(\partial/\partial \dot z\)</th><th>\(\partial/\partial V_w\)</th><th>\(\partial/\partial v_a\)</th></tr></thead>
+      <tbody>
+        <tr><td>\(f_1 = \dot z\)</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+        <tr><td>\(f_2\)</td><td class="num">0</td><td class="num">\(-2g(V_w - \dot z)/V_{eq}^2\)</td><td class="num">\(+2g(V_w - \dot z)/V_{eq}^2\)</td><td class="num">0</td></tr>
+        <tr><td>\(f_3\)</td><td class="num">0</td><td class="num">0</td><td class="num">\(-1/\tau\)</td><td class="num">\(K/\tau\)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>No equilíbrio, \(V_w - \dot z = V_{eq}\), então \(2g(V_w - \dot z)/V_{eq}^2 = 2g/V_{eq} = \beta\). Colocando os números nas posições:</p>
+  <div class="math-block">\[ \frac{\partial f}{\partial \xi}\Big|_* = \begin{bmatrix} 0 & 1 & 0 \\ 0 & -\beta & \beta \\ 0 & 0 & -1/\tau \end{bmatrix}, \qquad \frac{\partial f}{\partial v_a}\Big|_* = \begin{bmatrix} 0 \\ 0 \\ K/\tau \end{bmatrix} \]</div>
+  <p>Chamando essas matrizes de \(A\) e \(B\), a linearização diz \(\delta\dot\xi = A\,\delta\xi + B\,\delta v_a\). Leia a linha do meio: \(\delta\ddot z = -\beta\,\delta\dot z + \beta\,\delta V_w\). É exatamente a equação da Ideia 4. A terceira linha é \(\delta\dot V_w = -\delta V_w/\tau + (K/\tau)\,\delta v_a\), que é o atuador de novo, só reorganizado. A Taylor do passo 2 e a Jacobiana dão <strong>o mesmo resultado</strong>, como tinham de dar: a derivada \(f'(1) = 2g\) da Taylor, vezes \(1/V_{eq}\) (porque \(x = (V_w - \dot z)/V_{eq}\)), é o \(\beta\) das duas colunas do meio.</p>
+  <p>A seção 08 vai dar nome a essa organização em matrizes. Por enquanto, guarde apenas que são derivadas parciais, nada mais.</p>
+
+  <h3>Ideia 6 · Até onde a reta vale</h3>
+  <p>A reta é aproximação, não igualdade. O erro entre a curva \(f(x) = g(x^2 - 1)\) e a reta \(2g(x-1)\) tem uma forma simples: \(g(x^2 - 1) - 2g(x - 1) = g(x-1)(x + 1 - 2) = g\,(x-1)^2\). O erro cresce com o <strong>quadrado</strong> da distância ao ponto. Tabela com \(g = 9{,}81\):</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>\(x\)</th><th>curva \(f(x)\) (m/s²)</th><th>reta \(2g(x-1)\) (m/s²)</th><th>erro (m/s²)</th><th>erro relativo</th></tr></thead>
+      <tbody>
+        <tr><td class="num">0,80</td><td class="num">−3,532</td><td class="num">−3,924</td><td class="num">0,392</td><td class="num">11,1%</td></tr>
+        <tr><td class="num">0,90</td><td class="num">−1,864</td><td class="num">−1,962</td><td class="num">0,098</td><td class="num">5,3%</td></tr>
+        <tr><td class="num">0,95</td><td class="num">−0,957</td><td class="num">−0,981</td><td class="num">0,025</td><td class="num">2,6%</td></tr>
+        <tr><td class="num">1,05</td><td class="num">1,006</td><td class="num">0,981</td><td class="num">0,025</td><td class="num">2,4%</td></tr>
+        <tr><td class="num">1,10</td><td class="num">2,060</td><td class="num">1,962</td><td class="num">0,098</td><td class="num">4,8%</td></tr>
+        <tr><td class="num">1,20</td><td class="num">4,316</td><td class="num">3,924</td><td class="num">0,392</td><td class="num">9,1%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>O erro é \(g(x-1)^2\), e o erro relativo é \(|x-1|/|x+1|\). Repare: errar 5% em \(x\) (por exemplo, \(x = 0{,}95\)) dá erro de uns 2,5% na aceleração; errar 20% dá 9% a 11%. O que isso significa em velocidade? \(x = 1{,}2\) é o vento relativo 20% acima de \(V_{eq}\), ou seja, 4,86 m/s no lugar de 4,05 m/s.</p>
+
+  <div class="widget" id="w-taylor">
+    <div class="widget-title">Experimente: a curva, a reta e o erro <span class="tag">cálculo exato · g = 9,81</span></div>
+    <div class="controls">
+      <label class="ctl" for="ty-x"><span>x</span> <input id="ty-x" type="range" min="0.5" max="1.5" step="0.01" value="1.2"><output id="ty-x-out"></output></label>
+    </div>
+    <svg id="ty-plot" class="svg-plot" viewBox="0 0 640 260" role="img" aria-label="Parábola g(x² − 1), reta tangente em x = 1 e o ponto escolhido pelo controle deslizante"></svg>
+    <div class="legend"><span><i style="background:var(--alert)"></i>curva real</span><span><i style="background:var(--accent)"></i>reta tangente</span></div>
+    <div class="readout">
+      <div><span class="tag">curva f(x)</span><output id="ty-f">–</output></div>
+      <div><span class="tag">reta 2g(x − 1)</span><output id="ty-l">–</output></div>
+      <div><span class="tag">erro g(x − 1)²</span><output id="ty-e">–</output></div>
+      <div><span class="tag">erro relativo</span><output id="ty-p">–</output></div>
+    </div>
+  </div>
+  <div class="try">
+    <span class="tag">Tente</span>
+    <p>Leve \(x\) até 1: o erro some. Afaste para 0,8 e para 1,2: o erro é o mesmo nos dois lados (é \(g(x-1)^2\)), mas o erro <em>relativo</em> é um pouco maior para a esquerda. Vá até 0,5: a reta diz −9,81 m/s² e a curva diz −7,36 m/s². Nesse ponto a reta já está bem errada.</p>
+  </div>
+
+  <div class="key">
+    <span class="tag">Ideia-chave</span>
+    <p>A linearização só vale <strong>perto do equilíbrio</strong>. Para pequenas variações de vento e de velocidade da bola, o modelo linear é bom. Para levantar a bola do repouso no fundo do tubo ou fazer um grande degrau, o modelo não linear é o que vale. Nas Fases 2 e 3, o projeto do PID fica dentro dessa região.</p>
+  </div>
+
+  <h3>Para fixar</h3>
+  <ol class="plain">
+    <li>Calcule \(\beta\) para a bola de pingue-pongue da seção 05 (\(V_{eq} = 5{,}42\) m/s).</li>
+    <li>Qual é a tensão de equilíbrio \(v_a^*\) com \(V_{eq} = 4{,}051\) m/s se \(K = 1\ \text{m/(s·V)}\)? E se \(K = 2\ \text{m/(s·V)}\)?</li>
+    <li>Por que, no ponto \(x_0 = 1\), o termo constante \(f(x_0)\) da série de Taylor é zero?</li>
+  </ol>
+  <details>
+    <summary>Respostas</summary>
+    <ol class="plain">
+      <li>\(\beta = 2g/V_{eq} = 19{,}62/5{,}42 \approx 3{,}62\ \text{s}^{-1}\). Menor que os 4,84 do exemplo: com \(V_{eq}\) maior, a bola reage mais devagar a variações do vento relativo.</li>
+      <li>\(v_a^* = V_{eq}/K\). Com \(K = 1\): \(4{,}051\) V. Com \(K = 2\): \(4{,}051/2 \approx 2{,}026\) V. Um ganho maior no ventilador pede menos tensão para chegar ao mesmo vento.</li>
+      <li>Porque \(f(x_0) = g(x_0^2 - 1) = g\,(1 - 1) = 0\). Em \(x_0 = 1\) o vento relativo é exatamente \(V_{eq}\), o arrasto iguala o peso e a aceleração é zero. O ponto de linearização é justamente o equilíbrio, e é por isso que a reta nos desvios não tem termo constante.</li>
+    </ol>
+  </details>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Entrega F1-T1.3</th><th>Estado</th></tr></thead>
+      <tbody>
+        <tr><td>Série de Taylor de 1ª ordem, com \(x\) e \(x_0\) distintos, e \(\beta = 2g/V_{eq}\)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+        <tr><td>Ponto de equilíbrio completo (\(\dot z^*, V_w^*, v_a^*\), \(z^*\) livre)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+        <tr><td>Variáveis de desvio e a correção da eq. (35) (afim, não linear)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+        <tr><td>Verificação pela Jacobiana (\(A\) e \(B\) em desvios)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+        <tr><td>Faixa de validade da reta (tabela de erro)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:15px;color:var(--muted)">Fica “feito” depois que você ler, resolver os exercícios e conseguir refazer a linearização sem olhar, pelos dois caminhos. Próxima seção: funções de transferência (Fase 1, seção 07).</p>
+</section>

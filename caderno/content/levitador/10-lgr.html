@@ -1,0 +1,430 @@
+<section id="lgr">
+  <div class="sec-head"><span class="sec-num">10</span><h2>Fase 2 · Polos, zeros e lugar das raízes</h2></div>
+  <p class="sub">Entrega F2-T2, itens 2 e 3: o mapa de polos e zeros em malha aberta e a trajetória das raízes ao fechar a malha com ganho proporcional.</p>
+
+  <p>Na seção 09 vimos o que acontece com o levitador quando aplicamos um degrau ou um impulso em malha aberta: a bola acelera e não para mais, porque a planta possui um polo na origem (\(s = 0\)), um polo lento no atuador (\(s = -1\)) e um polo rápido no arrasto (\(s = -4{,}842\)). Agora avançamos na <strong>Fase 2: Análise da dinâmica</strong> com duas investigações estruturantes:</p>
+  <ol class="plain">
+    <li><strong>Mapa de polos e zeros em malha aberta (item 2):</strong> onde cada raiz vive no plano complexo \(s\), o que a ausência de zeros finitos significa (“zeros no infinito”) e como a localização de cada polo determina a resposta temporal vista na seção 09.</li>
+    <li><strong>Lugar das raízes com ganho proporcional (item 3):</strong> o que acontece quando fechamos a malha com realimentação unitária e variamos o ganho \(K_p\) de \(0\) a \(\infty\). Vamos deduzir cada ramo passo a passo, calcular os pontos críticos e descobrir por que um ganho proporcional sozinho é incapaz de garantir desempenho satisfatório.</li>
+  </ol>
+
+  <div class="warn">
+    <span class="tag">Modelo em variáveis de desvio</span>
+    <p>Como em todas as etapas anteriores, trabalhamos com o modelo linearizado em torno do ponto de equilíbrio: \(G(s) = \delta Z(s)/\delta V_a(s)\). Os parâmetros numéricos de referência do curso são \(\beta = 4{,}842\ \text{s}^{-1}\), \(K = 1\ \text{m/(s·V)}\) e \(\tau = 1\ \text{s}\):</p>
+    <div class="math-block">\[ G(s) = \frac{\beta K}{s\,(s + \beta)\,(\tau s + 1)} = \frac{4{,}842}{s\,(s + 4{,}842)\,(s + 1)} = \frac{4{,}842}{s^3 + 5{,}842\,s^2 + 4{,}842\,s} \]</div>
+  </div>
+
+  <h3>Ideia 1 · Mapa de polos e zeros da malha aberta</h3>
+  <p>Uma função de transferência racional \(G(s) = N(s)/D(s)\) é completamente caracterizada por suas raízes:</p>
+  <ul class="plain">
+    <li><strong>Polos (raízes de \(D(s) = 0\)):</strong> os valores de \(s\) que levam o denominador a zero e tornam \(|G(s)| \to \infty\). Para o levitador: \(s\,(s + 1)\,(s + 4{,}842) = 0\), resultando em três polos puramente reais:
+      \[ p_1 = 0, \qquad p_2 = -1, \qquad p_3 = -4{,}842 \]</li>
+    <li><strong>Zeros finitos (raízes de \(N(s) = 0\)):</strong> os valores finitos de \(s\) que anulam a função de transferência. Como o numerador é a constante \(4{,}842\), não há nenhum número finito que o anule. Portanto, o levitador <strong>não possui zeros finitos</strong>.</li>
+  </ul>
+
+  <h4 class="step">O que os PDFs querem dizer com “três zeros no infinito”?</h4>
+  <p>Na literatura clássica de controle e nos relatórios da disciplina, lê-se frequentemente que a planta possui <em>“três polos reais e três zeros no infinito”</em>. O que essa expressão significa na prática?</p>
+  <p>Pelo Teorema Fundamental da Álgebra, uma função racional possui o mesmo número de polos e zeros quando consideramos o plano complexo estendido (a esfera de Riemann). Se o denominador tem grau \(n = 3\) e o numerador tem grau \(m = 0\), dizemos que existem <strong>\(n - m = 3\) zeros no infinito</strong>. Fisicamente:</p>
+  <ul class="plain">
+    <li><strong>Comportamento assintótico:</strong> quando \(|s| \to \infty\), a função se comporta como \(G(s) \approx \frac{4{,}842}{s^3} \to 0\). O ganho zera no infinito com ordem 3.</li>
+    <li><strong>Atenuação em alta frequência:</strong> no diagrama de Bode (\(s = j\omega\)), cada zero no infinito adiciona uma inclinação de \(-20\) dB/década para frequências muito altas. Com três zeros no infinito, a curva de magnitude cai a uma taxa assintótica de \(-60\) dB/década (como calculamos na seção 07).</li>
+    <li><strong>Atraso dinâmico (grau relativo):</strong> o sistema tem grau relativo \(r = n - m = 3\). A saída precisa de três integrações sucessivas antes de reagir à tensão de entrada (\(v_a \to V_w \to \dot z \to z\)), o que impõe aceleração inicial nula na resposta ao degrau (\(\ddot y(0) = 0\)).</li>
+  </ul>
+
+  <h4 class="step">O que cada polo nos diz sobre a resposta temporal</h4>
+  <p>Cada polo de malha aberta dita exatamente um modo natural da resposta calculada na seção 09:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Polo \(s\)</th><th>Constante de tempo</th><th>Modo temporal</th><th>Origem física e papel dinâmico</th></tr></thead>
+      <tbody>
+        <tr><td class="num">\(0\)</td><td class="num">\(\infty\) (integrador)</td><td class="num">\(t\) (rampa)</td><td>Cinemática pura (\(\dot z = v_z\)). Transforma velocidade em posição. Gera ganho DC infinito e faz a bola subir sem parar quando a tensão não é nula.</td></tr>
+        <tr><td class="num">\(-1\)</td><td class="num">\(\tau = 1{,}0\ \text{s}\)</td><td class="num">\(e^{-t}\)</td><td>Inércia mecânica e elétrica do motor CC do ventilador (seção 04). Modo lento: demora cerca de \(4\tau \approx 4\) s para se extinguir.</td></tr>
+        <tr><td class="num">\(-4{,}842\)</td><td class="num">\(1/\beta \approx 0{,}207\ \text{s}\)</td><td class="num">\(e^{-4{,}842\,t}\)</td><td>Arrasto aerodinâmico sobre a bola (seção 05). Modo rápido: acomoda em \(4/\beta \approx 0{,}83\) s. Amortece variações bruscas de velocidade da esfera no ar.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 640 260" role="img" aria-label="Mapa de polos e zeros da malha aberta no plano s: polos reais em 0, −1 e −4,842 e direções assintóticas para 3 zeros no infinito">
+        <!-- Fundo semiplano estável -->
+        <rect x="70" y="22" width="382" height="206" fill="var(--ok)" opacity="0.04"/>
+        <text x="76" y="38" class="s-s" fill="var(--ok)">Semiplano esquerdo (estável)</text>
+        <text x="462" y="38" class="s-s" fill="var(--alert)">Semiplano direito (instável)</text>
+
+        <!-- Grade -->
+        <line x1="142.0" y1="22" x2="142.0" y2="228" class="s-grid"/>
+        <text x="142.0" y="244" class="s-s" text-anchor="middle">−5</text>
+        <line x1="204.0" y1="22" x2="204.0" y2="228" class="s-grid"/>
+        <text x="204.0" y="244" class="s-s" text-anchor="middle">−4</text>
+        <line x1="266.0" y1="22" x2="266.0" y2="228" class="s-grid"/>
+        <text x="266.0" y="244" class="s-s" text-anchor="middle">−3</text>
+        <line x1="328.0" y1="22" x2="328.0" y2="228" class="s-grid"/>
+        <text x="328.0" y="244" class="s-s" text-anchor="middle">−2</text>
+        <line x1="390.0" y1="22" x2="390.0" y2="228" class="s-grid"/>
+        <text x="390.0" y="244" class="s-s" text-anchor="middle">−1</text>
+        <line x1="514.0" y1="22" x2="514.0" y2="228" class="s-grid"/>
+        <text x="514.0" y="244" class="s-s" text-anchor="middle">+1</text>
+
+        <line x1="70" y1="63" x2="580" y2="63" class="s-grid"/>
+        <text x="64" y="67" class="s-s" text-anchor="end">+j1</text>
+        <line x1="70" y1="187" x2="580" y2="187" class="s-grid"/>
+        <text x="64" y="191" class="s-s" text-anchor="end">−j1</text>
+
+        <!-- Eixos principais -->
+        <line x1="70" y1="125" x2="580" y2="125" class="s-ln"/>
+        <text x="590" y="129" class="s-t">σ</text>
+        <line x1="452" y1="22" x2="452" y2="228" class="s-ln"/>
+        <text x="452" y="16" class="s-t" text-anchor="middle">jω</text>
+        <text x="446" y="244" class="s-s" text-anchor="end">0</text>
+
+        <!-- Direções para zeros no infinito -->
+        <line x1="452" y1="125" x2="497" y2="47" class="s-ln-mut" marker-end="url(#a-mut)"/>
+        <text x="502" y="44" class="s-s">+60° (zero no ∞)</text>
+        <line x1="452" y1="125" x2="497" y2="203" class="s-ln-mut" marker-end="url(#a-mut)"/>
+        <text x="502" y="210" class="s-s">−60° (zero no ∞)</text>
+        <line x1="151.8" y1="125" x2="78" y2="125" class="s-ln-mut" marker-end="url(#a-mut)"/>
+        <text x="82" y="115" class="s-s">180° (zero no ∞)</text>
+
+        <!-- Polos (marcados com ×) -->
+        <!-- Polo s = -4,842 -->
+        <line x1="145.8" y1="119" x2="157.8" y2="131" stroke="var(--alert)" stroke-width="2.6"/>
+        <line x1="145.8" y1="131" x2="157.8" y2="119" stroke="var(--alert)" stroke-width="2.6"/>
+        <text x="151.8" y="112" class="s-t" text-anchor="middle">s = −4,842</text>
+        <text x="151.8" y="146" class="s-s" text-anchor="middle">arrasto (0,21 s)</text>
+
+        <!-- Polo s = -1 -->
+        <line x1="384" y1="119" x2="396" y2="131" stroke="var(--alert)" stroke-width="2.6"/>
+        <line x1="384" y1="131" x2="396" y2="119" stroke="var(--alert)" stroke-width="2.6"/>
+        <text x="390" y="112" class="s-t" text-anchor="middle">s = −1</text>
+        <text x="390" y="146" class="s-s" text-anchor="middle">motor (1,0 s)</text>
+
+        <!-- Polo s = 0 -->
+        <line x1="446" y1="119" x2="458" y2="131" stroke="var(--alert)" stroke-width="2.6"/>
+        <line x1="446" y1="131" x2="458" y2="119" stroke="var(--alert)" stroke-width="2.6"/>
+        <text x="452" y="112" class="s-t" text-anchor="middle">s = 0</text>
+        <text x="452" y="146" class="s-s" text-anchor="middle">integrador</text>
+      </svg>
+    </div>
+    <figcaption><b>Figura 1 · Mapa de polos e zeros no plano \(s\) em malha aberta.</b> Os três polos reais estão marcados com \(\times\) sobre o eixo real. O polo na origem (\(s = 0\)) fica exatamente na fronteira da estabilidade, enquanto os polos em \(-1\) e \(-4{,}842\) estão no semiplano esquerdo estável. As três setas tracejadas indicam as direções (\(180^\circ\) e \(\pm 60^\circ\)) rumo aos zeros no infinito.</figcaption>
+  </figure>
+
+  <div class="key">
+    <span class="tag">Ideia-chave: estabilidade em malha aberta</span>
+    <p>Todos os polos possuem parte real não positiva (\(\text{Re}(p_i) \le 0\)). Não há nenhum polo no semiplano direito. No entanto, por ter um polo simples na origem (\(s = 0\)), o sistema é <strong>marginalmente estável</strong> no sentido de Lyapunov (se soltarmos a bola com velocidade zero em qualquer altura, ela permanece parada lá), mas é <strong>instável no sentido BIBO</strong> (Bounded-Input Bounded-Output): um degrau constante de tensão produz uma rampa que cresce indefinidamente. É impossível estabilizar a altura da bola em malha aberta.</p>
+  </div>
+
+  <h3>Ideia 2 · A ideia do lugar das raízes</h3>
+  <p>Para manter a bola na altura desejada precisamos de <strong>realimentação</strong>: medimos a posição real com o sensor, calculamos o erro \(e(t) = r(t) - y(t)\) e aplicamos uma ação de controle. O controlador mais simples concebível é o <strong>proporcional</strong> (\(u = K_p\,e\)):</p>
+  <div class="math-block">\[ T(s) = \frac{\delta Z(s)}{\delta R(s)} = \frac{K_p\,G(s)}{1 + K_p\,G(s)} \]</div>
+  <p>O comportamento dinâmico do sistema em malha fechada é governado pelas raízes do denominador de \(T(s)\), chamado de <strong>equação característica</strong>:</p>
+  <div class="math-block">\[ 1 + K_p\,G(s) = 0 \iff 1 + \frac{4{,}842\,K_p}{s\,(s + 1)\,(s + 4{,}842)} = 0 \]</div>
+  <p>Multiplicando tudo por \(s\,(s + 1)\,(s + 4{,}842)\):</p>
+  <div class="math-block">\[ s\,(s^2 + 5{,}842\,s + 4{,}842) + 4{,}842\,K_p = 0 \iff \boxed{\;s^3 + 5{,}842\,s^2 + 4{,}842\,s + 4{,}842\,K_p = 0\;} \]</div>
+  <p>O <strong>Lugar Geométrico das Raízes (LGR)</strong>, introduzido por Walter R. Evans em 1948, é o conjunto de todos os pontos no plano complexo \(s\) que são raízes dessa equação quando o ganho \(K_p\) varia continuamente de \(0\) até \(+\infty\).</p>
+
+  <h4 class="step">As duas condições fundamentais de Evans</h4>
+  <p>Reescrevendo \(1 + K_p\,G(s) = 0\) como \(K_p\,G(s) = -1 = 1\cdot e^{j\,(2k+1)\,180^\circ}\), qualquer ponto \(s\) que pertença ao lugar das raízes precisa satisfazer simultaneamente duas condições:</p>
+  <ol class="plain">
+    <li><strong>Condição de módulo:</strong> o módulo de \(K_p\,G(s)\) deve ser igual a 1:
+      <div class="math-block">\[ |K_p\,G(s)| = 1 \implies \boxed{\;K_p = \frac{1}{|G(s)|} = \frac{|s|\,|s + 1|\,|s + 4{,}842|}{4{,}842}\;} \]</div>
+      Esta equação permite calcular o valor exato do ganho \(K_p\) necessário para colocar um polo de malha fechada em qualquer ponto escolhido do LGR.</li>
+    <li><strong>Condição de ângulo:</strong> a fase de \(G(s)\) deve ser um múltiplo ímpar de \(180^\circ\) (\(\pi\) radianos):
+      <div class="math-block">\[ \angle G(s) = (2k + 1)\,180^\circ \quad [k \in \mathbb{Z}] \]</div>
+      Como a fase de uma fração é a fase do numerador menos a fase do denominador:
+      <div class="math-block">\[ 0^\circ - \bigl[\angle s + \angle(s + 1) + \angle(s + 4{,}842)\bigr] = (2k + 1)\,180^\circ \]</div>
+      ou, equivalentemente:
+      <div class="math-block">\[ \boxed{\;\angle s + \angle(s + 1) + \angle(s + 4{,}842) = (2k + 1)\,180^\circ\;} \]</div>
+      Apenas os pontos do plano \(s\) cuja soma dos ângulos traçados a partir dos três polos até o ponto de teste resultar em \(180^\circ\), \(540^\circ\), etc., pertencem ao LGR.</li>
+  </ol>
+
+  <h3>Ideia 3 · Regras de construção passo a passo</h3>
+  <p>Vamos aplicar as regras clássicas de Evans ao levitador, calculando e conferindo cada valor analítico e numericamente.</p>
+
+  <h4 class="step">Regra 1 · Número de ramos e pontos de partida e chegada</h4>
+  <p>A equação característica é de grau \(n = 3\), logo há exatamente <strong>3 ramos</strong>. Quando \(K_p = 0\), a equação recai em \(s(s+1)(s+4{,}842) = 0\): os ramos começam nos três polos de malha aberta (\(0\), \(-1\) e \(-4{,}842\)). Quando \(K_p \to \infty\), como não há zeros finitos (\(m = 0\)), todos os 3 ramos dirigem-se para os <strong>zeros no infinito</strong> ao longo de assíntotas.</p>
+
+  <h4 class="step">Regra 2 · Trechos sobre o eixo real</h4>
+  <p>Pela condição de ângulo, um ponto sobre o eixo real pertence ao LGR se, e somente se, o <strong>número total de polos e zeros reais à sua direita for ímpar</strong> (pois cada polo à direita contribui com ângulo de \(180^\circ\), e cada polo à esquerda contribui com \(0^\circ\)):</p>
+  <ul class="plain">
+    <li>Para \(s > 0\): nenhum polo à direita (0, par) \(\to\) <em>não pertence</em>.</li>
+    <li>Para \(-1 \le s \le 0\): 1 polo à direita (\(s = 0\), ímpar) \(\to\) <strong>pertence ao LGR</strong>. O polo em \(0\) anda para a esquerda e o polo em \(-1\) anda para a direita, colidindo no meio.</li>
+    <li>Para \(-4{,}842 \le s < -1\): 2 polos à direita (\(0\) e \(-1\), par) \(\to\) <em>não pertence</em>.</li>
+    <li>Para \(s \le -4{,}842\): 3 polos à direita (\(0\), \(-1\) e \(-4{,}842\), ímpar) \(\to\) <strong>pertence ao LGR</strong>. O polo em \(-4{,}842\) caminha sozinho para a esquerda rumo a \(-\infty\).</li>
+  </ul>
+
+  <h4 class="step">Regra 3 · Assíntotas e centroide</h4>
+  <p>Os \(n - m = 3\) ramos que vão para o infinito convergem assintoticamente para retas que partem de um centroide comum \(\sigma_a\) no eixo real:</p>
+  <ul class="plain">
+    <li><strong>Ângulos das assíntotas:</strong>
+      <div class="math-block">\[ \theta_k = \frac{(2k + 1)\,180^\circ}{n - m} = \frac{(2k + 1)\,180^\circ}{3} \implies \theta_0 = +60^\circ, \quad \theta_1 = 180^\circ, \quad \theta_2 = -60^\circ \]</div></li>
+    <li><strong>Centroide das assíntotas:</strong>
+      <div class="math-block">\[ \sigma_a = \frac{\sum p_i - \sum z_i}{n - m} = \frac{0 + (-1) + (-4{,}842) - 0}{3} = \frac{-5{,}842}{3} = -1{,}947333\dots \approx \boxed{\;-1{,}947\;} \]</div></li>
+  </ul>
+  <p>As assíntotas formam uma estrela com centroide em \(\sigma = -1{,}947\): uma aponta para a esquerda (\(180^\circ\)) e duas apontam para a direita e para cima/baixo (\(\pm 60^\circ\)). Como as assíntotas de \(\pm 60^\circ\) inclinam-se para o semiplano direito, sabemos imediatamente que <strong>ganhos elevados levarão o sistema à instabilidade</strong>.</p>
+
+  <h4 class="step">Regra 4 · Ponto de saída do eixo real (breakaway point)</h4>
+  <p>No trecho \([-1,\, 0]\), os polos que partiram de \(0\) e \(-1\) colidem e saem do eixo real para o plano complexo. No ponto de saída \(s_b\), o ganho \(K_p\) atinge um valor máximo local sobre o eixo real:</p>
+  <div class="math-block">\[ K_p = -\,\frac{s\,(s + 1)\,(s + 4{,}842)}{4{,}842} = -\,\frac{s^3 + 5{,}842\,s^2 + 4{,}842\,s}{4{,}842} \]</div>
+  <p>Derivando em relação a \(s\) e igualando a zero:</p>
+  <div class="math-block">\[ \frac{d K_p}{ds} = 0 \iff \frac{d}{ds}\bigl(s^3 + 5{,}842\,s^2 + 4{,}842\,s\bigr) = 0 \iff 3s^2 + 11{,}684\,s + 4{,}842 = 0 \]</div>
+  <p>Resolvendo a equação do segundo grau com a fórmula de Bhaskara:</p>
+  <div class="math-block">\[ \Delta = (11{,}684)^2 - 4 \times 3 \times 4{,}842 = 136{,}515856 - 58{,}104 = 78{,}411856 \implies \sqrt{\Delta} \approx 8{,}855047 \]</div>
+  <div class="math-block">\[ s_1 = \frac{-11{,}684 + 8{,}855047}{6} = \frac{-2{,}828953}{6} \approx \boxed{\;-0{,}4715\;} \]</div>
+  <div class="math-block">\[ s_2 = \frac{-11{,}684 - 8{,}855047}{6} = \frac{-20{,}539047}{6} \approx -3{,}4232 \approx -3{,}423 \]</div>
+  <p><strong>Por que descartamos \(s_2 \approx -3{,}423\)?</strong> Porque \(-3{,}423\) está no intervalo \((-4{,}842, -1)\), onde há 2 polos à direita e a fase vale \(360^\circ\). Esse ponto não satisfaz a condição de ângulo de \(180^\circ\) e, portanto, <em>não faz parte do LGR</em> (ele pertenceria ao LGR com realimentação positiva, \(K_p < 0\)). O único ponto fisicamente válido é \(s \approx -0{,}4715\), que está perfeitamente situado entre \(0\) e \(-1\).</p>
+  <p>Calculando o ganho no ponto de saída pela condição de módulo:</p>
+  <div class="math-block">\[ K_{p,\text{saída}} = \frac{|-0{,}471492|\cdot|-0{,}471492 + 1|\cdot|-0{,}471492 + 4{,}842|}{4{,}842} = \frac{0{,}471492 \times 0{,}528508 \times 4{,}370508}{4{,}842} \approx \boxed{\;0{,}224923 \approx 0{,}225\;} \]</div>
+
+  <h4 class="step">Regra 5 · Cruzamento com o eixo imaginário e ganho crítico</h4>
+  <p>Após deixar o eixo real em \(s \approx -0{,}4715\), os dois polos complexos curvam-se em direção às assíntotas de \(\pm 60^\circ\). Para determinar exatamente onde e com qual ganho eles cruzam o eixo imaginário (\(s = j\omega\)), usamos o <strong>critério de Routh-Hurwitz</strong> no polinômio característico \(s^3 + 5{,}842\,s^2 + 4{,}842\,s + 4{,}842\,K_p = 0\):</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Potência</th><th>Coluna 1</th><th>Coluna 2</th></tr></thead>
+      <tbody>
+        <tr><td class="num">\(s^3\)</td><td class="num">\(1\)</td><td class="num">\(4{,}842\)</td></tr>
+        <tr><td class="num">\(s^2\)</td><td class="num">\(5{,}842\)</td><td class="num">\(4{,}842\,K_p\)</td></tr>
+        <tr><td class="num">\(s^1\)</td><td class="num">\(\dfrac{5{,}842 \times 4{,}842 - 1 \times 4{,}842\,K_p}{5{,}842} = 4{,}842\left(1 - \dfrac{K_p}{5{,}842}\right)\)</td><td class="num">\(0\)</td></tr>
+        <tr><td class="num">\(s^0\)</td><td class="num">\(4{,}842\,K_p\)</td><td class="num">\(0\)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Para que a malha fechada seja estável, todos os elementos da primeira coluna precisam ser estritamente positivos:</p>
+  <div class="math-block">\[ K_p > 0 \qquad\text{e}\qquad 1 - \frac{K_p}{5{,}842} > 0 \implies \boxed{\;0 < K_p < 5{,}842\;} \]</div>
+  <p>O <strong>ganho crítico</strong> (ou limite de estabilidade) é \(K_u = 5{,}842\). No limiar \(K_p = K_u\), a linha \(s^1\) zera. Montando a equação auxiliar a partir dos coeficientes da linha \(s^2\):</p>
+  <div class="math-block">\[ 5{,}842\,s^2 + 4{,}842\,K_u = 0 \iff 5{,}842\,s^2 + 4{,}842 \times 5{,}842 = 0 \iff s^2 + 4{,}842 = 0 \]</div>
+  <div class="math-block">\[ s = \pm j\,\sqrt{4{,}842} = \pm j\,2{,}200454\dots \approx \boxed{\;\pm j\,2{,}2005\ \text{rad/s} \approx \pm j\,2{,}2\ \text{rad/s}\;} \]</div>
+
+  <h4 class="step">Regra 6 · A conexão direta com as Fases 1 e 3</h4>
+  <p>Este resultado amarra três partes fundamentais do projeto de controle:</p>
+  <ul class="plain">
+    <li><strong>Com a Fase 1 (seção 07):</strong> no estudo de resposta em frequência da planta, calculamos que a fase de malha aberta cruzava \(-180^\circ\) exatamente em \(\omega_{180} = \sqrt{\beta/\tau} = \sqrt{4{,}842} \approx 2{,}2005\) rad/s, onde a magnitude valia \(|G(j\omega_{180})| = 1/5{,}842 \approx 0{,}1712\), o que definia uma <strong>margem de ganho de \(15{,}33\) dB</strong>. O LGR confirma com precisão milimétrica: multiplicar a planta pelo inverso dessa magnitude (\(K_p = 5{,}842\)) desloca o ponto de malha para a beira da instabilidade (\(\pm j 2{,}2005\)).</li>
+    <li><strong>Com a Fase 3 (Ziegler–Nichols):</strong> no projeto do PID pelo 2º método de Ziegler–Nichols (resposta em frequência), os dois parâmetros de entrada exigidos pelo algoritmo são justamente o <strong>ganho crítico \(K_u = 5{,}842\)</strong> e o <strong>período crítico de oscilação sustentada</strong>:
+      \[ T_u = \frac{2\pi}{\omega_u} = \frac{2\pi}{2{,}200455} \approx 2{,}8553\ \text{s} \approx 2{,}86\ \text{s} \]</li>
+  </ul>
+
+  <h3>Ideia 4 · O gráfico completo do lugar das raízes</h3>
+  <p>A figura abaixo apresenta o lugar das raízes completo traçado com pontos calculados numericamente em Python, destacando os polos de malha aberta, o ponto de saída, as assíntotas com seu centroide, os cruzamentos com o eixo imaginário e os polos de malha fechada para \(K_p = 1\) (caso de estudo da seção 12).</p>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 640 380" role="img" aria-label="Lugar das raízes completo do levitador pneumático: três ramos saindo de 0, −1 e −4,842, ponto de saída em −0,4715 com Kp = 0,225, centroide em −1,947 com assíntotas a ±60° e 180°, cruzamento do eixo imaginário em ±j2,2 com Ku = 5,842 e polos de malha fechada para Kp = 1">
+        <!-- Áreas de estabilidade -->
+        <rect x="59.0" y="27.6" width="417.6" height="324.8" fill="var(--ok)" opacity="0.03"/>
+        <rect x="476.6" y="27.6" width="104.4" height="324.8" fill="var(--alert)" opacity="0.04"/>
+        <text x="65" y="44" class="s-s" fill="var(--ok)">Estável (semiplano esquerdo)</text>
+        <text x="484" y="44" class="s-s" fill="var(--alert)">Instável</text>
+
+        <!-- Grade vertical -->
+        <line x1="70.6" y1="27.6" x2="70.6" y2="352.4" class="s-grid"/>
+        <text x="70.6" y="368" class="s-s" text-anchor="middle">−7</text>
+        <line x1="128.6" y1="27.6" x2="128.6" y2="352.4" class="s-grid"/>
+        <text x="128.6" y="368" class="s-s" text-anchor="middle">−6</text>
+        <line x1="186.6" y1="27.6" x2="186.6" y2="352.4" class="s-grid"/>
+        <text x="186.6" y="368" class="s-s" text-anchor="middle">−5</text>
+        <line x1="244.6" y1="27.6" x2="244.6" y2="352.4" class="s-grid"/>
+        <text x="244.6" y="368" class="s-s" text-anchor="middle">−4</text>
+        <line x1="302.6" y1="27.6" x2="302.6" y2="352.4" class="s-grid"/>
+        <text x="302.6" y="368" class="s-s" text-anchor="middle">−3</text>
+        <line x1="360.6" y1="27.6" x2="360.6" y2="352.4" class="s-grid"/>
+        <text x="360.6" y="368" class="s-s" text-anchor="middle">−2</text>
+        <line x1="418.6" y1="27.6" x2="418.6" y2="352.4" class="s-grid"/>
+        <text x="418.6" y="368" class="s-s" text-anchor="middle">−1</text>
+        <line x1="534.6" y1="27.6" x2="534.6" y2="352.4" class="s-grid"/>
+        <text x="534.6" y="368" class="s-s" text-anchor="middle">+1</text>
+
+        <!-- Grade horizontal -->
+        <line x1="59.0" y1="74.0" x2="581.0" y2="74.0" class="s-grid"/>
+        <text x="53.0" y="78.0" class="s-s" text-anchor="end">+j2</text>
+        <line x1="59.0" y1="132.0" x2="581.0" y2="132.0" class="s-grid"/>
+        <text x="53.0" y="136.0" class="s-s" text-anchor="end">+j1</text>
+        <line x1="59.0" y1="248.0" x2="581.0" y2="248.0" class="s-grid"/>
+        <text x="53.0" y="252.0" class="s-s" text-anchor="end">−j1</text>
+        <line x1="59.0" y1="306.0" x2="581.0" y2="306.0" class="s-grid"/>
+        <text x="53.0" y="310.0" class="s-s" text-anchor="end">−j2</text>
+
+        <!-- Eixos principais -->
+        <line x1="59.0" y1="190.0" x2="581.0" y2="190.0" class="s-ln"/>
+        <text x="592.0" y="194.0" class="s-t">σ</text>
+        <line x1="476.6" y1="27.6" x2="476.6" y2="352.4" class="s-ln"/>
+        <text x="476.6" y="20.0" class="s-t" text-anchor="middle">jω</text>
+        <text x="471.0" y="368" class="s-s" text-anchor="end">0</text>
+
+        <!-- Assíntotas (tracejadas a partir de σ_a = -1,947) -->
+        <line x1="363.7" y1="190.0" x2="457.4" y2="27.6" class="s-ln-mut"/>
+        <text x="454.0" y="22.0" class="s-s">+60°</text>
+        <line x1="363.7" y1="190.0" x2="457.4" y2="352.4" class="s-ln-mut"/>
+        <text x="454.0" y="364.0" class="s-s">−60°</text>
+        <circle cx="363.7" cy="190.0" r="3" fill="var(--muted)"/>
+        <text x="363.7" y="206.0" class="s-s" text-anchor="middle">σa ≈ −1,95</text>
+
+        <!-- Ramos do LGR sobre o eixo real -->
+        <!-- Ramo entre 0 e -1 -->
+        <line x1="418.6" y1="190.0" x2="476.6" y2="190.0" class="s-ln-acc" style="stroke-width:3.2"/>
+        <!-- Ramo à esquerda de -4,842 -->
+        <line x1="59.0" y1="190.0" x2="195.8" y2="190.0" class="s-ln-acc" style="stroke-width:3.2"/>
+
+        <!-- Ramos complexos do LGR (calculados exatamente em Python) -->
+        <path d="M 449.3,190.0 L 449.3,184.3 L 449.4,181.8 L 449.5,179.9 L 449.5,178.2 L 449.6,176.7 L 449.7,175.3 L 449.8,174.0 L 449.8,172.7 L 449.9,171.5 L 450.0,170.3 L 450.1,169.1 L 450.2,168.0 L 450.3,166.9 L 450.4,165.7 L 450.5,164.6 L 450.6,163.5 L 450.7,162.4 L 450.8,161.4 L 451.0,160.3 L 451.1,159.2 L 451.2,158.1 L 451.3,157.0 L 451.5,155.9 L 451.6,154.8 L 451.8,153.7 L 451.9,152.6 L 452.1,151.5 L 452.3,150.4 L 452.4,149.2 L 452.6,148.1 L 452.8,146.9 L 453.0,145.8 L 453.2,144.6 L 453.4,143.4 L 453.6,142.2 L 453.8,141.0 L 454.0,139.8 L 454.3,138.6 L 454.5,137.3 L 454.7,136.1 L 455.0,134.8 L 455.3,133.5 L 455.5,132.2 L 455.8,130.9 L 456.1,129.6 L 456.4,128.2 L 456.7,126.9 L 457.0,125.5 L 457.3,124.1 L 457.7,122.7 L 458.0,121.3 L 458.4,119.8 L 458.7,118.4 L 459.1,116.9 L 459.5,115.4 L 459.9,113.9 L 460.3,112.3 L 460.7,110.8 L 461.1,109.2 L 461.6,107.6 L 462.0,106.0 L 462.5,104.4 L 463.0,102.7 L 463.5,101.0 L 464.0,99.3 L 464.5,97.6 L 464.5,95.9 L 465.6,94.1 L 466.2,92.3 L 466.7,90.5 L 467.3,88.7 L 467.9,86.8 L 468.6,85.0 L 469.2,83.1 L 469.8,81.1 L 470.5,79.2 L 471.2,77.2 L 471.9,75.2 L 472.6,73.2 L 473.4,71.2 L 474.1,69.1 L 474.9,67.0 L 475.7,64.9 L 476.5,62.8 L 477.3,60.6 L 478.1,58.4 L 479.0,56.2 L 479.8,53.9 L 480.7,51.6 L 481.7,49.3 L 482.6,47.0 L 483.5,44.6 L 484.5,42.2 L 485.5,39.8 L 486.5,37.4 L 487.5,34.9 L 488.6,32.4 L 489.7,29.9 L 490.7,27.3" class="s-ln-acc" style="stroke-width:2.4"/>
+        <path d="M 449.3,190.0 L 449.3,195.7 L 449.4,198.2 L 449.5,200.1 L 449.5,201.8 L 449.6,203.3 L 449.7,204.7 L 449.8,206.0 L 449.8,207.3 L 449.9,208.5 L 450.0,209.7 L 450.1,210.9 L 450.2,212.0 L 450.3,213.1 L 450.4,214.3 L 450.5,215.4 L 450.6,216.5 L 450.7,217.6 L 450.8,218.6 L 451.0,219.7 L 451.1,220.8 L 451.2,221.9 L 451.3,223.0 L 451.5,224.1 L 451.6,225.2 L 451.8,226.3 L 451.9,227.4 L 452.1,228.5 L 452.3,229.6 L 452.4,230.8 L 452.6,231.9 L 452.8,233.1 L 453.0,234.2 L 453.2,235.4 L 453.4,236.6 L 453.6,237.8 L 453.8,239.0 L 454.0,240.2 L 454.3,241.4 L 454.5,242.7 L 454.7,243.9 L 455.0,245.2 L 455.3,246.5 L 455.5,247.8 L 455.8,249.1 L 456.1,250.4 L 456.4,251.8 L 456.7,253.1 L 457.0,254.5 L 457.3,255.9 L 457.7,257.3 L 458.0,258.7 L 458.4,260.2 L 458.7,261.6 L 459.1,263.1 L 459.5,264.6 L 459.9,266.1 L 460.3,267.7 L 460.7,269.2 L 461.1,270.8 L 461.6,272.4 L 462.0,274.0 L 462.5,275.6 L 463.0,277.3 L 463.5,279.0 L 464.0,280.7 L 464.5,282.4 L 465.0,284.1 L 465.6,285.9 L 466.2,287.7 L 466.7,289.5 L 467.3,291.3 L 467.9,293.2 L 468.6,295.0 L 469.2,296.9 L 469.8,298.9 L 470.5,300.8 L 471.2,302.8 L 471.9,304.8 L 472.6,306.8 L 473.4,308.8 L 474.1,310.9 L 474.9,313.0 L 475.7,315.1 L 476.5,317.2 L 477.3,319.4 L 478.1,321.6 L 479.0,323.8 L 479.8,326.1 L 480.7,328.4 L 481.7,330.7 L 482.6,333.0 L 483.5,335.4 L 484.5,337.8 L 485.5,340.2 L 486.5,342.6 L 487.5,345.1 L 488.6,347.6 L 489.7,350.1 L 490.7,352.7" class="s-ln-acc" style="stroke-width:2.4"/>
+
+        <!-- Ponto de saída do eixo real -->
+        <circle cx="449.3" cy="190.0" r="4.5" class="s-fill-acc"/>
+        <text x="449.3" y="208.0" class="s-s" text-anchor="middle">saída −0,47 (Kp ≈ 0,225)</text>
+
+        <!-- Cruzamento com o eixo imaginário -->
+        <circle cx="476.6" cy="62.4" r="4.5" fill="var(--alert)"/>
+        <text x="484.0" y="66.0" class="s-s" fill="var(--alert)">+j2,2 (Ku = 5,842)</text>
+        <circle cx="476.6" cy="317.6" r="4.5" fill="var(--alert)"/>
+        <text x="484.0" y="321.0" class="s-s" fill="var(--alert)">−j2,2 (Ku = 5,842)</text>
+
+        <!-- Polos de Malha Aberta (Kp = 0) -->
+        <line x1="189.8" y1="184.0" x2="201.8" y2="196.0" stroke="var(--ink)" stroke-width="2.6"/>
+        <line x1="189.8" y1="196.0" x2="201.8" y2="184.0" stroke="var(--ink)" stroke-width="2.6"/>
+        <text x="195.8" y="178.0" class="s-s" text-anchor="middle">−4,842</text>
+
+        <line x1="412.6" y1="184.0" x2="424.6" y2="196.0" stroke="var(--ink)" stroke-width="2.6"/>
+        <line x1="412.6" y1="196.0" x2="424.6" y2="184.0" stroke="var(--ink)" stroke-width="2.6"/>
+        <text x="418.6" y="178.0" class="s-s" text-anchor="middle">−1</text>
+
+        <line x1="470.6" y1="184.0" x2="482.6" y2="196.0" stroke="var(--ink)" stroke-width="2.6"/>
+        <line x1="470.6" y1="196.0" x2="482.6" y2="184.0" stroke="var(--ink)" stroke-width="2.6"/>
+        <text x="476.6" y="178.0" class="s-s" text-anchor="middle">0</text>
+
+        <!-- Ponto Kp = 1 (Fase 2, Seção 12) -->
+        <circle cx="182.2" cy="190.0" r="4.5" fill="var(--d1)"/>
+        <text x="182.2" y="218.0" class="s-s" text-anchor="middle" fill="var(--d1)">s₁ = −5,08</text>
+
+        <circle cx="454.4" cy="137.9" r="4.5" fill="var(--d1)"/>
+        <text x="444.0" y="133.0" class="s-s" text-anchor="end" fill="var(--d1)">Kp = 1: −0,38 + j0,90</text>
+
+        <circle cx="454.4" cy="242.1" r="4.5" fill="var(--d1)"/>
+        <text x="444.0" y="250.0" class="s-s" text-anchor="end" fill="var(--d1)">Kp = 1: −0,38 − j0,90</text>
+      </svg>
+    </div>
+    <figcaption><b>Figura 2 · Diagrama do Lugar das Raízes (LGR) da planta \(G(s)\).</b> Os três polos de malha aberta (\(K_p = 0\)) estão marcados em \(0\), \(-1\) e \(-4{,}842\). Os dois polos da direita caminham sobre o eixo real até colidirem em \(s \approx -0{,}4715\) (\(K_p \approx 0{,}225\)), bifurcando-se em um par complexo conjugado. Em \(K_p = 1\), os polos de malha fechada situam-se em \(-5{,}076\) e \(-0{,}383 \pm j0{,}899\). Em \(K_p = K_u = 5{,}842\), os polos complexos cruzam o eixo imaginário em \(\pm j2{,}2005\ \text{rad/s}\), tornando o sistema instável para qualquer ganho superior.</figcaption>
+  </figure>
+
+  <div class="warn">
+    <span class="tag">Atenção · O equívoco conceitual do relatório da Fase 2</span>
+    <p>No relatório oficial da Fase 2 (PDF), a Figura 15 é apresentada sob a legenda <em>“Lugar das raízes do sistema em malha fechada com \(K_p = 1\)”</em>, concluindo textualmente que <em>“o lugar das raízes passa para o plano complexo, enquanto em malha aberta todas as raízes estavam no eixo real”</em>. É fundamental esclarecer esse ponto para não carregar confusão conceitual:</p>
+    <ul class="plain">
+      <li><strong>O Lugar das Raízes é um só:</strong> ele é construído a partir da função de transferência de <strong>malha aberta</strong> \(G(s)\) e traça a trajetória dos polos de malha fechada para <em>qualquer</em> valor de ganho \(K_p \in [0, \infty)\).</li>
+      <li><strong>O que significa traçar o LGR da malha fechada?</strong> Se passarmos a função de malha fechada \(T(s) = \frac{K_p G}{1 + K_p G}\) para a função <code>rlocus(T)</code> do MATLAB/Python, a ferramenta computacional interpretará \(T(s)\) como uma nova planta de malha aberta e calculará as raízes de \(1 + k_{\text{extra}}\,T(s) = 0\). Isso corresponde a <strong>fechar a malha uma segunda vez</strong> sobre si mesma, o que não reflete a física do equipamento nem possui qualquer utilidade prática no problema.</li>
+      <li><strong>O fato verdadeiro por trás da frase:</strong> o que o autor do relatório quis dizer é que, com ganho unitário (\(K_p = 1\)), já ultrapassamos o ponto de saída (\(K_p \approx 0{,}225\)). Portanto, os polos dominantes de malha fechada já deixaram o eixo real e formam um <strong>par de polos complexos conjugados</strong> (\(s \approx -0{,}383 \pm j0{,}899\)). A planta em malha aberta tinha todos os polos reais; a malha fechada com \(K_p = 1\) possui dinâmica oscilatória amortecida.</li>
+    </ul>
+  </div>
+
+  <h3>Ideia 5 · Leitura de projeto: o que o LGR ensina sobre o controle proporcional</h3>
+  <p>Analisando as trajetórias das raízes na Figura 2, podemos dividir a faixa de ganhos \(K_p\) em três regiões dinâmicas bem distintas:</p>
+  <div class="pro-con">
+    <div class="good">
+      <h4>Faixa 1: \(0 < K_p \le 0{,}225\) (Superamortecido)</h4>
+      <ul>
+        <li>Todos os três polos permanecem estritamente sobre o eixo real negativo.</li>
+        <li>Resposta ao degrau sem qualquer sobressinal (\(M_p = 0\)).</li>
+        <li><strong>Grave limitação:</strong> o polo dominante fica restrito ao intervalo \([-0{,}4715,\, 0]\). No melhor caso (\(K_p = 0{,}225\)), o polo dominante está em \(s = -0{,}4715\), o que dá uma constante de tempo de \(\tau_{\text{dom}} = 1/0{,}4715 \approx 2{,}12\) s e tempo de acomodação a 2% de \(t_s \approx 4\tau \approx 8{,}5\) s. O sistema é extremamente lento.</li>
+      </ul>
+    </div>
+    <div class="bad">
+      <h4>Faixa 2: \(0{,}225 < K_p < 5{,}842\) (Subamortecido)</h4>
+      <ul>
+        <li>O par dominante torna-se complexo conjugado com parte real negativa.</li>
+        <li>A velocidade de resposta aumenta (tempo de subida menor), mas surgem oscilações e sobressinal.</li>
+        <li>Como as assíntotas apontam para a direita (\(+60^\circ\) e \(-60^\circ\)), quanto maior o ganho \(K_p\), mais a parte real se aproxima do eixo imaginário e menor fica o coeficiente de amortecimento \(\zeta\), degradando violentamente a estabilidade relativa.</li>
+      </ul>
+    </div>
+  </div>
+
+  <p>Para além de \(K_u = 5{,}842\) (Faixa 3), os polos passam para o semiplano direito (\(\text{Re}(s) > 0\)), o amortecimento torna-se negativo (\(\zeta < 0\)) e o sistema torna-se <strong>completamente instável</strong>: a bola entra em oscilações com amplitude exponencialmente crescente até colidir com os batentes do tubo.</p>
+
+  <h4 class="step">Tabela de raízes e amortecimento para ganhos representativos</h4>
+  <p>A tabela a seguir foi calculada com precisão numérica em Python a partir das raízes do polinômio cúbico \(s^3 + 5{,}842\,s^2 + 4{,}842\,s + 4{,}842\,K_p = 0\):</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Ganho \(K_p\)</th><th>Polo real rápido \(s_1\)</th><th>Polos dominantes \(s_{2,3}\)</th><th>Frequência natural \(\omega_n\)</th><th>Amortecimento \(\zeta\)</th><th>Comportamento físico</th></tr></thead>
+      <tbody>
+        <tr><td class="num">0,100</td><td class="num">−4,8677</td><td class="num">−0,8584 e −0,1159</td><td class="num">–</td><td class="num">1,000</td><td>Superamortecido; dominado por polo lento em −0,116 (acomodação em ~34 s).</td></tr>
+        <tr><td class="num">0,225</td><td class="num">−4,8990</td><td class="num">−0,4715 (duplo)</td><td class="num">0,4715 rad/s</td><td class="num">1,000</td><td>Ponto de saída: limite do regime sem oscilação; acomodação em ~8,5 s.</td></tr>
+        <tr><td class="num">1,000</td><td class="num">−5,0760</td><td class="num">−0,3830 ± j0,8985</td><td class="num">0,9767 rad/s</td><td class="num">0,392</td><td>Subamortecido (caso da Seção 12); sobressinal de ~26% e acomodação em ~10,4 s.</td></tr>
+        <tr><td class="num">3,000</td><td class="num">−5,4427</td><td class="num">−0,1996 ± j1,6214</td><td class="num">1,6337 rad/s</td><td class="num">0,122</td><td>Muito oscilatório; sobressinal de ~68%; amortecimento precário.</td></tr>
+        <tr><td class="num">5,842</td><td class="num">−5,8420</td><td class="num">0,0000 ± j2,2005</td><td class="num">2,2005 rad/s</td><td class="num">0,000</td><td>Marginalmente estável (\(K_u\)); oscilação pura sustentada de período \(T_u \approx 2{,}86\) s.</td></tr>
+        <tr><td class="num">8,000</td><td class="num">−6,0911</td><td class="num">+0,1246 ± j2,5187</td><td class="num">2,5218 rad/s</td><td class="num">−0,049</td><td>Instável; polos no semiplano direito; oscilações divergentes.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="widget" id="w-lgr">
+    <div class="widget-title">Laboratório interativo: lugar das raízes dinâmico <span class="tag">solução exata de Cardano · β = 4,842, K = τ = 1</span></div>
+    <div class="controls">
+      <label class="ctl" for="lgr-kp"><span>Ganho Kp</span> <input id="lgr-kp" type="range" min="0" max="8" step="0.005" value="1"><output id="lgr-kp-out">1,000</output></label>
+      <div class="btn-row">
+        <button type="button" class="btn" id="lgr-btn-ma">Kp = 0 (MA)</button>
+        <button type="button" class="btn" id="lgr-btn-break">Kp = 0,225 (saída)</button>
+        <button type="button" class="btn" id="lgr-btn-fase2">Kp = 1,0 (Fase 2)</button>
+        <button type="button" class="btn" id="lgr-btn-ku">Kp = 5,842 (crítico)</button>
+      </div>
+    </div>
+    <svg id="lgr-plot" class="svg-plot" viewBox="0 0 640 380" role="img" aria-label="Gráfico interativo do lugar das raízes com as três raízes de malha fechada se movendo continuamente sobre os ramos desenhados conforme o ganho Kp varia"></svg>
+    <div class="readout">
+      <div><span class="tag">polo real rápido s₁</span><output id="lgr-r1">–</output></div>
+      <div><span class="tag">polos dominantes s₂,₃</span><output id="lgr-r23">–</output></div>
+      <div><span class="tag">amortecimento ζ</span><output id="lgr-zeta">–</output></div>
+      <div><span class="tag">frequência natural ωₙ</span><output id="lgr-wn">–</output></div>
+      <div><span class="tag">estado da malha fechada</span><output id="lgr-status">–</output></div>
+    </div>
+  </div>
+
+  <div class="try">
+    <span class="tag">Tente</span>
+    <p>Arraste o controle deslizante de \(K_p\): veja como para ganhos abaixo de \(0{,}225\) as raízes caminham sobre o eixo real; em \(0{,}225\) elas colidem e espiralam para fora formando o par complexo conjugado. Em \(K_p = 1{,}0\) o par complexo está em \(-0{,}38 \pm j0{,}90\). Deslize até \(5{,}842\): as raízes tocam o eixo vertical em \(\pm j2{,}20\) e, logo em seguida, invadem a região vermelha instável.</p>
+  </div>
+
+  <h3>Para fixar</h3>
+  <ol class="plain">
+    <li>Verifique analiticamente se o ponto de teste \(s = -0{,}5\) pertence ao lugar das raízes aplicando a <strong>condição de ângulo</strong>. Em seguida, teste o ponto \(s = -2{,}0\) e explique por que ele não pertence ao LGR.</li>
+    <li>Por que é absolutamente impossível conseguir um controle simultaneamente rápido (por exemplo, tempo de acomodação \(t_s < 2\) s) e bem amortecido (\(\zeta \ge 0{,}7\)) usando <strong>apenas um ganho proporcional</strong> \(K_p\)? O que isso nos diz sobre a necessidade do controlador PID na Fase 3?</li>
+    <li>Qual é o ganho \(K_p\) que posiciona o par de polos dominantes de malha fechada com o fator de amortecimento clássico de máxima planicidade \(\zeta \approx 0{,}70\)? Onde ficam os polos e qual é o tempo de acomodação resultante?</li>
+  </ol>
+
+  <details>
+    <summary>Respostas</summary>
+    <ol class="plain">
+      <li>Aplicando a condição de ângulo \(\theta(s) = \angle s + \angle(s+1) + \angle(s+4{,}842)\):
+        <ul class="plain">
+          <li><strong>Para \(s = -0{,}5\):</strong> o ponto está à esquerda de \(0\) (logo o vetor \(s - 0 = -0{,}5\) aponta para a esquerda, ângulo de \(180^\circ\)), mas está à direita de \(-1\) (\(s - (-1) = +0{,}5 > 0\), ângulo de \(0^\circ\)) e à direita de \(-4{,}842\) (\(s - (-4{,}842) = +4{,}342 > 0\), ângulo de \(0^\circ\)).
+            \[ \theta(-0{,}5) = 180^\circ + 0^\circ + 0^\circ = 180^\circ \]
+            Como \(180^\circ\) é um múltiplo ímpar de \(180^\circ\), a condição de ângulo é satisfeita e o ponto <strong>pertence ao LGR</strong>. O ganho associado é \(K_p = \frac{0{,}5 \times 0{,}5 \times 4{,}342}{4{,}842} \approx 0{,}2242\).</li>
+          <li><strong>Para \(s = -2{,}0\):</strong> o ponto está à esquerda de \(0\) (ângulo \(180^\circ\)) e à esquerda de \(-1\) (ângulo \(180^\circ\)), mas à direita de \(-4{,}842\) (ângulo \(0^\circ\)).
+            \[ \theta(-2{,}0) = 180^\circ + 180^\circ + 0^\circ = 360^\circ \equiv 0^\circ \neq 180^\circ \]
+            A soma não é múltiplo ímpar de \(180^\circ\). Portanto, \(s = -2{,}0\) <strong>NÃO pertence ao LGR</strong> com realimentação negativa.</li>
+        </ul>
+      </li>
+      <li>Porque no levitador o ponto de saída do eixo real ocorre em \(s \approx -0{,}4715\) com \(K_p \approx 0{,}225\).
+        <ul class="plain">
+          <li>Para não ter sobressinal (\(\zeta \ge 1\)), os polos precisam ser reais, logo \(K_p \le 0{,}225\). Mas nessa faixa o polo dominante fica entre \(-0{,}4715\) e \(0\), o que limita o tempo de acomodação a \(t_s \approx 4/0{,}4715 \approx 8{,}5\) s no caso mais veloz.</li>
+          <li>Se aumentarmos \(K_p\) para tentar acelerar a resposta, as raízes viram um par complexo cujas trajetórias se dobram rumo às assíntotas de \(\pm 60^\circ\), que apontam para o semiplano direito. A parte real \(\sigma\) não avança para a esquerda além de \(-0{,}4715\); ao contrário, ela regride em direção a zero, reduzindo drasticamente o amortecimento \(\zeta\) até a instabilidade em \(K_p = 5{,}842\).</li>
+        </ul>
+        Essa deficiência estrutural é o motivo fundamental pelo qual a Fase 3 introduz a <strong>ação derivativa (PID)</strong>: a derivada adiciona um <em>zero de malha aberta</em> no semiplano esquerdo, que funciona como um ímã puxando os ramos do LGR para a esquerda e para longe do eixo imaginário, permitindo alta velocidade com excelente amortecimento.</li>
+      <li>Buscando numericamente a raiz da equação característica que fornece amortecimento \(\zeta = -\text{Re}(s)/|s| = 0{,}7000\), encontramos:
+        \[ K_p \approx 0{,}4185 \approx 0{,}42 \]
+        Para esse ganho, as raízes de malha fechada são:
+        \[ s_1 = -4{,}9458, \qquad s_{2,3} = -0{,}4481 \pm j\,0{,}4571 \]
+        A frequência natural é \(\omega_n = \sqrt{0{,}4481^2 + 0{,}4571^2} \approx 0{,}6401\) rad/s e o amortecimento é exatamente \(\zeta = 0{,}4481/0{,}6401 = 0{,}7000\).
+        O tempo de acomodação a 2% é:
+        \[ t_s \approx \frac{4}{\zeta\,\omega_n} = \frac{4}{0{,}4481} \approx 8{,}9\ \text{s} \]
+        Embora bem amortecido (sobressinal inferior a 5%), o sistema permanece lento pelo controle proporcional puro.</li>
+    </ol>
+  </details>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Entrega F2-T2</th><th>Estado</th></tr></thead>
+      <tbody>
+        <tr><td>Mapa de polos e zeros: polos \(0\), \(-1\), \(-4{,}842\), zeros no infinito, interpretação dos modos temporais e estabilidade BIBO</td><td><span class="status doing">escrito, revisar</span></td></tr>
+        <tr><td>Lugar das raízes: condições de módulo e ângulo, centroide \(\sigma_a = -1{,}947\), assíntotas \(\pm 60^\circ, 180^\circ\), saída em \(-0{,}4715\) (\(K_p = 0{,}225\)), cruzamento em \(\pm j2{,}2005\) (\(K_u = 5{,}842\)) e análise de projeto</td><td><span class="status doing">escrito, revisar</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:15px;color:var(--muted)">Fica “feito” quando você reproduzir à mão a dedução do ponto de saída e o critério de Routh para o ganho crítico, e traçar o esboço do LGR sem consultar o caderno. Com esta seção, concluímos o estudo dos polos e zeros e o lugar das raízes em malha aberta. Próxima seção: o diagrama de Bode e as margens de estabilidade (seção 11).</p>
+</section>

@@ -1,0 +1,260 @@
+<section id="s1">
+  <div class="sec-head"><span class="sec-num">01</span><h2>O mapa do sistema</h2></div>
+  <p class="sub">O que o plano pede e onde cada parte do controle roda.</p>
+  <p>O objetivo específico 4 do plano pede leis de controle de formação com três topologias e funções de prevenção de colisões. O objetivo 7 pede medir o erro de formação e o tempo de convergência. Este caderno trata de cada item numa seção:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Pedido do plano</th><th>Seção</th><th>Estado no código</th></tr></thead>
+      <tbody>
+        <tr><td>Estruturas geométricas virtuais</td><td><a href="#s5">05</a></td><td>protótipo em <code>formacao-v0</code>, só simulação</td></tr>
+        <tr><td>Topologia líder-seguidor</td><td><a href="#s6">06</a></td><td>protótipo em <code>formacao-v0</code>, só simulação</td></tr>
+        <tr><td>Controle baseado em consenso</td><td><a href="#s7">07</a></td><td>protótipo em <code>formacao-v0</code>, só simulação</td></tr>
+        <tr><td>Prevenção de colisões</td><td><a href="#s10">10</a></td><td>não implementada</td></tr>
+        <tr><td>Erro de formação e tempo de convergência</td><td><a href="#lab">11</a></td><td><code>metrics.py</code> em <code>formacao-v0</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>O controle é <strong>hierárquico</strong>. Dentro de cada Crazyflie, o firmware estima o estado e fecha as malhas de posição, atitude e taxa angular. No PC, a nossa camada olha a posição dos três drones e decide para onde cada um deve ir.</p>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 760 330" role="img" aria-label="Arquitetura: PC com a lei de formação envia setpoints pelo rádio; o Crazyflie fecha as malhas de posição, atitude e taxa e estima o estado com o EKF.">
+        <!-- PC -->
+        <rect x="10" y="20" width="230" height="290" rx="10" class="s-frame"/>
+        <text x="24" y="44" class="s-t">PC · Crazyswarm2 / cflib</text>
+        <text x="24" y="60" class="s-s">nossa camada · 20 Hz</text>
+        <rect x="30" y="74" width="190" height="44" rx="6" class="s-box-soft"/>
+        <text x="44" y="94" class="s-t">setpoint de posição</text>
+        <text x="44" y="110" class="s-s">p_i + τ·u_i  (τ = 0,5 s)</text>
+        <rect x="30" y="148" width="190" height="44" rx="6" class="s-box-soft"/>
+        <text x="44" y="168" class="s-t">lei de formação</text>
+        <text x="44" y="184" class="s-s">u_i = f(p_1, p_2, p_3)</text>
+        <rect x="30" y="222" width="190" height="44" rx="6" class="s-box"/>
+        <text x="44" y="242" class="s-t">posições medidas</text>
+        <text x="44" y="258" class="s-s">p_1, p_2, p_3</text>
+        <line x1="125" y1="222" x2="125" y2="194" class="s-ln" marker-end="url(#a-ink)"/>
+        <line x1="125" y1="148" x2="125" y2="120" class="s-ln" marker-end="url(#a-ink)"/>
+        <!-- Rádio -->
+        <line x1="220" y1="96" x2="313" y2="96" class="s-ln-acc" marker-end="url(#a-acc)"/>
+        <text x="248" y="88" class="s-s">rádio</text>
+        <line x1="448" y1="244" x2="222" y2="244" class="s-ln-mut" marker-end="url(#a-mut)"/>
+        <text x="250" y="238" class="s-s">pose (log)</text>
+        <!-- Crazyflie -->
+        <rect x="300" y="20" width="450" height="295" rx="10" class="s-frame"/>
+        <text x="316" y="44" class="s-t">Crazyflie 2.1 · firmware</text>
+        <text x="316" y="60" class="s-s">laço principal 1000 Hz</text>
+        <rect x="315" y="72" width="100" height="50" rx="6" class="s-box"/>
+        <text x="327" y="94" class="s-t">Posição</text><text x="327" y="110" class="s-s">100 Hz</text>
+        <rect x="430" y="72" width="95" height="50" rx="6" class="s-box"/>
+        <text x="442" y="94" class="s-t">Atitude</text><text x="442" y="110" class="s-s">500 Hz</text>
+        <rect x="540" y="72" width="95" height="50" rx="6" class="s-box"/>
+        <text x="552" y="94" class="s-t">Taxa</text><text x="552" y="110" class="s-s">500 Hz</text>
+        <rect x="650" y="72" width="88" height="50" rx="6" class="s-box"/>
+        <text x="662" y="94" class="s-t">Motores</text><text x="662" y="110" class="s-s">4 × PWM</text>
+        <line x1="415" y1="97" x2="428" y2="97" class="s-ln" marker-end="url(#a-ink)"/>
+        <line x1="525" y1="97" x2="538" y2="97" class="s-ln" marker-end="url(#a-ink)"/>
+        <line x1="635" y1="97" x2="648" y2="97" class="s-ln" marker-end="url(#a-ink)"/>
+        <!-- barramento do estado estimado -->
+        <line x1="365" y1="160" x2="587" y2="160" class="s-ln-acc"/>
+        <line x1="365" y1="160" x2="365" y2="124" class="s-ln-acc" marker-end="url(#a-acc)"/>
+        <line x1="477" y1="160" x2="477" y2="124" class="s-ln-acc" marker-end="url(#a-acc)"/>
+        <line x1="587" y1="160" x2="587" y2="124" class="s-ln-acc" marker-end="url(#a-acc)"/>
+        <line x1="515" y1="218" x2="515" y2="160" class="s-ln-acc"/>
+        <text x="600" y="156" class="s-s">estado estimado x̂</text>
+        <rect x="448" y="218" width="135" height="50" rx="6" class="s-box-soft"/>
+        <text x="460" y="240" class="s-t">EKF</text><text x="460" y="256" class="s-s">estimador de estado</text>
+        <rect x="330" y="262" width="96" height="44" rx="6" class="s-box"/>
+        <text x="342" y="282" class="s-t">IMU</text><text x="342" y="297" class="s-s">BMI088</text>
+        <rect x="592" y="262" width="150" height="44" rx="6" class="s-box"/>
+        <text x="604" y="282" class="s-t">Lighthouse deck</text><text x="604" y="297" class="s-s">ângulos de varredura</text>
+        <path d="M426,284 L470,284 L470,270" class="s-ln" marker-end="url(#a-ink)"/>
+        <path d="M592,284 L560,284 L560,270" class="s-ln" marker-end="url(#a-ink)"/>
+        <circle cx="426" cy="262" r="9" class="s-fill-acc"/><text x="426" y="266" text-anchor="middle" class="s-badge">1</text>
+        <circle cx="742" cy="262" r="9" class="s-fill-acc"/><text x="742" y="266" text-anchor="middle" class="s-badge">1</text>
+        <circle cx="583" cy="218" r="9" class="s-fill-acc"/><text x="583" y="222" text-anchor="middle" class="s-badge">2</text>
+        <circle cx="220" cy="222" r="9" class="s-fill-acc"/><text x="220" y="226" text-anchor="middle" class="s-badge">3</text>
+        <circle cx="220" cy="148" r="9" class="s-fill-acc"/><text x="220" y="152" text-anchor="middle" class="s-badge">4</text>
+        <circle cx="220" cy="74" r="9" class="s-fill-acc"/><text x="220" y="78" text-anchor="middle" class="s-badge">5</text>
+        <circle cx="415" cy="72" r="9" class="s-fill-acc"/><text x="415" y="76" text-anchor="middle" class="s-badge">6</text>
+        <circle cx="525" cy="72" r="9" class="s-fill-acc"/><text x="525" y="76" text-anchor="middle" class="s-badge">7</text>
+        <circle cx="635" cy="72" r="9" class="s-fill-acc"/><text x="635" y="76" text-anchor="middle" class="s-badge">8</text>
+        <circle cx="738" cy="72" r="9" class="s-fill-acc"/><text x="738" y="76" text-anchor="middle" class="s-badge">9</text>
+      </svg>
+    </div>
+    <figcaption><b>Figura 1.</b> As taxas do firmware são as do controlador PID padrão (<code>controller_pid.c</code> e <code>stabilizer_types.h</code> no crazyflie-firmware, conferidas no código). O PC só envia setpoints de posição pelo Crazyradio e recebe de volta a pose estimada. Os números marcam os passos explicados logo abaixo.</figcaption>
+  </figure>
+
+  <h3>Lendo a figura sem pressa</h3>
+  <p>A figura tem muita coisa, mas a ideia por trás dela é simples. Existem <strong>dois cérebros</strong> trabalhando juntos:</p>
+  <ul class="plain">
+    <li><strong>O PC</strong> (caixa da esquerda) é lento, mas enxerga os três drones ao mesmo tempo. Ele decide <em>para onde</em> cada um deve ir.</li>
+    <li><strong>O firmware de cada Crazyflie</strong> (caixa da direita) é rápido, mas só conhece o próprio drone. Ele decide <em>como</em> chegar lá sem cair: quanto inclinar, quanto girar, quanta força em cada motor.</li>
+  </ul>
+  <p>Uma comparação que ajuda: o PC é o aplicativo de navegação que diz "vire à direita daqui a 50 metros". O firmware é o motorista, que mexe no volante, no acelerador e no freio o tempo todo. O aplicativo não precisa saber girar o volante, e o motorista não precisa saber o mapa da cidade.</p>
+
+  <h3>A viagem de uma informação, em nove passos</h3>
+  <p>Os números na figura 1 marcam um ciclo completo. Siga com o dedo.</p>
+  <ol class="trip">
+    <li><div><strong>Os sensores sentem o drone.</strong> A <strong>IMU</strong> (o chip BMI088) tem um acelerômetro, que mede acelerações, e um giroscópio, que mede a velocidade de giro. O <strong>Lighthouse deck</strong> tem sensores de luz que percebem os feixes infravermelhos varridos pelas estações-base presas na sala. Pelo instante em que cada feixe passa, ele calcula os ângulos até as estações.</div></li>
+    <li><div><strong>O EKF junta tudo numa estimativa.</strong> Imagine andar de olhos fechados contando passos. No começo você sabe onde está, mas o erro vai somando. Abrir os olhos de vez em quando e ver um ponto de referência corrige o erro. A IMU é contar passos: responde rápido, mas deriva. O Lighthouse é abrir os olhos: é preciso, mas chega com menos frequência. O <strong>EKF</strong> (filtro de Kalman estendido) combina os dois e entrega o <strong>estado estimado</strong> \(\hat{\mathbf x}\): posição, velocidade e orientação. O chapéu em \(\hat{\mathbf x}\) quer dizer "estimativa", não o valor verdadeiro.</div></li>
+    <li><div><strong>A posição viaja até o PC.</strong> O drone envia a pose estimada pelo rádio, como registro (<em>log</em>). É a seta tracejada. No PC, ela vira \(\mathbf p_1, \mathbf p_2, \mathbf p_3\), as posições medidas dos três drones.</div></li>
+    <li><div><strong>A lei de formação decide a velocidade.</strong> Com as três posições na mão, o PC calcula para cada drone uma velocidade desejada \(\mathbf u_i\). É aqui que entram as leis das seções 05, 06 e 07.</div></li>
+    <li><div><strong>A velocidade vira um ponto à frente.</strong> O firmware sabe ir até um ponto, então o PC não manda a velocidade. Ele manda um ponto meio segundo à frente, na direção desejada: \(\mathbf p_i + \tau\,\mathbf u_i\), com \(\tau = 0{,}5\) s. Exemplo: o cf2 está em \((-0{,}60;\ -0{,}35)\) m e a lei pede \(\mathbf u = (0{,}20;\ 0{,}10)\) m/s. O setpoint enviado é \((-0{,}60 + 0{,}5\cdot 0{,}20;\ -0{,}35 + 0{,}5\cdot 0{,}10) = (-0{,}50;\ -0{,}30)\) m. É como segurar uma cenoura um pouco à frente do drone. Esse ponto vai pelo rádio (Crazyradio), 20 vezes por segundo.</div></li>
+    <li><div><strong>Malha de posição (100 Hz).</strong> O firmware compara o setpoint com a posição estimada: "estou 10 cm atrás do ponto, preciso acelerar para frente". Para acelerar para o lado, o drone precisa inclinar (\(\ddot x \approx g\,\theta\), seção 02). Então a saída desta malha são os <strong>ângulos desejados</strong> e o <strong>empuxo</strong> total.</div></li>
+    <li><div><strong>Malha de atitude (500 Hz).</strong> Compara o ângulo desejado com o ângulo estimado: "quero 2° de inclinação e estou com 0°". A saída é a <strong>velocidade de giro desejada</strong>, ou seja, quão rápido o drone deve girar para chegar ao ângulo.</div></li>
+    <li><div><strong>Malha de taxa (500 Hz).</strong> Compara a velocidade de giro desejada com a que o giroscópio mede agora. A saída são os <strong>torques</strong>. Uma etapa final do firmware, a distribuição de potência, converte empuxo e torques em quatro comandos, um por motor.</div></li>
+    <li><div><strong>Os motores giram.</strong> Cada comando é um sinal <strong>PWM</strong>: pulsos elétricos cuja largura define quanta potência o motor recebe. Pulsos mais largos, hélice mais rápida, mais força. O drone se mexe, os sensores percebem a mudança, e o ciclo volta ao passo 1.</div></li>
+  </ol>
+
+  <h3>Quantas vezes cada coisa acontece</h3>
+  <p>"Hz" é quantas vezes por segundo. Para sentir o ritmo, ajuda converter cada frequência no intervalo entre duas execuções:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Quem</th><th>Frequência</th><th>Roda a cada</th><th>Vezes em 50 ms</th></tr></thead>
+      <tbody>
+        <tr><td>PC: lei de formação</td><td class="num">20 Hz</td><td class="num">50 ms</td><td class="num">1</td></tr>
+        <tr><td>Firmware: malha de posição</td><td class="num">100 Hz</td><td class="num">10 ms</td><td class="num">5</td></tr>
+        <tr><td>Firmware: atitude e taxa</td><td class="num">500 Hz</td><td class="num">2 ms</td><td class="num">25</td></tr>
+        <tr><td>Firmware: laço principal</td><td class="num">1000 Hz</td><td class="num">1 ms</td><td class="num">50</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 720 200" role="img" aria-label="Linha do tempo de 50 milissegundos: o PC executa 1 vez, a malha de posição 5 vezes, atitude e taxa 25 vezes, o laço principal 50 vezes.">
+      <text x="10" y="38" class="s-s" style="fill:var(--ink)">PC · 20 Hz</text>
+      <line x1="190" y1="34" x2="676" y2="34" class="s-grid"/>
+      <line x1="190.0" y1="25" x2="190.0" y2="43" class="s-ln-acc" style="stroke-width:3;stroke-dasharray:none"/>
+      <text x="682" y="38" class="s-s">1×</text>
+      <text x="10" y="76" class="s-s" style="fill:var(--ink)">posição · 100 Hz</text>
+      <line x1="190" y1="72" x2="676" y2="72" class="s-grid"/>
+      <line x1="190.0" y1="63" x2="190.0" y2="81" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="287.2" y1="63" x2="287.2" y2="81" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="384.4" y1="63" x2="384.4" y2="81" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="481.6" y1="63" x2="481.6" y2="81" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="578.8" y1="63" x2="578.8" y2="81" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <text x="682" y="76" class="s-s">5×</text>
+      <text x="10" y="114" class="s-s" style="fill:var(--ink)">atitude e taxa · 500 Hz</text>
+      <line x1="190" y1="110" x2="676" y2="110" class="s-grid"/>
+      <line x1="190.0" y1="101" x2="190.0" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="209.4" y1="101" x2="209.4" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="228.9" y1="101" x2="228.9" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="248.3" y1="101" x2="248.3" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="267.8" y1="101" x2="267.8" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="287.2" y1="101" x2="287.2" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="306.6" y1="101" x2="306.6" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="326.1" y1="101" x2="326.1" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="345.5" y1="101" x2="345.5" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="365.0" y1="101" x2="365.0" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="384.4" y1="101" x2="384.4" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="403.8" y1="101" x2="403.8" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="423.3" y1="101" x2="423.3" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="442.7" y1="101" x2="442.7" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="462.2" y1="101" x2="462.2" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="481.6" y1="101" x2="481.6" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="501.0" y1="101" x2="501.0" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="520.5" y1="101" x2="520.5" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="539.9" y1="101" x2="539.9" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="559.4" y1="101" x2="559.4" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="578.8" y1="101" x2="578.8" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="598.2" y1="101" x2="598.2" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="617.7" y1="101" x2="617.7" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="637.1" y1="101" x2="637.1" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="656.6" y1="101" x2="656.6" y2="119" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <text x="682" y="114" class="s-s">25×</text>
+      <text x="10" y="152" class="s-s" style="fill:var(--ink)">laço principal · 1000 Hz</text>
+      <line x1="190" y1="148" x2="676" y2="148" class="s-grid"/>
+      <line x1="190.0" y1="139" x2="190.0" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="199.7" y1="139" x2="199.7" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="209.4" y1="139" x2="209.4" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="219.2" y1="139" x2="219.2" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="228.9" y1="139" x2="228.9" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="238.6" y1="139" x2="238.6" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="248.3" y1="139" x2="248.3" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="258.0" y1="139" x2="258.0" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="267.8" y1="139" x2="267.8" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="277.5" y1="139" x2="277.5" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="287.2" y1="139" x2="287.2" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="296.9" y1="139" x2="296.9" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="306.6" y1="139" x2="306.6" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="316.4" y1="139" x2="316.4" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="326.1" y1="139" x2="326.1" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="335.8" y1="139" x2="335.8" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="345.5" y1="139" x2="345.5" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="355.2" y1="139" x2="355.2" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="365.0" y1="139" x2="365.0" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="374.7" y1="139" x2="374.7" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="384.4" y1="139" x2="384.4" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="394.1" y1="139" x2="394.1" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="403.8" y1="139" x2="403.8" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="413.6" y1="139" x2="413.6" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="423.3" y1="139" x2="423.3" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="433.0" y1="139" x2="433.0" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="442.7" y1="139" x2="442.7" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="452.4" y1="139" x2="452.4" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="462.2" y1="139" x2="462.2" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="471.9" y1="139" x2="471.9" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="481.6" y1="139" x2="481.6" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="491.3" y1="139" x2="491.3" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="501.0" y1="139" x2="501.0" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="510.8" y1="139" x2="510.8" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="520.5" y1="139" x2="520.5" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="530.2" y1="139" x2="530.2" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="539.9" y1="139" x2="539.9" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="549.6" y1="139" x2="549.6" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="559.4" y1="139" x2="559.4" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="569.1" y1="139" x2="569.1" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="578.8" y1="139" x2="578.8" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="588.5" y1="139" x2="588.5" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="598.2" y1="139" x2="598.2" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="608.0" y1="139" x2="608.0" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="617.7" y1="139" x2="617.7" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="627.4" y1="139" x2="627.4" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="637.1" y1="139" x2="637.1" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="646.8" y1="139" x2="646.8" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="656.6" y1="139" x2="656.6" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <line x1="666.3" y1="139" x2="666.3" y2="157" class="s-ln" style="stroke-width:1.4;stroke-dasharray:none"/>
+      <text x="682" y="152" class="s-s">50×</text>
+      <line x1="190.0" y1="158" x2="190.0" y2="164" class="s-ln"/><text x="190.0" y="180" class="s-s" text-anchor="middle">0 ms</text>
+      <line x1="287.2" y1="158" x2="287.2" y2="164" class="s-ln"/><text x="287.2" y="180" class="s-s" text-anchor="middle">10 ms</text>
+      <line x1="384.4" y1="158" x2="384.4" y2="164" class="s-ln"/><text x="384.4" y="180" class="s-s" text-anchor="middle">20 ms</text>
+      <line x1="481.6" y1="158" x2="481.6" y2="164" class="s-ln"/><text x="481.6" y="180" class="s-s" text-anchor="middle">30 ms</text>
+      <line x1="578.8" y1="158" x2="578.8" y2="164" class="s-ln"/><text x="578.8" y="180" class="s-s" text-anchor="middle">40 ms</text>
+      <line x1="676.0" y1="158" x2="676.0" y2="164" class="s-ln"/><text x="676.0" y="180" class="s-s" text-anchor="middle">50 ms</text>
+      <line x1="190" y1="158" x2="676" y2="158" class="s-ln"/>
+      </svg>
+    </div>
+    <figcaption><b>Figura 1, detalhe.</b> Os mesmos 50 ms vistos por cada camada. Cada risco é uma execução. Enquanto o PC toma uma decisão, o drone já corrigiu a inclinação 25 vezes.</figcaption>
+  </figure>
+  <p>Esse desequilíbrio é proposital, e é ele que permite a simplificação da seção 03. Do ponto de vista do PC, o drone executa a ordem quase na hora, porque entre duas ordens o firmware teve tempo de sobra para estabilizar.</p>
+
+  <h3>Por que dividir o trabalho assim</h3>
+  <ul class="plain">
+    <li><strong>Só o PC vê o grupo.</strong> A formação depende da posição dos três drones ao mesmo tempo, e cada drone, sozinho, só conhece a si mesmo.</li>
+    <li><strong>Equilibrar precisa ser rápido e local.</strong> O rádio tem atraso e pode perder pacotes. Se o equilíbrio dependesse dele, uma falha de comunicação derrubaria o drone. Com o equilíbrio a bordo, uma falha curta no rádio só atrasa a próxima ordem.</li>
+    <li><strong>A parte difícil já está pronta.</strong> As malhas do firmware foram ajustadas e testadas pela Bitcraze. O nosso trabalho fica na camada de cima, que é onde estão as perguntas do plano.</li>
+  </ul>
+
+  <h3>Glossário da figura</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Termo</th><th>O que é</th></tr></thead>
+      <tbody>
+        <tr><td>Crazyswarm2 / cflib</td><td>Bibliotecas que rodam no PC e conversam com os drones pelo rádio. A cflib é a biblioteca Python da Bitcraze. O Crazyswarm2 é uma camada em ROS 2 para vários drones.</td></tr>
+        <tr><td>setpoint</td><td>O valor que pedimos que o controlador alcance. Aqui, uma posição no espaço.</td></tr>
+        <tr><td>Crazyradio</td><td>O rádio USB ligado ao PC que fala com os drones.</td></tr>
+        <tr><td>malha (laço) de controle</td><td>Um ciclo que mede, compara com o desejado e corrige, repetido sem parar.</td></tr>
+        <tr><td>atitude</td><td>A orientação do drone: rolagem, arfagem e guinada.</td></tr>
+        <tr><td>taxa</td><td>A velocidade com que a atitude muda, em graus ou radianos por segundo.</td></tr>
+        <tr><td>IMU / BMI088</td><td>Unidade de medição inercial. O BMI088 é o chip que contém o acelerômetro e o giroscópio.</td></tr>
+        <tr><td>Lighthouse deck</td><td>Placa encaixada no drone com sensores de luz que captam as varreduras das estações-base.</td></tr>
+        <tr><td>EKF</td><td>Filtro de Kalman estendido. Junta sensores rápidos e imprecisos com sensores precisos e menos frequentes.</td></tr>
+        <tr><td>\(\hat{\mathbf x}\)</td><td>Estado estimado. O chapéu indica que é uma estimativa.</td></tr>
+        <tr><td>pose / log</td><td>Pose é posição mais orientação. Log é a telemetria que o drone envia de volta ao PC.</td></tr>
+        <tr><td>PWM</td><td>Modulação por largura de pulso: o jeito de dizer ao motor quanta potência usar.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="key"><span class="tag">Ideia-chave</span><p>Não comandamos motores. O firmware já sabe pairar e ir até um ponto. A nossa camada decide, 20 vezes por segundo, para onde cada drone deve ir.</p></div>
+</section>

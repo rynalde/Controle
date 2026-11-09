@@ -1,0 +1,123 @@
+<section id="bode">
+  <div class="sec-head"><span class="sec-num">11</span><h2>Fase 2 · Bode e margens</h2></div>
+  <p class="sub">Diagrama de Bode da malha aberta e margens de ganho e de fase com \(K_p = 1\).</p>
+  <p>Na seção 10 vimos onde estão os polos e como o lugar das raízes se move com o ganho. Agora olhamos a planta pela <strong>resposta em frequência</strong>: o que acontece com a saída quando a entrada é uma senoide de frequência \(\omega\). O <strong>diagrama de Bode</strong> mostra isso em dois gráficos, o ganho em decibéis \(20\log_{10}|G(j\omega)|\) e a fase \(\angle G(j\omega)\) em graus, ambos contra \(\omega\) em escala logarítmica. As curvas são as mesmas da seção 07; aqui vamos calcular os pontos-chave à mão.</p>
+
+  <h3>Ideia 1 · Por que escala logarítmica</h3>
+  <p>A planta é um produto de fatores: \(G(s) = \dfrac{\beta K}{s\,(s+\beta)\,(\tau s+1)}\). O módulo de um produto é o produto dos módulos, e a fase de um produto é a soma das fases. Na escala de decibéis e de graus, produto vira <strong>soma</strong>:</p>
+  <div class="math-block">\[ 20\log_{10}|G| = 20\log_{10}(\beta K) - 20\log_{10}\omega - 20\log_{10}\sqrt{\omega^2+\beta^2} - 20\log_{10}\sqrt{\tau^2\omega^2+1} \]</div>
+  <p>Cada fator contribui com a sua própria curva, e o gráfico final é a soma delas. Para a fase, cada polo subtrai o seu atraso:</p>
+  <ul class="plain">
+    <li>O polo na origem (\(s = 0\)) dá \(-90^\circ\) em qualquer frequência.</li>
+    <li>O polo em \(-\beta\) subtrai \(\arctan(\omega/\beta)\), que vai de \(0^\circ\) até \(-90^\circ\).</li>
+    <li>O polo em \(-1/\tau\) subtrai \(\arctan(\omega\tau)\), que também vai até \(-90^\circ\).</li>
+  </ul>
+  <div class="key">
+    <span class="tag">Ideia-chave</span>
+    <p>Como a fase é uma soma de atrasos, a fase total de \(G\) chega a \(-270^\circ\) em frequências altas. A pergunta que importa para o controle é: em qual frequência a fase cruza \(-180^\circ\), e quanto ganho ainda existe ali?</p>
+  </div>
+
+  <h3>Ideia 2 · O que são as margens</h3>
+  <p>Com realimentação unitária e ganho \(K_p\), a malha fechada é estável se a curva \(K_p\,G(j\omega)\) não envolve o ponto \(-1\). Dois números medem a folga em relação a esse ponto:</p>
+  <ul class="plain">
+    <li><strong>Margem de ganho (MG):</strong> quanto o ganho pode subir antes de a malha ficar instável. Mede-se na frequência \(\omega_{180}\), onde a fase vale \(-180^\circ\).</li>
+    <li><strong>Margem de fase (MF):</strong> quanto atraso extra de fase a malha aguenta antes de ficar instável. Mede-se na frequência de cruzamento \(\omega_c\), onde o módulo vale 1 (0 dB).</li>
+  </ul>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Margem</th><th>Onde se mede</th><th>Fórmula</th><th class="num">Valor no exemplo</th></tr></thead>
+      <tbody>
+        <tr><td>\(\omega_{180}\)</td><td>fase = \(-180^\circ\)</td><td>\(\omega_{180}^2 = \beta\)</td><td class="num">2,2005 rad/s</td></tr>
+        <tr><td>MG</td><td>em \(\omega_{180}\)</td><td>\(20\log_{10}(1+\beta)\)</td><td class="num">15,33 dB</td></tr>
+        <tr><td>\(\omega_c\)</td><td>\(|G| = 1\)</td><td>numérica</td><td class="num">0,7789 rad/s</td></tr>
+        <tr><td>MF</td><td>em \(\omega_c\)</td><td>\(180^\circ + \angle G(j\omega_c)\)</td><td class="num">42,9°</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Juntando tudo, em quatro passos</h3>
+  <h4 class="step">Passo 1 · A fase em função de \(\omega\)</h4>
+  <p>A malha aberta é \(G(s) = \dfrac{4{,}842}{s\,(s+4{,}842)(s+1)}\). Substituindo \(s = j\omega\) e somando os atrasos da ideia 1:</p>
+  <div class="math-block">\[ \varphi(\omega) = -90^\circ - \arctan\!\left(\frac{\omega}{\beta}\right) - \arctan(\omega), \qquad \beta = 4{,}842 \]</div>
+  <p>O módulo, pela mesma substituição, é:</p>
+  <div class="math-block">\[ |G(j\omega)| = \frac{\beta}{\omega\,\sqrt{\omega^2+\beta^2}\,\sqrt{\omega^2+1}} \]</div>
+
+  <h4 class="step">Passo 2 · Achar \(\omega_{180}\)</h4>
+  <p>Queremos \(\varphi = -180^\circ\), ou seja \(\arctan(\omega/\beta) + \arctan(\omega) = 90^\circ\). Use a identidade da tangente da soma, \(\tan(A+B) = \dfrac{a+b}{1-ab}\) com \(a = \omega/\beta\) e \(b = \omega\). Para a soma valer \(90^\circ\), o denominador tem de ser zero:</p>
+  <div class="math-block">\[ 1 - \frac{\omega}{\beta}\,\omega = 0 \quad\Rightarrow\quad \omega_{180}^2 = \beta \quad\Rightarrow\quad \omega_{180} = \sqrt{4{,}842} \approx 2{,}2005\ \text{rad/s} \]</div>
+
+  <h4 class="step">Passo 3 · Módulo em \(\omega_{180}\) e a MG</h4>
+  <p>Com \(\omega^2 = \beta\), o produto do denominador fica \(\omega\sqrt{\omega^2+\beta^2} = \sqrt\beta\cdot\sqrt{\beta+\beta^2} = \beta\sqrt{1+\beta}\), e \(\sqrt{\omega^2+1} = \sqrt{1+\beta}\). Então:</p>
+  <div class="math-block">\[ |G(j\omega_{180})| = \frac{\beta}{\beta\sqrt{1+\beta}\,\sqrt{1+\beta}} = \frac{1}{1+\beta} = \frac{1}{5{,}842} \approx 0{,}1712 \]</div>
+  <p>A margem de ganho é o inverso desse módulo, em decibéis:</p>
+  <div class="math-block">\[ \text{MG} = 20\log_{10}(1+\beta) = 20\log_{10}(5{,}842) \approx 15{,}33\ \text{dB} \]</div>
+  <p>O fator \(1+\beta = 5{,}842\) é o <strong>ganho crítico</strong> \(K_u\) do critério de Routh, que reaparece na seção 14 (Ziegler–Nichols). Ou seja, a margem de ganho e o ganho crítico são o mesmo número, lido em escalas diferentes.</p>
+
+  <h4 class="step">Passo 4 · Achar \(\omega_c\) e a MF</h4>
+  <p>O cruzamento de 0 dB pede \(|G(j\omega_c)| = 1\), que dá a equação:</p>
+  <div class="math-block">\[ \beta = \omega_c\,\sqrt{\omega_c^2+\beta^2}\,\sqrt{\omega_c^2+1} \]</div>
+  <p>Essa equação, de grau 6 em \(\omega_c\), não tem uma solução fechada simples. Resolvemos numericamente (com <code>scipy.signal</code>, varredura fina entre \(10^{-2}\) e \(10^{2}\) rad/s):</p>
+  <div class="math-block">\[ \omega_c \approx 0{,}7789\ \text{rad/s}, \qquad \varphi(\omega_c) \approx -137{,}05^\circ, \qquad \text{MF} = 180^\circ - 137{,}05^\circ \approx 42{,}9^\circ \]</div>
+
+  <div class="warn">
+    <span class="tag">Atenção: a MF do exemplo fica abaixo de 45°</span>
+    <p>Com \(K_p = 1\), a margem de fase é de cerca de 42,9°. Na crítica C13 propusemos MF \(\ge 45^\circ\) para a Tabela 1. Pelo exemplo, a malha com \(K_p = 1\) <strong>não atinge</strong> esse limite. A seção 13 vai discutir se o limite deve ser mantido e como alcançá-lo (reduzir o ganho ou acrescentar avanço de fase).</p>
+  </div>
+
+  <div class="key">
+    <span class="tag">Ideia-chave</span>
+    <p>A MG mede quanto o ganho pode crescer (aqui, fator 5,842, ou 15,3 dB). A MF mede quanto atraso de fase a malha aguenta (aqui, 42,9°). Margem pequena significa resposta oscilatória, mesmo que a malha seja estável.</p>
+  </div>
+
+  <h3>Os números do exemplo</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Grandeza</th><th class="num">Valor</th><th>Como sai</th></tr></thead>
+      <tbody>
+        <tr><td>\(\omega_{180}\)</td><td class="num">2,2005 rad/s</td><td>\(\sqrt{\beta}\), passo 2</td></tr>
+        <tr><td>\(|G(j\omega_{180})|\)</td><td class="num">0,1712</td><td>\(1/(1+\beta)\), passo 3</td></tr>
+        <tr><td>MG</td><td class="num">15,33 dB</td><td>\(20\log_{10}5{,}842\)</td></tr>
+        <tr><td>\(\omega_c\)</td><td class="num">0,7789 rad/s</td><td>numérica, passo 4</td></tr>
+        <tr><td>\(\varphi(\omega_c)\)</td><td class="num">−137,05°</td><td>soma dos atrasos em \(\omega_c\)</td></tr>
+        <tr><td>MF</td><td class="num">42,9°</td><td>\(180^\circ - 137{,}05^\circ = 42{,}95^\circ\), com mais casas decimais dá 42,9°</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Confira você mesmo: \(20\log_{10} 5{,}842 \approx 15{,}33\). E \(\sqrt{4{,}842} \approx 2{,}2005\), porque \(2{,}2005^2 \approx 4{,}842\).</p>
+
+  <div class="warn">
+    <span class="tag">Esses números são do exemplo, não do nosso levitador</span>
+    <p>\(\beta = 4{,}842\ \text{s}^{-1}\), \(K = 1\) e \(\tau = 1\ \text{s}\) são os valores de referência do curso. No <strong>nosso equipamento</strong> eles ainda não foram medidos. A MG e a MF reais dependem da massa, da área e de \(C_a\) medidos (seção 05), e da dinâmica do motor (seção 04).</p>
+  </div>
+
+  <div class="try">
+    <span class="tag">Tente</span>
+    <p>Use o mini diagrama de Bode da seção 07: arraste ω até perto de 2,2 rad/s e observe a fase passar por −180°. Depois arraste até 0,78 rad/s e observe o ganho passar por 0 dB.</p>
+  </div>
+
+  <h3>Para fixar</h3>
+  <ol class="plain">
+    <li>Se o ganho \(K\) dobra, o que acontece com a MG (em dB) e com a frequência \(\omega_{180}\)?</li>
+    <li>Por que a fase não depende de \(K\), mas a margem de fase depende?</li>
+    <li>Você exigiria MF de 45°? Com \(K_p = 1\), o exemplo atende? O que faria para chegar lá?</li>
+  </ol>
+  <details>
+    <summary>Respostas</summary>
+    <ol class="plain">
+      <li>A MG cai \(20\log_{10} 2 \approx 6{,}02\) dB, de 15,33 para cerca de 9,31 dB. A frequência \(\omega_{180}\) não muda, porque ela depende só da fase, e a fase não depende de \(K\).</li>
+      <li>A fase é uma soma de atrasos de polos, e um ganho multiplicativo não altera a fase. O ganho só desloca o cruzamento de 0 dB (\(\omega_c\)), e é em \(\omega_c\) que a MF é medida. Por isso um mesmo sistema pode ter MG e MF diferentes quando você troca de ganho.</li>
+      <li>45° é um critério comum, mas não é lei. Com \(K_p = 1\), a MF é de 42,9° e não atinge 45°. Para chegar lá, dá para reduzir o ganho (o que aumenta a MG e desloca \(\omega_c\) para baixo, aumentando a MF) ou acrescentar avanço de fase, como o compensador da seção 16.</li>
+    </ol>
+  </details>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Entrega da Fase 2</th><th>Estado</th></tr></thead>
+      <tbody>
+        <tr><td>Diagrama de Bode da malha aberta (módulo e fase), com as contas de \(\varphi\) e \(|G|\)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+        <tr><td>Margens de ganho (15,33 dB) e de fase (42,9°) com \(K_p = 1\), conferidas numericamente</td><td><span class="status doing">escrito, revisar</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:15px;color:var(--muted)">Fica “feito” depois que você ler, resolver os exercícios e conseguir refazer os quatro passos sem olhar. Próxima seção: malha fechada com \(K_p = 1\) (seção 12).</p>
+</section>

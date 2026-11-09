@@ -1,0 +1,122 @@
+<section id="s8">
+  <div class="sec-head"><span class="sec-num">08</span><h2>Polos e estabilidade</h2></div>
+  <p class="sub">As três leis no mesmo gráfico, em tempo contínuo e discreto.</p>
+  <div class="aula" data-aula="formacao-08"></div>
+  <div class="try"><span class="tag">Se esta parte parecer pesada</span><p>É normal. Logo depois da tabela, em <a href="#s8-devagar">Polos e estabilidade, passo a passo</a>, cada frase é refeita com números e um gráfico para mexer.</p></div>
+  <p>Um sistema linear \(\dot{\mathbf e} = A\mathbf e\) é estável quando todos os autovalores (polos) de \(A\) têm parte real negativa. Quanto mais à esquerda o polo, mais rápido aquele modo morre. Todas as nossas matrizes são simétricas ou triangulares, então os polos são reais.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Lei</th><th>Matriz de malha fechada</th><th>Polos</th></tr></thead>
+      <tbody>
+        <tr><td>Estrutura virtual</td><td>\(-kI\)</td><td>\(-k\) (três vezes)</td></tr>
+        <tr><td>Líder-seguidor</td><td>\(k\,[\text{triangular}]\)</td><td>\(-k\) (três vezes)</td></tr>
+        <tr><td>Consenso</td><td>\(-(kL + k_{\text{ref}}I)\)</td><td>\(-k_{\text{ref}}\), \(-(k\lambda_2 + k_{\text{ref}})\), \(-(k\lambda_3 + k_{\text{ref}})\)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="s8-devagar">Polos e estabilidade, passo a passo (versão devagar)</h3>
+  <p>O parágrafo e a tabela acima resumem muita coisa em poucas linhas. Aqui vamos abrir cada ideia, uma por vez, com números.</p>
+
+  <h4 class="step">1 · O que é um polo, no caso mais simples</h4>
+  <p>Comece com um único erro, como o de um drone indo para o seu alvo na seção 03:</p>
+  <div class="math-block">\[ \dot e = -k\,e \qquad\Longrightarrow\qquad e(t) = e(0)\,e^{-kt} \]</div>
+  <p>O número que multiplica \(t\) no expoente, \(s = -k\), é o <strong>polo</strong>. Ele diz sozinho o que acontece com o erro ao longo do tempo. Veja quanto sobra de um erro inicial de 100%:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>polo \(s\)</th><th>depois de 1 s</th><th>depois de 2 s</th><th>depois de 3 s</th><th>o que acontece</th></tr></thead>
+      <tbody>
+        <tr><td class="num">−2</td><td class="num">13,5%</td><td class="num">1,8%</td><td class="num">0,2%</td><td>some rápido</td></tr>
+        <tr><td class="num">−1</td><td class="num">36,8%</td><td class="num">13,5%</td><td class="num">5,0%</td><td>some, mais devagar</td></tr>
+        <tr><td class="num">0</td><td class="num">100%</td><td class="num">100%</td><td class="num">100%</td><td>fica parado onde está</td></tr>
+        <tr><td class="num">+1</td><td class="num">272%</td><td class="num">739%</td><td class="num">2009%</td><td>cresce sem parar</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Daí vêm as duas frases do parágrafo acima:</p>
+  <ul class="plain">
+    <li><strong>"Estável quando o polo é negativo."</strong> Polo negativo faz o erro encolher até zero. Polo positivo faz o erro explodir. Polo zero deixa o erro parado, que é o caso do drone sem controle da seção 02.</li>
+    <li><strong>"Quanto mais à esquerda, mais rápido."</strong> Na reta dos números, \(-2\) fica à esquerda de \(-1\), e de fato some mais rápido. A <strong>constante de tempo</strong> é \(T_c = 1/|s|\): com \(s = -1\), \(T_c = 1\) s; com \(s = -2\), \(T_c = 0{,}5\) s. Depois de \(3T_c\), sobra 5%.</li>
+  </ul>
+
+  <div class="widget" id="w-pole1">
+    <p class="widget-title"><span class="tag">Interativo</span>Arraste o polo e veja o erro</p>
+    <div class="controls">
+      <label class="ctl" for="e-s">s <input id="e-s" type="range" min="-3" max="1" step="0.1" value="-1"><output id="e-s-out"></output></label>
+    </div>
+    <svg id="e-plot" class="svg-plot" viewBox="0 0 640 220" role="img" aria-label="Erro ao longo do tempo para o polo escolhido"></svg>
+    <div class="legend"><span><i style="background:var(--accent)"></i>erro e(t), partindo de 1</span><span><i style="background:var(--muted)"></i>faixa de 5%</span></div>
+    <div class="readout" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div><span class="tag">constante de tempo</span><output id="e-tc" style="font-size:16px"></output></div>
+      <div><span class="tag">sobra depois de 1 s</span><output id="e-1s" style="font-size:16px"></output></div>
+      <div><span class="tag">até 5%</span><output id="e-t5" style="font-size:16px"></output></div>
+      <div><span class="tag">veredito</span><output id="e-v" style="font-size:16px"></output></div>
+    </div>
+  </div>
+
+  <h4 class="step">2 · Por que a frase fala em "parte real"</h4>
+  <p>Um polo pode ser um número complexo, como os \(-1 \pm 2j\) do massa-mola da seção 01a. Nesse caso cada parte tem um trabalho:</p>
+  <ul class="plain">
+    <li>A <strong>parte real</strong> (\(-1\)) diz se o movimento morre ou cresce. É ela que decide a estabilidade.</li>
+    <li>A <strong>parte imaginária</strong> (\(2\)) diz se o movimento oscila, e com que rapidez.</li>
+  </ul>
+  <p>Por isso a regra é "parte real negativa": a parte imaginária não muda se o erro vai a zero, só muda o jeito como ele vai.</p>
+
+  <h4 class="step">3 · Vários erros ao mesmo tempo: os modos</h4>
+  <p>Com três drones, o erro é um vetor \(\mathbf e = [e_1, e_2, e_3]\) e \(A\) é uma matriz \(3\times 3\). Ela tem três autovalores, ou seja, três polos. Cada polo corresponde a um <strong>modo</strong>: um "jeito" de o erro se mexer, que morre no ritmo daquele polo. Qualquer erro inicial é uma mistura de modos, e cada pedaço da mistura some no seu próprio ritmo.</p>
+  <p>Quando \(A\) é diagonal, cada modo é simplesmente um drone. Quando não é, os modos são combinações. No consenso, um modo é "os três andando juntos" e os outros são "os três se afastando uns dos outros".</p>
+  <p>A regra de estabilidade vira: <strong>todos</strong> os polos precisam ter parte real negativa. Basta um polo ruim para um modo crescer, e esse modo arrasta o erro inteiro.</p>
+
+  <h4 class="step">4 · Por que "simétricas ou triangulares" quer dizer polos reais</h4>
+  <p>Os polos são as soluções de \(\det(sI - A) = 0\). Para matrizes triangulares, essa conta fica muito fácil. Veja o líder-seguidor:</p>
+  <div class="math-block">\[
+    sI - A_{\text{lf}} = \begin{bmatrix} s+k & 0 & 0 \\ -k & s+k & 0 \\ -k & 0 & s+k \end{bmatrix}
+    \quad\Longrightarrow\quad
+    \det(sI - A_{\text{lf}}) = (s+k)(s+k)(s+k) = (s+k)^3
+  \]</div>
+  <p>O determinante de uma matriz triangular é o produto da diagonal. Então os polos são os próprios números da diagonal: \(s = -k\), três vezes. Números reais, sem conta difícil.</p>
+  <p>Para matrizes simétricas, como a do consenso, vale um teorema da álgebra linear (o teorema espectral): todos os autovalores de uma matriz simétrica real são reais.</p>
+  <p><strong>Por que isso importa?</strong> Polo real não tem parte imaginária, então o modo não oscila. A formação converge sem ficar "balançando" em volta do alvo. Compare com o massa-mola: a matriz \(\begin{bmatrix}0&1\\-5&-2\end{bmatrix}\) não é simétrica nem triangular, e o bloco oscila.</p>
+
+  <h4 class="step">5 · A tabela, linha por linha</h4>
+  <p><strong>Estrutura virtual, \(-kI\).</strong> \(I\) é a identidade: uns na diagonal, zeros fora. Então \(-kI\) tem \(-k\) na diagonal e nada mais. É diagonal (portanto triangular), e os polos são \(-k\), três vezes. Cada drone corrige o próprio erro e ignora os outros.</p>
+  <p><strong>Líder-seguidor, \(k\,[\text{triangular}]\).</strong> É a matriz do passo 4. Os polos também são \(-k\) três vezes. Mas repare: os <em>mesmos polos</em> não querem dizer o <em>mesmo comportamento</em>. Os números fora da diagonal fazem o erro do líder entrar nos seguidores. Os polos dizem quão rápido cada modo morre, mas não dizem quem empurra quem. Isso fica na estrutura da matriz.</p>
+  <p><strong>Consenso, \(-(kL + k_{\text{ref}}I)\).</strong> Aqui está o passo mais elegante. Se \(\mathbf v\) é um autovetor do Laplaciano, com \(L\mathbf v = \lambda\,\mathbf v\), então</p>
+  <div class="math-block">\[ (kL + k_{\text{ref}}I)\,\mathbf v = k\lambda\,\mathbf v + k_{\text{ref}}\,\mathbf v = (k\lambda + k_{\text{ref}})\,\mathbf v \]</div>
+  <p>Ou seja, cada autovalor \(\lambda\) do grafo vira um polo \(-(k\lambda + k_{\text{ref}})\). Como \(L\) sempre tem \(\lambda_1 = 0\), o primeiro polo é só \(-k_{\text{ref}}\). Os outros dois dependem do grafo.</p>
+  <p>Com os ganhos do protótipo, \(k = 1\) e \(k_{\text{ref}} = 0{,}5\):</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Lei</th><th>Polos</th><th>Constante de tempo</th><th>Leitura</th></tr></thead>
+      <tbody>
+        <tr><td>Estrutura virtual</td><td class="num">−1 (×3)</td><td class="num">1 s</td><td>cada drone sozinho, todos no mesmo ritmo</td></tr>
+        <tr><td>Líder-seguidor</td><td class="num">−1 (×3)</td><td class="num">1 s</td><td>mesmo ritmo, mas os seguidores herdam o erro do líder</td></tr>
+        <tr><td>Consenso, grafo completo (\(\lambda = 0, 3, 3\))</td><td class="num">−0,5 ; −3,5 (×2)</td><td class="num">2 s ; 0,29 s</td><td>a forma fecha rápido, o grupo chega ao lugar devagar</td></tr>
+        <tr><td>Consenso, grafo em linha (\(\lambda = 0, 1, 3\))</td><td class="num">−0,5 ; −1,5 ; −3,5</td><td class="num">2 s ; 0,67 s ; 0,29 s</td><td>um modo da forma fica mais lento, porque a informação passa pelo drone do meio</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>No consenso, o polo \(-0{,}5\) é o modo "os três andando juntos" (a translação do grupo), e quem o corrige é só \(k_{\text{ref}}\). Os polos mais à esquerda são os modos "os três se afastando", ou seja, a forma. Por isso a forma se arruma bem antes de o grupo chegar ao centro certo.</p>
+
+  <div class="key"><span class="tag">Em uma linha</span><p>Cada polo é o ritmo em que um modo do erro desaparece. Negativo, ele some; mais à esquerda, some mais rápido; real, some sem balançar.</p></div>
+
+  <h3>O PC calcula em tempo discreto</h3>
+  <p>O PC não age continuamente. Ele mede e comanda a cada \(\Delta t = 0{,}05\) s (20 Hz). No modelo integrador, isso dá \(\mathbf e[n+1] = (I + \Delta t\,A)\,\mathbf e[n]\). Cada polo \(s\) vira \(z = 1 + \Delta t\,s\) no plano \(z\), e a condição de estabilidade passa a ser \(|z| < 1\):</p>
+  <div class="math-block">\[ |1 + \Delta t\,s| < 1 \quad\Longleftrightarrow\quad 0 < -s\,\Delta t < 2 \]</div>
+  <p>Por isso não dá para aumentar \(k\) sem limite. Um ganho grande demais faz o erro trocar de sinal e crescer a cada passo. Na prática, o limite aparece antes, porque a malha de posição do firmware não é instantânea e a saturação corta os comandos grandes. O protótipo usa \(k = 1\) e \(k_{\text{ref}} = 0{,}5\), longe desse limite.</p>
+
+  <div class="widget" id="w-poles">
+    <p class="widget-title"><span class="tag">Interativo</span>Mapa de polos das três leis</p>
+    <div class="controls">
+      <label class="ctl" for="p-k">k <input id="p-k" type="range" min="0.2" max="20" step="0.1" value="1"><output id="p-k-out"></output></label>
+      <label class="ctl" for="p-kr">k_ref <input id="p-kr" type="range" min="0" max="5" step="0.1" value="0.5"><output id="p-kr-out"></output></label>
+      <label class="check" for="p-hz">taxa do PC
+        <select id="p-hz"><option value="10">10 Hz</option><option value="20" selected>20 Hz</option><option value="50">50 Hz</option></select>
+      </label>
+    </div>
+    <svg id="p-s" class="svg-plot" viewBox="0 0 640 170" role="img" aria-label="Polos no plano s"></svg>
+    <svg id="p-z" class="svg-plot" viewBox="0 0 640 230" role="img" aria-label="Polos no plano z" style="margin-top:8px"></svg>
+    <p id="p-note" style="font-size:15.5px;margin-bottom:0"></p>
+  </div>
+  <p>O consenso usa o grafo escolhido na seção 07. Leve \(k\) até perto de 13 com o grafo completo: o polo da forma do consenso sai do círculo unitário antes dos polos das outras leis, porque \(\lambda_3 = 3\) multiplica o ganho.</p>
+</section>

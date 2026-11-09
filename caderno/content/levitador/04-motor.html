@@ -1,0 +1,169 @@
+<section id="motor">
+  <div class="sec-head"><span class="sec-num">04</span><h2>Fase 1 · O motor do ventilador</h2></div>
+  <p class="sub">Entrega F1-T1.1: a equação que liga a tensão à velocidade do motor.</p>
+  <p>O primeiro bloco do diagrama da seção 02 é o <strong>atuador</strong>: recebe a tensão \(v_a\) e devolve a rotação do motor. Antes de escrever qualquer equação, vale entender três ideias. Depois, juntamos tudo em quatro passos.</p>
+
+  <h3>Ideia 1 · Equação diferencial: uma regra sobre a mudança</h3>
+  <p>Uma equação comum diz quanto uma coisa <em>vale</em>. Uma <strong>equação diferencial</strong> diz como ela <em>muda</em>. O ponto em cima da letra indica a taxa de variação no tempo (a derivada):</p>
+  <ul class="plain">
+    <li>\(\theta_m\): ângulo do eixo do motor (rad).</li>
+    <li>\(\dot\theta_m\): velocidade de rotação (rad/s). É quanto o ângulo muda por segundo.</li>
+    <li>\(\ddot\theta_m\): aceleração angular (rad/s²). É quanto a velocidade muda por segundo.</li>
+  </ul>
+  <p>Exemplo do dia a dia: uma xícara de café esfria mais rápido quando está muito quente e mais devagar quando já está quase na temperatura da sala. A regra “a velocidade de esfriar é proporcional à diferença de temperatura” é uma equação diferencial. O motor vai ter uma regra parecida.</p>
+
+  <h3>Ideia 2 · O lado elétrico: o motor também é um gerador</h3>
+  <p>O enrolamento do motor (a <strong>armadura</strong>) é um fio com resistência \(R_a\). Pela lei de Ohm, a corrente é a tensão que “sobra” dividida pela resistência. O detalhe é que um motor girando funciona também como gerador: ele produz uma tensão contrária, a <strong>força contraeletromotriz</strong> \(v_e\), proporcional à velocidade:</p>
+  <div class="math-block">\[ v_e = K_e\,\dot\theta_m \]</div>
+  <p>Então a tensão que realmente empurra corrente é \(v_a - v_e\). O motor tem também uma indutância (uma “inércia elétrica”), mas o curso a despreza porque ela age muito mais rápido que a parte mecânica:</p>
+  <div class="math-block">\[ R_a\, i_a = v_a - K_e\,\dot\theta_m \qquad (1) \]</div>
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 740 210" role="img" aria-label="Circuito de armadura com símbolos normalizados: fonte de tensão contínua v_a, resistor R_a (retângulo) e motor de corrente contínua (círculo com M e traço contínuo sobre tracejado) em série. A corrente i_a circula pelo laço e o motor gera a tensão contrária v_e = K_e vezes a velocidade, oposta a v_a.">
+        <!-- fios -->
+        <line x1="80" y1="40" x2="250" y2="40" class="s-ln"/>
+        <line x1="340" y1="40" x2="560" y2="40" class="s-ln"/>
+        <line x1="80" y1="170" x2="560" y2="170" class="s-ln"/>
+        <line x1="80" y1="40" x2="80" y2="80" class="s-ln"/>
+        <line x1="80" y1="130" x2="80" y2="170" class="s-ln"/>
+        <line x1="560" y1="40" x2="560" y2="75" class="s-ln"/>
+        <line x1="560" y1="135" x2="560" y2="170" class="s-ln"/>
+        <!-- fonte de tensão ideal (IEC 60617 / IEEE 315): círculo com traço transversal -->
+        <circle cx="80" cy="105" r="25" class="s-box"/>
+        <line x1="55" y1="105" x2="105" y2="105" class="s-ln"/>
+        <text x="80" y="97" text-anchor="middle" class="s-s">+</text>
+        <text x="80" y="122" text-anchor="middle" class="s-s">−</text>
+        <text x="30" y="110" class="s-m">v</text><text x="39" y="114" class="s-s">a</text>
+        <!-- resistor (IEC 60617): retângulo -->
+        <rect x="250" y="28" width="90" height="24" class="s-box"/>
+        <text x="295" y="20" text-anchor="middle" class="s-m">R</text><text x="304" y="24" class="s-s">a</text>
+        <!-- motor CC (IEC 60617): círculo com M e símbolo de corrente contínua -->
+        <circle cx="560" cy="105" r="30" class="s-box-soft"/>
+        <text x="560" y="105" text-anchor="middle" class="s-t">M</text>
+        <line x1="547" y1="114" x2="573" y2="114" class="s-ln"/>
+        <line x1="547" y1="120" x2="573" y2="120" class="s-ln" stroke-dasharray="4 3"/>
+        <!-- tensão contrária v_e (seta aponta para o +) -->
+        <line x1="615" y1="135" x2="615" y2="78" class="s-ln-acc" marker-end="url(#a-acc)"/>
+        <text x="627" y="86" class="s-s">+</text>
+        <text x="627" y="136" class="s-s">−</text>
+        <text x="640" y="110" class="s-m">v</text><text x="649" y="114" class="s-s">e</text>
+        <text x="662" y="110" class="s-s">= K_e·θ̇</text>
+        <!-- corrente -->
+        <line x1="150" y1="62" x2="205" y2="62" class="s-ln-acc" marker-end="url(#a-acc)"/>
+        <text x="170" y="82" class="s-m">i</text><text x="176" y="86" class="s-s">a</text>
+        <text x="370" y="196" text-anchor="middle" class="s-s">a indutância L_a foi desprezada</text>
+      </svg>
+    </div>
+    <figcaption><b>Circuito de armadura.</b> Quanto mais rápido o motor gira, maior a tensão contrária \(v_e\) e menor a corrente. É isso que impede o motor de acelerar para sempre.</figcaption>
+  </figure>
+
+  <h3>Ideia 3 · O lado mecânico: Newton para coisas que giram</h3>
+  <p>Para algo que anda em linha reta, \(F = m\,a\). Para algo que gira, a versão é <strong>torque = inércia × aceleração angular</strong>. Duas coisas aplicam torque no rotor:</p>
+  <ul class="plain">
+    <li>O <strong>torque do motor</strong>, proporcional à corrente: \(K_t\, i_a\). Mais corrente, mais força de giro.</li>
+    <li>O <strong>atrito viscoso</strong>, que freia proporcionalmente à velocidade: \(b\,\dot\theta_m\).</li>
+  </ul>
+  <p>A soma dos torques acelera o rotor, que tem momento de inércia \(J_m\) (a “massa” de quem gira):</p>
+  <div class="math-block">\[ K_t\, i_a - b\,\dot\theta_m = J_m\,\ddot\theta_m \qquad (2) \]</div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Símbolo</th><th>Nome</th><th>Unidade</th><th>Intuição</th></tr></thead>
+      <tbody>
+        <tr><td>\(v_a\)</td><td>tensão de armadura</td><td class="num">V</td><td>a entrada: o que o controlador escolhe</td></tr>
+        <tr><td>\(i_a\)</td><td>corrente de armadura</td><td class="num">A</td><td>o que gera o torque</td></tr>
+        <tr><td>\(R_a\)</td><td>resistência da armadura</td><td class="num">Ω</td><td>quanto o fio “segura” a corrente</td></tr>
+        <tr><td>\(K_e\)</td><td>constante elétrica</td><td class="num">V·s/rad</td><td>quanta tensão contrária por rad/s</td></tr>
+        <tr><td>\(K_t\)</td><td>constante de torque</td><td class="num">N·m/A</td><td>quanto torque por ampère</td></tr>
+        <tr><td>\(b\)</td><td>atrito viscoso</td><td class="num">N·m·s/rad</td><td>freio proporcional à velocidade</td></tr>
+        <tr><td>\(J_m\)</td><td>momento de inércia do rotor</td><td class="num">kg·m²</td><td>dificuldade de mudar a rotação</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Juntando as duas equações, em quatro passos</h3>
+  <h4 class="step">Passo 1 · Isolar a corrente na equação elétrica</h4>
+  <p>De (1), divida tudo por \(R_a\):</p>
+  <div class="math-block">\[ i_a = \frac{v_a - K_e\,\dot\theta_m}{R_a} \]</div>
+
+  <h4 class="step">Passo 2 · Substituir a corrente na equação mecânica</h4>
+  <p>Troque \(i_a\) em (2) pela expressão acima:</p>
+  <div class="math-block">\[ K_t\,\frac{v_a - K_e\,\dot\theta_m}{R_a} - b\,\dot\theta_m = J_m\,\ddot\theta_m \]</div>
+
+  <h4 class="step">Passo 3 · Separar a entrada de um lado e o motor do outro</h4>
+  <p>Distribua \(K_t/R_a\), deixe só o termo com \(v_a\) à esquerda e junte os termos com \(\dot\theta_m\). Esta é a equação (3) do PDF da Fase 1:</p>
+  <div class="math-block">\[ \frac{K_t}{R_a}\,v_a(t) = J_m\,\ddot\theta_m(t) + \left(b + \frac{K_e K_t}{R_a}\right)\dot\theta_m(t) \qquad (3) \]</div>
+  <p>Repare: a força contraeletromotriz virou um <strong>atrito extra</strong> \(K_eK_t/R_a\). Eletricamente, girar mais rápido reduz a corrente; mecanicamente, isso aparece como um freio.</p>
+
+  <h4 class="step">Passo 4 · Escrever em termos da velocidade e arrumar</h4>
+  <p>Chame a velocidade de \(\omega = \dot\theta_m\) (então \(\dot\omega = \ddot\theta_m\)). Multiplique (3) por \(R_a\) e divida por \(bR_a + K_tK_e\):</p>
+  <div class="math-block">\[ \underbrace{\frac{J_m R_a}{bR_a + K_tK_e}}_{\tau}\;\dot\omega + \omega = \underbrace{\frac{K_t}{bR_a + K_tK_e}}_{K}\;v_a \]</div>
+  <div class="math-block">\[ \boxed{\;\tau\,\dot\omega(t) + \omega(t) = K\,v_a(t)\;} \]</div>
+  <p>Pronto: o motor é um <strong>sistema de primeira ordem</strong>, com só dois números que importam.</p>
+
+  <div class="key">
+    <span class="tag">Ideia-chave</span>
+    <p>\(K\) é o <strong>ganho</strong>: com tensão constante, a velocidade final é \(K\,v_a\). \(\tau\) é a <strong>constante de tempo</strong>: depois de \(\tau\) segundos o motor chega a 63% da velocidade final, e depois de \(4\tau\) passa de 98%.</p>
+  </div>
+  <p>De onde vem o 63%? Com tensão constante \(V\) a partir de \(t=0\) e o motor parado, a solução da equação é \(\omega(t) = KV\,(1 - e^{-t/\tau})\). Em \(t = \tau\), \(1 - e^{-1} \approx 0{,}632\). Você pode conferir derivando: \(\dot\omega = \frac{KV}{\tau}e^{-t/\tau}\), e \(\tau\dot\omega + \omega = KV\).</p>
+
+  <div class="widget" id="w-motor">
+    <div class="widget-title">Experimente: degrau de tensão no motor <span class="tag">simulação · valores ilustrativos</span></div>
+    <div class="controls">
+      <label class="ctl" for="mo-v"><span>v<sub>a</sub></span> <input id="mo-v" type="range" min="1" max="12" step="0.5" value="12"><output id="mo-v-out"></output></label>
+      <label class="ctl" for="mo-r"><span>R<sub>a</sub></span> <input id="mo-r" type="range" min="0.5" max="10" step="0.5" value="2"><output id="mo-r-out"></output></label>
+      <label class="ctl" for="mo-k"><span>K<sub>t</sub>=K<sub>e</sub></span> <input id="mo-k" type="range" min="0.005" max="0.05" step="0.001" value="0.02"><output id="mo-k-out"></output></label>
+      <label class="ctl" for="mo-j"><span>J<sub>m</sub></span> <input id="mo-j" type="range" min="1" max="30" step="1" value="5"><output id="mo-j-out"></output></label>
+      <label class="ctl" for="mo-b">b <input id="mo-b" type="range" min="0" max="10" step="0.5" value="1"><output id="mo-b-out"></output></label>
+    </div>
+    <svg id="mo-plot" class="svg-plot" viewBox="0 0 640 240" role="img" aria-label="Velocidade do motor ao longo do tempo depois de aplicar a tensão"></svg>
+    <div class="legend"><span><i style="background:var(--accent)"></i>velocidade ω(t)</span><span><i style="background:var(--muted)"></i>velocidade final K·v<sub>a</sub> e ponto de 63%</span></div>
+    <div class="readout">
+      <div><span class="tag">ganho K</span><output id="mo-gain">–</output></div>
+      <div><span class="tag">constante de tempo τ</span><output id="mo-tau">–</output></div>
+      <div><span class="tag">velocidade final</span><output id="mo-ss">–</output></div>
+      <div><span class="tag">quase lá (4τ)</span><output id="mo-4tau">–</output></div>
+    </div>
+  </div>
+  <div class="try">
+    <span class="tag">Tente</span>
+    <p>Aumente \(J_m\): a curva fica mais lenta (τ cresce), mas a velocidade final não muda. Aumente \(R_a\): o motor fica mais lento <em>e</em> mais fraco. Zere o atrito \(b\): o motor ainda para de acelerar, porque a força contraeletromotriz faz o papel de freio.</p>
+  </div>
+
+  <h3>Do motor ao ar</h3>
+  <p>O curso dá mais um passo: considera que a velocidade do ar no tubo é a própria velocidade do motor, \(V_w = \dot\theta_m\), e despreza o efeito da hélice. Com isso, o atuador inteiro vira:</p>
+  <div class="math-block">\[ \tau\,\dot V_w(t) + V_w(t) = K\,v_a(t) \]</div>
+  <p>Na Fase 1, item de funções de transferência, essa mesma equação vai ser escrita como \(\dfrac{V_w(s)}{V_a(s)} = \dfrac{K}{\tau s + 1}\). Guarde essa forma: ela só “traduz” a equação acima para outra linguagem, que vamos aprender quando chegarmos lá.</p>
+
+  <div class="warn">
+    <span class="tag">Hipóteses que o modelo assume</span>
+    <p>(a) indutância da armadura desprezível; (b) hélice desprezada; (c) velocidade do ar igual (na prática, proporcional) à velocidade do motor, com a constante escondida dentro de \(K\); (d) nada de zona morta ou saturação. No nosso ventilador isso ainda precisa ser conferido medindo a resposta ao degrau (hipótese H-08 da base técnica). Os números do simulador são ilustrativos, não do nosso motor.</p>
+  </div>
+
+  <h3>Para fixar</h3>
+  <ol class="plain">
+    <li>Se a tensão dobra, o que acontece com a velocidade final? E com o tempo para chegar lá?</li>
+    <li>Por que a força contraeletromotriz aparece como “atrito” na equação (3)?</li>
+    <li>Um motor tem \(K = 50\) rad/s/V e \(\tau = 0{,}2\) s. Com 10 V, qual a velocidade final e quanto tempo até ficar a 2% dela?</li>
+  </ol>
+  <details>
+    <summary>Respostas</summary>
+    <ol class="plain">
+      <li>A velocidade final dobra (é \(K\,v_a\)). O tempo não muda: \(\tau\) não depende da tensão. Isso é o que significa o sistema ser <strong>linear</strong>.</li>
+      <li>Porque \(v_e = K_e\dot\theta_m\) reduz a corrente, e menos corrente é menos torque. O efeito líquido é um torque contrário proporcional à velocidade, \((K_eK_t/R_a)\,\dot\theta_m\), igualzinho a um atrito viscoso.</li>
+      <li>\(\omega_{final} = 50 \times 10 = 500\) rad/s (≈ 4775 rpm). A 2% depois de cerca de \(4\tau = 0{,}8\) s.</li>
+    </ol>
+  </details>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Entrega F1-T1.1</th><th>Estado</th></tr></thead>
+      <tbody>
+        <tr><td>Equação da armadura (1) e do rotor (2)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+        <tr><td>Equação combinada do atuador (3)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+        <tr><td>Forma de 1ª ordem com \(K\) e \(\tau\)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:15px;color:var(--muted)">Fica “feito” depois que você ler, resolver os exercícios e conseguir refazer os quatro passos sem olhar. Próxima seção: as forças na bola (F1-T1.2).</p>
+</section>

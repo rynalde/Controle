@@ -1,0 +1,56 @@
+<section id="s7">
+  <div class="sec-head"><span class="sec-num">07</span><h2>Lei 3: consenso e teoria de grafos</h2></div>
+  <p class="sub">Cada drone só conversa com os vizinhos, e a forma aparece como um acordo.</p>
+
+  <h3>Grafos e o Laplaciano</h3>
+  <p>Quem enxerga quem é descrito por um <strong>grafo</strong>. Os nós são os drones, e uma aresta entre \(i\) e \(j\) significa que eles trocam posição. Três matrizes descrevem o grafo:</p>
+  <ul class="plain">
+    <li><strong>Adjacência</strong> \(A\): \(a_{ij} = 1\) se existe aresta entre \(i\) e \(j\).</li>
+    <li><strong>Grau</strong> \(D\): diagonal, com \(d_{ii}\) igual ao número de vizinhos de \(i\).</li>
+    <li><strong>Laplaciano</strong> \(L = D - A\): a matriz que aparece na dinâmica.</li>
+  </ul>
+  <p>Para um grafo não direcionado, \(L\) é simétrica e todos os seus autovalores são \(\ge 0\). Como cada linha soma zero, \(L\,\mathbf 1 = 0\): o menor autovalor é sempre \(\lambda_1 = 0\). O segundo, \(\lambda_2\), é a <strong>conectividade algébrica</strong> (valor de Fiedler): \(\lambda_2 > 0\) se e somente se o grafo é conexo. Quanto maior \(\lambda_2\), mais rápido o grupo entra em acordo.</p>
+
+  <div class="widget" id="w-graph">
+    <p class="widget-title"><span class="tag">Interativo</span>Clique nas arestas para ligar ou desligar</p>
+    <div class="graph-grid">
+      <div>
+        <svg id="g-svg" viewBox="0 0 300 250" class="svg-plot" role="group" aria-label="Grafo de comunicação entre cf1, cf2 e cf3"></svg>
+        <div class="btn-row" style="margin-top:8px">
+          <button class="btn" type="button" data-preset="complete">Completo</button>
+          <button class="btn" type="button" data-preset="line">Linha</button>
+          <button class="btn" type="button" data-preset="split">Desconexo</button>
+        </div>
+      </div>
+      <div style="min-width:0">
+        <div class="mats" id="g-mats"></div>
+        <div class="eig" id="g-eig"></div>
+        <p id="g-note" style="font-size:15.5px"></p>
+      </div>
+    </div>
+  </div>
+
+  <h3>A lei de consenso por deslocamento</h3>
+  <p>Defina para cada drone a variável \(\boldsymbol\xi_i = \mathbf p_i - R\,\mathbf d_i\), que é "onde o centro estaria segundo o drone \(i\)". Na formação perfeita, todos os \(\boldsymbol\xi_i\) são iguais ao centro \(\mathbf c\). A lei faz os drones concordarem sobre \(\boldsymbol\xi\) e puxa o acordo para \(\mathbf c\):</p>
+  <div class="math-block">\[
+    \mathbf u_i = -k\sum_{j} a_{ij}\,(\boldsymbol\xi_i - \boldsymbol\xi_j) \;+\; k_{\text{ref}}\,(\mathbf c - \boldsymbol\xi_i)
+  \]</div>
+  <p>O primeiro termo é o consenso entre vizinhos. O segundo é a referência que leva o grupo até o centro desejado. Esta é a família "baseada em deslocamento" do survey de Oh, Park e Ahn (2015). A teoria de consenso vem de Olfati-Saber e Murray (2004) e de Ren e Beard (2008).</p>
+
+  <h3>Em espaço de estados</h3>
+  <p>Como \(\boldsymbol\xi_i - \mathbf c = \mathbf e_i\), em cada eixo:</p>
+  <div class="math-block">\[
+    \dot{\mathbf e} = A_{\text{c}}\,\mathbf e, \qquad A_{\text{c}} = -\big(k\,L + k_{\text{ref}}\,I_3\big)
+  \]</div>
+  <p>Os autovalores de \(A_{\text{c}}\) são \(-(k\lambda_i + k_{\text{ref}})\). Cada um corresponde a um <strong>modo</strong> do movimento:</p>
+  <ul class="plain">
+    <li>\(\lambda_1 = 0\), com autovetor \(\mathbf 1\): todos se deslocando juntos. É a <em>translação</em> do grupo, e quem a corrige é só \(k_{\text{ref}}\).</li>
+    <li>\(\lambda_2, \lambda_3\): os drones se afastando uns dos outros. É a <em>forma</em>, corrigida por \(k\lambda_i + k_{\text{ref}}\).</li>
+  </ul>
+  <p>Com o grafo completo e \(k = 1\), \(k_{\text{ref}} = 0{,}5\), os polos são \(-0{,}5\) (translação) e \(-3{,}5\) duas vezes (forma). <strong>A forma se fecha sete vezes mais rápido do que o grupo chega ao lugar certo.</strong> Com \(k_{\text{ref}} = 0\), a soma dos \(\boldsymbol\xi_i\) não muda (\(\mathbf 1^{\mathsf T}L = 0\)), e a formação se monta em volta da média das posições iniciais. É o consenso médio.</p>
+  <div class="pro-con">
+    <div class="good"><h4>Vantagens</h4><ul><li>Distribuída: cada drone só precisa dos vizinhos</li><li>Uma perturbação num drone é absorvida pelo grupo</li><li>Tolera a perda de uma aresta enquanto o grafo continuar conexo</li></ul></div>
+    <div class="bad"><h4>Limitações</h4><ul><li>A análise depende do grafo</li><li>Com grafo esparso, \(\lambda_2\) é pequeno e a forma demora a fechar</li><li>No nosso sistema, o PC tem todas as posições e calcula tudo. A distribuição é emulada pela matriz \(A\)</li></ul></div>
+  </div>
+  <div class="try"><span class="tag">Experimente no laboratório</span><p>Escolha <b>Consenso</b> e empurre o cf2: os três reagem um pouco. Depois troque o grafo acima para <b>Linha</b> (\(\lambda_2 = 1\)) e repita. A forma demora mais para fechar. <a href="#lab">Ir ao laboratório ↓</a></p></div>
+</section>

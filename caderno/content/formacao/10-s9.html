@@ -1,0 +1,12 @@
+<section id="s9">
+  <div class="sec-head"><span class="sec-num">09</span><h2>Formação em movimento: feedforward</h2></div>
+  <p class="sub">Por que a formação fica para trás quando gira, e como corrigir.</p>
+  <p>Até aqui, o alvo \(\mathbf p_i^*\) estava parado. Quando a formação gira, o alvo se move, e a derivada do erro ganha um termo:</p>
+  <div class="math-block">\[ \dot{\mathbf e}_i = \dot{\mathbf p}_i - \dot{\mathbf p}_i^* = -k\,\mathbf e_i - \dot{\mathbf p}_i^* \]</div>
+  <p>Se o alvo anda com velocidade constante, o erro para de mudar quando \(\mathbf e_i = -\dot{\mathbf p}_i^*/k\). O drone persegue o alvo sempre um pouco atrás, com <strong>erro de regime</strong> \(\|\dot{\mathbf p}_i^*\|/k\).</p>
+  <div class="warn"><span class="tag">Conta com os números do protótipo</span><p>A missão gira 90° em 8 s com perfil cossenoidal. A velocidade angular máxima é \(\dot\theta_{\max} = \frac{\pi}{2}\cdot\frac{\pi}{2\cdot 8} \approx 0{,}31\) rad/s. Num raio de 0,346 m, o alvo anda a cerca de 0,107 m/s. Com \(k = 1\), o erro fica perto de <b>10 cm</b> no meio da rotação. Os testes de <code>formacao-v0</code> passam porque só medem o erro depois que a rotação termina.</p></div>
+  <p>A correção é somar ao comando a velocidade do próprio alvo, o <strong>feedforward</strong>. É o ramo tracejado da figura 3:</p>
+  <div class="math-block">\[ \mathbf u_i = \dot{\mathbf p}_i^* + k\,(\mathbf p_i^* - \mathbf p_i) \quad\Longrightarrow\quad \dot{\mathbf e}_i = -k\,\mathbf e_i \]</div>
+  <p>Com \(\mathbf c\) parado, \(\dot{\mathbf p}_i^* = \dot R(\theta)\,\mathbf d_i = \dot\theta\,\hat{\mathbf z}\times R\,\mathbf d_i\). A realimentação cuida do que não sabemos, e o feedforward cuida do que já sabemos que vai acontecer.</p>
+  <div class="try"><span class="tag">Experimente no laboratório</span><p>Clique em <b>Girar 90°</b> com o feedforward desligado e olhe o gráfico do erro. Depois ligue <b>feedforward</b> e repita. <a href="#lab">Ir ao laboratório ↓</a></p></div>
+</section>

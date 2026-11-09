@@ -1,0 +1,201 @@
+<section id="transferencia">
+  <div class="sec-head"><span class="sec-num">07</span><h2>Fase 1 · Funções de transferência</h2></div>
+  <p class="sub">Entrega F1-T2, itens 1 e 2: a planta como uma fração em \(s\), e o que essa fração diz sobre cada frequência.</p>
+  <p>Na seção 06 terminamos com duas equações lineares, escritas em <strong>variáveis de desvio</strong>:</p>
+  <div class="math-block">\[ \tau\,\delta\dot V_w + \delta V_w = K\,\delta v_a \qquad\qquad \delta\ddot z = \beta\,(\delta V_w - \delta\dot z) \]</div>
+  <p>Nesta seção transformamos cada uma numa fração em \(s\), juntamos as duas e olhamos o resultado de dois jeitos: pelos polos e pela resposta a senoides.</p>
+
+  <div class="warn">
+    <span class="tag">Tudo aqui é em desvios, com condições iniciais nulas</span>
+    <p>A função de transferência que vamos obter descreve como o <strong>desvio</strong> \(\delta z\) responde ao <strong>desvio</strong> \(\delta v_a\), e não como a altura absoluta responde à tensão absoluta. “Condições iniciais nulas” quer dizer: no instante zero o sistema está exatamente no equilíbrio (\(\delta z = \delta\dot z = \delta V_w = 0\)). Para saber a tensão que vai de verdade para o ventilador, continua valendo \(v_a = v_a^* + \delta v_a\). Para simplificar a escrita, de agora em diante escrevemos \(Z(s)\), \(V_w(s)\) e \(V_a(s)\) para as transformadas dos <em>desvios</em>.</p>
+  </div>
+
+  <h3>Ideia 1 · O que é uma função de transferência</h3>
+  <p>Pense numa receita: você coloca a entrada, e a receita diz o que sai. Uma <strong>função de transferência</strong> é essa receita para um sistema linear: uma fração que, multiplicada pela entrada, dá a saída.</p>
+  <div class="math-block">\[ G(s) = \frac{\text{saída}(s)}{\text{entrada}(s)} \qquad\Longleftrightarrow\qquad \text{saída}(s) = G(s)\cdot\text{entrada}(s) \]</div>
+  <p>Mas o que é esse \(s\) e como uma equação diferencial vira uma fração? A ferramenta é a <strong>transformada de Laplace</strong>. Não vamos estudá-la inteira. Basta uma regra.</p>
+
+  <h4 class="step">A regra: derivar vira multiplicar por s</h4>
+  <p>A transformada de Laplace troca uma função do tempo \(y(t)\) por uma função de \(s\), que escrevemos \(Y(s)\). Duas propriedades bastam para tudo o que vem a seguir:</p>
+  <ul class="plain">
+    <li><strong>Linearidade:</strong> a transformada de uma soma é a soma das transformadas, e constantes saem para fora.</li>
+    <li><strong>Derivada:</strong> com condição inicial nula, \(\mathcal{L}\{\dot y\} = s\,Y(s)\) e \(\mathcal{L}\{\ddot y\} = s^2\,Y(s)\).</li>
+  </ul>
+  <p>Cada derivada vira uma multiplicação por \(s\). Uma equação diferencial vira uma equação <em>algébrica</em>, que sabemos resolver isolando \(Y\).</p>
+
+  <h4 class="step">O exemplo mais simples</h4>
+  <p>Um sistema em que a saída muda à taxa da entrada, \(\dot y = u\). É um integrador: \(y\) acumula o que \(u\) manda. Transformando os dois lados:</p>
+  <div class="math-block">\[ s\,Y(s) = U(s) \quad\Rightarrow\quad \frac{Y(s)}{U(s)} = \frac{1}{s} \]</div>
+  <p>Então “\(1/s\)” é o jeito de dizer “integrador”. Um exemplo com mais um termo: \(\dot y + 2y = 2u\).</p>
+  <div class="math-block">\[ s\,Y + 2\,Y = 2\,U \quad\Rightarrow\quad (s + 2)\,Y = 2\,U \quad\Rightarrow\quad \frac{Y(s)}{U(s)} = \frac{2}{s + 2} \]</div>
+  <p>O passo a passo é sempre o mesmo: (1) troque cada derivada por \(s\) vezes a transformada; (2) junte os termos de \(Y\); (3) divida.</p>
+
+  <div class="key">
+    <span class="tag">Ideia-chave</span>
+    <p>O que importa para o controle: o <strong>denominador</strong> da função de transferência diz como o sistema se comporta sozinho. As raízes dele, os <strong>polos</strong>, ditam as exponenciais \(e^{pt}\) da resposta. No exemplo acima o polo é \(s = -2\), e a resposta tem a forma \(e^{-2t}\), que decai. As raízes do numerador são os <strong>zeros</strong>.</p>
+  </div>
+
+  <h3>Ideia 2 · A função de transferência do atuador</h3>
+  <p>Parta da equação do atuador em desvios, com \(\delta V_w(0) = 0\):</p>
+  <div class="math-block">\[ \tau\,\delta\dot V_w + \delta V_w = K\,\delta v_a \]</div>
+  <h4 class="step">Passo 1 · Transformar</h4>
+  <div class="math-block">\[ \tau\,s\,V_w(s) + V_w(s) = K\,V_a(s) \quad\Rightarrow\quad (\tau s + 1)\,V_w(s) = K\,V_a(s) \]</div>
+  <h4 class="step">Passo 2 · Isolar</h4>
+  <div class="math-block">\[ \boxed{\;\frac{V_w(s)}{V_a(s)} = \frac{K}{\tau s + 1}\;} \]</div>
+  <p>O polo está onde o denominador zera: \(\tau s + 1 = 0\), ou seja, \(s = -1/\tau\). Com \(\tau = 1\) s, o polo é \(s = -1\).</p>
+  <p>Isto é exatamente o que a seção 04 mostrou no domínio do tempo. Lá, o degrau de tensão dava \(K\,V\,(1 - e^{-t/\tau})\): uma exponencial com constante de tempo \(\tau\). Aqui, o mesmo fato aparece como um polo em \(-1/\tau\). Quanto mais à esquerda o polo, menor o \(\tau\) e mais rápido o motor responde. Conferindo com um degrau de tamanho 1 (\(V_a = 1/s\)), por frações parciais:</p>
+  <div class="math-block">\[ V_w(s) = \frac{K}{s\,(\tau s + 1)} = K\left[\frac{1}{s} - \frac{1}{s + 1/\tau}\right] \quad\Rightarrow\quad v_w(t) = K\left(1 - e^{-t/\tau}\right) \]</div>
+
+  <h3>Ideia 3 · A função de transferência do processo</h3>
+  <p>A equação da bola em desvios, também com condições iniciais nulas (\(\delta z(0) = \delta\dot z(0) = 0\)):</p>
+  <div class="math-block">\[ \delta\ddot z = \beta\,(\delta V_w - \delta\dot z) \]</div>
+  <h4 class="step">Passo 1 · Transformar</h4>
+  <div class="math-block">\[ s^2 Z(s) = \beta\,\bigl(V_w(s) - s\,Z(s)\bigr) \]</div>
+  <h4 class="step">Passo 2 · Juntar os termos de Z e isolar</h4>
+  <div class="math-block">\[ s^2 Z + \beta s\,Z = \beta\,V_w \quad\Rightarrow\quad Z\,\bigl(s^2 + \beta s\bigr) = \beta\,V_w \quad\Rightarrow\quad \boxed{\;\frac{Z(s)}{V_w(s)} = \frac{\beta}{s\,(s + \beta)}\;} \]</div>
+  <p>Os polos são \(s = 0\) e \(s = -\beta\). Com \(\beta = 4{,}842\): \(0\) e \(-4{,}842\).</p>
+
+  <h4 class="step">Por que existe um polo em zero</h4>
+  <p>O fator \(s\) no denominador é um integrador, o \(1/s\) do exemplo da Ideia 1. Ele vem de um fato da seção 06: \(z^*\) é <strong>livre</strong>. A altura não aparece do lado direito de nenhuma equação, só a velocidade \(\dot z\) aparece. Logo, \(z\) é a integral de \(\dot z\): se a velocidade da bola ficar diferente de zero por um tempo, a altura acumula esse deslocamento e <strong>não volta sozinha</strong> a lugar nenhum. O polo em \(s = -\beta\), pelo contrário, é um amortecimento: a velocidade da bola tende ao vento relativo com constante de tempo \(1/\beta \approx 0{,}21\) s.</p>
+
+  <h3>Ideia 4 · A planta: atuador e processo em série</h3>
+  <p>A saída do atuador, \(V_w\), é a entrada do processo. Então multiplicamos as duas frações. O produto vale porque o processo não “puxa” nada do atuador: \(V_w\) não depende de \(z\) (hipótese d da seção 05).</p>
+  <div class="math-block">\[ G(s) = \frac{Z(s)}{V_a(s)} = \frac{Z(s)}{V_w(s)}\cdot\frac{V_w(s)}{V_a(s)} = \frac{\beta}{s\,(s + \beta)}\cdot\frac{K}{\tau s + 1} \quad\Rightarrow\quad \boxed{\;G(s) = \frac{\beta K}{s\,(s + \beta)\,(\tau s + 1)}\;} \]</div>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 720 150" role="img" aria-label="Diagrama de blocos em série: a entrada V_a(s) entra no bloco do atuador K sobre tau s mais 1, que produz V_w(s); este entra no bloco do processo beta sobre s vezes s mais beta, que produz Z(s). Um colchete embaixo agrupa os dois blocos e indica G(s).">
+        <text x="16" y="68" class="s-m">V</text><text x="26" y="72" class="s-s">a</text><text x="34" y="68" class="s-s">(s)</text>
+        <line x1="62" y1="64" x2="130" y2="64" class="s-ln" marker-end="url(#a-ink)"/>
+        <rect x="132" y="26" width="168" height="76" rx="6" class="s-box"/>
+        <text x="216" y="50" text-anchor="middle" class="s-s">atuador</text>
+        <text x="216" y="82" text-anchor="middle" class="s-t">K / (τs + 1)</text>
+        <line x1="300" y1="64" x2="400" y2="64" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="332" y="54" class="s-m">V</text><text x="343" y="58" class="s-s">w</text><text x="352" y="54" class="s-s">(s)</text>
+        <rect x="402" y="26" width="196" height="76" rx="6" class="s-box"/>
+        <text x="500" y="50" text-anchor="middle" class="s-s">processo</text>
+        <text x="500" y="82" text-anchor="middle" class="s-t">β / [s (s + β)]</text>
+        <line x1="598" y1="64" x2="662" y2="64" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="670" y="68" class="s-m">Z</text><text x="682" y="68" class="s-s">(s)</text>
+        <path d="M132,114 L132,124 L598,124 L598,114" class="s-ln-acc"/>
+        <text x="365" y="143" text-anchor="middle" class="s-s">G(s) = βK / [ s (s + β)(τs + 1) ]  (planta)</text>
+      </svg>
+    </div>
+    <figcaption><b>A planta em série.</b> A entrada \(V_a\) passa pelo atuador, vira \(V_w\), passa pelo processo e vira \(Z\). Blocos em série se multiplicam.</figcaption>
+  </figure>
+
+  <h3>Ideia 5 · Os números do curso</h3>
+  <p>Com \(\beta = 4{,}842\), \(K = 1\) e \(\tau = 1\):</p>
+  <div class="math-block">\[ G(s) = \frac{4{,}842}{s\,(s + 4{,}842)\,(s + 1)} \]</div>
+  <p>Para ver o polinômio do denominador, expanda os dois últimos fatores e depois multiplique por \(s\):</p>
+  <div class="math-block">\[ (s + 4{,}842)(s + 1) = s^2 + 5{,}842\,s + 4{,}842 \quad\Rightarrow\quad s\,(s^2 + 5{,}842\,s + 4{,}842) = s^3 + 5{,}842\,s^2 + 4{,}842\,s \]</div>
+  <p>Conferência dos coeficientes: \(4{,}842 + 1 = 5{,}842\) (soma das raízes dos fatores) e \(4{,}842 \cdot 1 = 4{,}842\) (produto). Em geral, para qualquer \(\tau\): \(\beta + 1/\tau\) e \(\beta/\tau\). Logo:</p>
+  <div class="math-block">\[ \boxed{\;G(s) = \frac{4{,}842}{s^3 + 5{,}842\,s^2 + 4{,}842\,s}\;} \]</div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Característica</th><th>Valor</th><th>De onde vem</th></tr></thead>
+      <tbody>
+        <tr><td>Polos</td><td class="num">\(0,\ -1,\ -4{,}842\)</td><td>integrador; atuador (\(-1/\tau\)); processo (\(-\beta\))</td></tr>
+        <tr><td>Zeros finitos</td><td class="num">nenhum</td><td>o numerador é uma constante</td></tr>
+        <tr><td>Ordem</td><td class="num">3</td><td>grau do denominador</td></tr>
+        <tr><td>Ganho do numerador</td><td class="num">4,842</td><td>\(\beta K/\tau\)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Os PDFs dizem que a planta tem “zeros no infinito”. É o mesmo que “sem zeros finitos”: como o denominador tem grau 3 e o numerador grau 0, para \(s\) muito grande \(G(s)\) cai como \(1/s^3\), e dizemos que três zeros estão no infinito.</p>
+
+  <div class="warn">
+    <span class="tag">K e τ são valores assumidos, não medidos</span>
+    <p>Os PDFs usam \(K = 1\) e \(\tau = 1\) s sem medir nada. Eles <strong>não</strong> saem do nosso equipamento. Com a hipótese \(V_w = k_w\,\dot\theta_m\) da seção 04, \(K\) tem unidade de \(\text{m/(s·V)}\): quantos metros por segundo de vento por volt. Conferindo as unidades: \(\beta K\) tem \(\text{s}^{-1}\cdot\text{m/(s·V)} = \text{m/(s}^2\text{·V)}\), o denominador \(s(s+\beta)(\tau s+1)\) tem \(\text{s}^{-2}\), e portanto \(G(s)\) tem unidade <strong>m/V</strong>: metros de altura por volt de entrada. No nosso levitador, \(K\) e \(\tau\) virão de ensaio (um degrau de tensão, como na seção 04), e \(\beta\) vem de \(V_{eq}\), que depende da bola. O cálculo desta seção vale para quaisquer valores; só os números mudam.</p>
+  </div>
+
+  <h3>Ideia 6 · O domínio da frequência</h3>
+  <p>Há outro modo de ler \(G(s)\). Aplique na entrada uma <strong>senoide</strong> de frequência \(\omega\) (em rad/s): \(\delta v_a(t) = A\sin(\omega t)\). Num sistema linear e estável, depois que o transitório passa, a saída também é uma senoide <strong>da mesma frequência</strong>, só que com outra amplitude e deslocada no tempo:</p>
+  <div class="math-block">\[ \delta z(t) = A\,\lvert G(j\omega)\rvert\,\sin\bigl(\omega t + \angle G(j\omega)\bigr) \]</div>
+  <p>Para obter \(|G|\) e \(\angle G\), basta trocar \(s\) por \(j\omega\) (com \(j^2 = -1\)) e calcular o número complexo resultante. Seu <strong>módulo</strong> diz quantas vezes a amplitude é multiplicada (o ganho), e sua <strong>fase</strong> diz quanto a saída se atrasa (ângulo negativo = atraso).</p>
+  <p style="font-size:15px;color:var(--muted)">Nota: o enunciado de “senoide na entrada” pede estabilidade. Nossa planta tem um polo em zero, então não é estritamente estável, mas \(G(j\omega)\) continua bem definida para \(\omega \gt 0\) e é essa a quantidade que usaremos nas Fases 2 e 3.</p>
+
+  <h4 class="step">Passo 1 · Trocar s por jω</h4>
+  <div class="math-block">\[ G(j\omega) = \frac{\beta K}{j\omega\,(j\omega + \beta)\,(j\omega\tau + 1)} \]</div>
+  <h4 class="step">Passo 2 · Expandir o denominador</h4>
+  <p>Primeiro os dois últimos fatores, lembrando \((j\omega)^2 = -\omega^2\):</p>
+  <div class="math-block">\[ (j\omega + \beta)(j\omega\tau + 1) = -\tau\omega^2 + j\omega + j\beta\tau\omega + \beta = \bigl(\beta - \tau\omega^2\bigr) + j\omega\,(1 + \beta\tau) \]</div>
+  <p>Agora multiplique por \(j\omega\):</p>
+  <div class="math-block">\[ j\omega\bigl[(\beta - \tau\omega^2) + j\omega(1 + \beta\tau)\bigr] = -\omega^2(1 + \beta\tau) + j\,\bigl(\beta\omega - \tau\omega^3\bigr) \]</div>
+  <p>Com \(\tau = 1\) é a equação (33) da Fase 1: denominador \(= -\omega^2(1 + \beta) + j(\beta\omega - \omega^3)\). Conferindo com \(\omega = 1\) e \(\beta = 4{,}842\): parte real \(-5{,}842\), parte imaginária \(4{,}842 - 1 = 3{,}842\). Bate com o cálculo direto.</p>
+
+  <h4 class="step">Passo 3 · Módulo e fase, fator por fator</h4>
+  <p>Em vez de dividir números complexos, use que o módulo de um produto é o produto dos módulos, e a fase de um produto é a soma das fases. Cada fator é simples:</p>
+  <div class="math-block">\[ \lvert G(j\omega)\rvert = \frac{\beta K}{\omega\,\sqrt{\omega^2 + \beta^2}\,\sqrt{\tau^2\omega^2 + 1}}, \qquad \angle G(j\omega) = -90^\circ - \arctan\frac{\omega}{\beta} - \arctan(\omega\tau) \]</div>
+  <p>O \(-90^\circ\) é do integrador: \(1/(j\omega)\) tem fase \(-90^\circ\) em qualquer frequência. Os outros dois arcos são os atrasos do processo e do atuador, cada um indo de \(0^\circ\) a \(-90^\circ\). Somando tudo, a fase vai de \(-90^\circ\) (frequências baixas) a \(-270^\circ\) (altas).</p>
+
+  <h4 class="step">Passo 4 · Quatro frequências</h4>
+  <p>Com \(\beta = 4{,}842\), \(K = \tau = 1\). O ganho em dB é \(20\log_{10}|G|\). A fase está na forma contínua (de \(-90^\circ\) a \(-270^\circ\)); calculadoras que devolvem ângulos em \((-180^\circ,\,180^\circ]\) mostram \(121{,}5^\circ\) onde escrevemos \(-238{,}5^\circ\), que são o mesmo ângulo.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>\(\omega\) (rad/s)</th><th>\(\lvert G(j\omega)\rvert\)</th><th>ganho (dB)</th><th>fase</th></tr></thead>
+      <tbody>
+        <tr><td class="num">0,1</td><td class="num">9,948</td><td class="num">+19,95</td><td class="num">−96,9°</td></tr>
+        <tr><td class="num">1</td><td class="num">0,6925</td><td class="num">−3,19</td><td class="num">−146,7°</td></tr>
+        <tr><td class="num">2,2</td><td class="num">0,1712</td><td class="num">−15,33</td><td class="num">−180,0°</td></tr>
+        <tr><td class="num">10</td><td class="num">0,004336</td><td class="num">−47,26</td><td class="num">−238,5°</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Leitura: em baixa frequência (\(0{,}1\)) a bola amplifica quase 10 vezes e já atrasa perto de \(-90^\circ\), por causa do integrador. Quanto mais rápida a senoide, menos a bola consegue acompanhar, e o ganho cai depressa. Em \(\omega = 10\) a amplitude de saída é 0,4% da de entrada.</p>
+  <p>Exemplo da conferência à mão em \(\omega = 1\): \(\lvert{-5{,}842 + 3{,}842j}\rvert = \sqrt{34{,}13 + 14{,}76} = 6{,}992\), e \(4{,}842/6{,}992 = 0{,}6925\). A fase: \(-90^\circ - \arctan(1/4{,}842) - \arctan(1) = -90^\circ - 11{,}67^\circ - 45^\circ = -146{,}67^\circ\).</p>
+
+  <h4 class="step">Passo 5 · A frequência onde a fase cruza −180°</h4>
+  <p>A fase vale exatamente \(-180^\circ\) quando o denominador é um número <strong>real negativo</strong>: parte imaginária zero. Isso acontece quando \(\beta\omega - \tau\omega^3 = 0\):</p>
+  <div class="math-block">\[ \omega_{180} = \sqrt{\frac{\beta}{\tau}} = \sqrt{4{,}842} \approx 2{,}2005 \approx 2{,}2\ \text{rad/s} \]</div>
+  <p>Ali o denominador vale \(-\omega^2(1 + \beta\tau) = -(\beta/\tau)(1 + \beta\tau)\), e o ganho é:</p>
+  <div class="math-block">\[ \lvert G(j\omega_{180})\rvert = \frac{\beta K}{(\beta/\tau)(1 + \beta\tau)} = \frac{K\tau}{1 + \beta\tau} \;\overset{K=\tau=1}{=}\; \frac{1}{1 + \beta} = \frac{1}{5{,}842} \approx 0{,}1712 \]</div>
+  <p>Em decibéis, \(20\log_{10}(5{,}842) = 15{,}33\) dB abaixo de 1. Conferido em Python: \(\lvert G(j\cdot 2{,}2)\rvert = 0{,}17124\) e, no ponto exato \(\omega = 2{,}2005\), \(0{,}171174 = 1/5{,}842\), com fase \(-180{,}000^\circ\). Essa é a ligação com a <strong>margem de ganho de 15,3 dB</strong> e com o método de Ziegler–Nichols: o inverso desse ganho, 5,842, é o ganho que levaria a malha fechada à beira da instabilidade. Isso é assunto das Fases 2 e 3; por ora guarde que esse ponto existe e onde está.</p>
+
+  <div class="widget" id="w-bode">
+    <div class="widget-title">Experimente: ganho e fase na frequência escolhida <span class="tag">cálculo exato · β = 4,842, K = τ = 1</span></div>
+    <div class="controls">
+      <label class="ctl" for="bo-w"><span>ω</span> <input id="bo-w" type="range" min="-1.30103" max="1.69897" step="0.005" value="0"><output id="bo-w-out"></output></label>
+    </div>
+    <svg id="bo-plot" class="svg-plot" viewBox="0 0 640 340" role="img" aria-label="Mini diagrama de Bode: ganho em dB e fase em graus em função da frequência, de 0,05 a 50 radianos por segundo, com um ponto na frequência escolhida"></svg>
+    <div class="readout">
+      <div><span class="tag">|G(jω)|</span><output id="bo-mag">–</output></div>
+      <div><span class="tag">ganho em dB</span><output id="bo-db">–</output></div>
+      <div><span class="tag">fase</span><output id="bo-ph">–</output></div>
+      <div><span class="tag">entrada → saída</span><output id="bo-amp">–</output></div>
+    </div>
+  </div>
+  <div class="try">
+    <span class="tag">Tente</span>
+    <p>Mova \(\omega\) até 2,2: a fase chega a \(-180^\circ\) e o ganho a \(-15{,}3\) dB. Em \(\omega = 0{,}05\) a fase já é quase \(-90^\circ\) (só o integrador). Passe de 2,2: a fase continua descendo em direção a \(-270^\circ\). Observe que o ganho cai sempre: a bola atua como um filtro que corta as frequências altas.</p>
+  </div>
+
+  <h3>Ideia 7 · O que a função de transferência não mostra</h3>
+  <p>\(G(s)\) só enxerga a relação entre a entrada \(\delta v_a\) e a saída \(\delta z\). Dentro da caixa, \(V_w\) e \(\dot z\) também evoluem, e a função de transferência não as mostra. O <strong>espaço de estados</strong> da seção 08 mostra o que acontece por dentro.</p>
+
+  <h3>Para fixar</h3>
+  <ol class="plain">
+    <li>Para a bola de pingue-pongue da seção 05 (\(\beta \approx 3{,}62\ \text{s}^{-1}\), \(K = \tau = 1\)), escreva \(G(s)\) e dê os polos.</li>
+    <li>Qual é o ganho DC do atuador, \(V_w/V_a\) em \(s = 0\)? E por que o ganho da planta inteira em \(s = 0\) é infinito?</li>
+    <li>Para qual \(\omega\) a fase do atuador sozinho, \(K/(\tau s + 1)\), vale \(-45^\circ\)? Quanto vale o módulo ali?</li>
+  </ol>
+  <details>
+    <summary>Respostas</summary>
+    <ol class="plain">
+      <li>\(G(s) = \dfrac{3{,}62}{s\,(s + 3{,}62)\,(s + 1)} = \dfrac{3{,}62}{s^3 + 4{,}62\,s^2 + 3{,}62\,s}\). Polos: \(0\), \(-1\) e \(-3{,}62\). O polo do processo ficou mais perto de zero que os \(-4{,}842\) do exemplo: com \(V_{eq}\) maior, a bola reage mais devagar. A fase cruza \(-180^\circ\) em \(\sqrt{3{,}62} \approx 1{,}90\) rad/s, também mais baixa.</li>
+      <li>Em \(s = 0\): \(K/(\tau\cdot 0 + 1) = K\), que vale 1 m/(s·V). Significa que, com tensão constante, o vento final é \(K\) vezes a tensão (isso é o “ganho em regime” da seção 04). A planta inteira tem o fator \(1/s\) do integrador, e em \(s = 0\) isso é divisão por zero: o ganho é infinito. Fisicamente: com \(\delta v_a\) constante diferente de zero, o vento sobe e fica constante em \(K\,\delta v_a\), a bola ganha velocidade \(\delta\dot z = K\,\delta v_a\) e continua subindo para sempre (no modelo; na prática ela bate no topo do tubo). A altura não se estabiliza sozinha.</li>
+      <li>A fase é \(-\arctan(\omega\tau)\). Ela vale \(-45^\circ\) quando \(\omega\tau = 1\), ou seja, \(\omega = 1/\tau = 1\) rad/s (o valor absoluto do polo). Ali o módulo é \(K/\sqrt{1 + 1} = 0{,}7071\,K\), ou seja, \(-3{,}01\) dB abaixo do ganho DC. Essa é a “frequência de corte” do atuador.</li>
+    </ol>
+  </details>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Entrega F1-T2</th><th>Estado</th></tr></thead>
+      <tbody>
+        <tr><td>Função de transferência da planta: atuador, processo, série, polos \(0, -1, -4{,}842\)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+        <tr><td>Função de transferência no domínio da frequência: \(s = j\omega\), módulo, fase e \(\omega = \sqrt{\beta/\tau}\)</td><td><span class="status doing">escrito, revisar</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:15px;color:var(--muted)">Fica “feito” depois que você ler, resolver os exercícios e conseguir refazer as duas funções de transferência e a tabela de módulo e fase sem olhar. Próxima seção: espaço de estados (Fase 1, seção 08).</p>
+</section>

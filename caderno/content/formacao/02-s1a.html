@@ -1,0 +1,280 @@
+<section id="s1a">
+  <div class="sec-head"><span class="sec-num">01a</span><h2>Espaço de estados, passo a passo: massa e mola</h2></div>
+  <p class="sub">O exemplo mais simples que ainda ensina tudo, com todas as contas à vista.</p>
+  <div class="aula" data-aula="formacao-01a"></div>
+  <p>Se a ideia de "estado" ainda parece nebulosa, isso é normal. Ela junta várias coisas numa frase só, e quase todo mundo precisa de um exemplo concreto antes de ela assentar. Aqui o exemplo é um bloco preso a uma parede por uma mola e um amortecedor. Dá para imaginar com a mão, e a conta é a mesma que depois aparece no drone.</p>
+  <div class="key"><span class="tag">A frase que vamos destrinchar</span><p>"Um modelo em espaço de estados escreve a derivada do estado em função do próprio estado e das entradas." Em palavras do dia a dia: para saber como o sistema vai mudar daqui a um instante, basta saber <em>como ele está agora</em> e <em>o que estou fazendo com ele agora</em>.</p></div>
+  <p>O caminho tem quatro passos, e são os mesmos para qualquer sistema: <strong>(1)</strong> escrever a física, <strong>(2)</strong> escolher os estados, <strong>(3)</strong> isolar a derivada de cada estado, <strong>(4)</strong> organizar tudo em matrizes. Depois vêm números de verdade e algo para você mexer.</p>
+
+  <h3>Passo 1 · A física do bloco</h3>
+  <p>Antes de qualquer matriz, vale entender o sistema pela intuição. O massa-mola-amortecedor é o "olá, mundo" da dinâmica. O mesmo modelo descreve a suspensão de um carro, um prédio balançando com o vento e a ponta de um braço robótico. Ele junta os três ingredientes que aparecem em quase todo problema de controle: algo que <strong>resiste a mudar de velocidade</strong>, algo que <strong>guarda energia</strong> e algo que <strong>dissipa energia</strong>.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Peça</th><th>Papel físico</th><th>Força sobre o bloco</th><th>Na animação</th></tr></thead>
+      <tbody>
+        <tr><td>Massa \(m\)</td><td>Inércia. Quanto maior a massa, mais força é preciso para mudar a velocidade.</td><td>nenhuma: é ela que sofre as forças</td><td>o bloco</td></tr>
+        <tr><td>Mola \(k\)</td><td>Guarda energia quando esticada ou comprimida, e a devolve depois.</td><td>\(-k\,y\): cresce com a distância ao repouso e sempre aponta de volta para ele</td><td>seta laranja</td></tr>
+        <tr><td>Amortecedor \(c\)</td><td>Transforma movimento em calor, tirando energia do sistema.</td><td>\(-c\,\dot y\): cresce com a velocidade e sempre aponta contra o movimento</td><td>seta verde</td></tr>
+        <tr><td>Entrada \(F(t)\)</td><td>O que nós aplicamos de fora. É a única coisa que escolhemos.</td><td>\(F\)</td><td>seta azul</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Os sinais de menos significam "contra". Se o bloco está à direita do repouso (\(y > 0\)), a mola puxa para a esquerda. Se ele anda para a direita (\(\dot y > 0\)), o amortecedor freia para a esquerda. A posição \(y\) é medida a partir do ponto de repouso, onde a mola não está esticada nem comprimida.</p>
+
+  <figure>
+    <div class="widget" id="w-msd" style="margin:0">
+      <p class="widget-title"><span class="tag">Animação</span>O bloco, a mola e o amortecedor ao vivo</p>
+      <div class="controls">
+        <div class="btn-row">
+          <button class="btn primary" type="button" id="msd-play">Pausar</button>
+          <button class="btn" type="button" id="msd-pull">Puxar 1 m e soltar</button>
+          <button class="btn" type="button" id="msd-push">Empurrar por 1 s (F = 3 N)</button>
+        </div>
+        <label class="check" for="msd-noc"><input id="msd-noc" type="checkbox">sem amortecedor (c = 0)</label>
+        <label class="check" for="msd-speed">velocidade
+          <select id="msd-speed"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option></select>
+        </label>
+      </div>
+      <svg id="msd-svg" class="svg-plot" viewBox="0 0 640 230" role="img" aria-label="Animação do bloco preso à parede por uma mola e um amortecedor, com as forças desenhadas como setas. O bloco pode ser arrastado.">
+        <defs>
+          <marker id="a-d3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--d3)"/></marker>
+          <marker id="a-d2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--d2)"/></marker>
+        </defs>
+        <line x1="30" y1="200" x2="620" y2="200" class="s-ln"/>
+        <line x1="30" y1="90" x2="30" y2="200" class="s-ln" style="stroke-width:3"/>
+        <path d="M30,100 L16,114 M30,120 L16,134 M30,140 L16,154 M30,160 L16,174 M30,180 L16,194" class="s-ln-mut" style="stroke-dasharray:none"/>
+        <line x1="330" y1="32" x2="330" y2="200" class="s-ln-mut"/>
+        <text x="330" y="22" class="s-s" text-anchor="middle">y = 0 (repouso)</text>
+        <text x="8" y="54" class="s-s" style="fill:var(--d2)">força da mola</text>
+        <text x="8" y="76" class="s-s" style="fill:var(--d3)">força do amortecedor</text>
+        <text id="msd-fk-v" x="632" y="54" class="s-s" text-anchor="end" style="fill:var(--d2)"></text>
+        <text id="msd-fc-v" x="632" y="76" class="s-s" text-anchor="end" style="fill:var(--d3)"></text>
+        <line id="msd-fk" x1="330" y1="50" x2="330" y2="50" style="stroke:var(--d2);stroke-width:3" marker-end="url(#a-d2)"/>
+        <line id="msd-fc" x1="330" y1="72" x2="330" y2="72" style="stroke:var(--d3);stroke-width:3" marker-end="url(#a-d3)"/>
+        <path d="M30,166 L60,166" class="s-ln"/>
+        <path d="M270,156 L60,156 L60,176 L270,176" class="s-ln"/>
+        <line id="msd-rod" x1="170" y1="166" x2="290" y2="166" class="s-ln"/>
+        <line id="msd-plate" x1="170" y1="159" x2="170" y2="173" class="s-ln" style="stroke-width:2.4"/>
+        <path id="msd-spring" d="" class="s-ln-acc" style="stroke-width:2"/>
+        <line id="msd-yarr" x1="330" y1="96" x2="330" y2="96" class="s-ln" marker-end="url(#a-ink)"/>
+        <text id="msd-ylab" x="330" y="100" class="s-s" style="fill:var(--ink)"></text>
+        <g id="msd-mass" style="cursor:grab;touch-action:none">
+          <rect x="-40" y="110" width="80" height="76" rx="3" class="s-box-soft"/>
+          <circle cx="-24" cy="192" r="6" class="s-box"/>
+          <circle cx="24" cy="192" r="6" class="s-box"/>
+          <text x="0" y="154" class="s-m" text-anchor="middle" style="font-size:20px">m</text>
+        </g>
+        <line id="msd-farr" x1="370" y1="148" x2="370" y2="148" class="s-ln-acc" style="stroke-width:3" marker-end="url(#a-acc)"/>
+        <text id="msd-flab" x="370" y="140" class="s-s" style="fill:var(--accent)"></text>
+      </svg>
+      <div class="msd-panel">
+        <div>
+          <span class="tag">Estado agora</span>
+          <div class="msd-row">x₁ = y &nbsp;= <output id="msd-x1"></output></div>
+          <div class="msd-row">x₂ = ẏ &nbsp;= <output id="msd-x2"></output></div>
+          <div class="msd-row">entrada F = <output id="msd-f"></output></div>
+        </div>
+        <div>
+          <span class="tag">Derivadas agora</span>
+          <div class="msd-row">ẋ₁ = x₂ = <output id="msd-d1"></output></div>
+          <div class="msd-row" id="msd-eq">ẋ₂ = −5·x₁ − 2·x₂ + F</div>
+          <div class="msd-row">&nbsp;&nbsp;&nbsp;= <output id="msd-d2"></output></div>
+        </div>
+      </div>
+      <svg id="msd-trace" class="svg-plot" viewBox="0 0 640 120" role="img" aria-label="Posição e velocidade do bloco nos últimos 8 segundos" style="margin-top:10px"></svg>
+      <div class="legend"><span><i style="background:var(--accent)"></i>x₁ = posição (m)</span><span><i style="background:var(--d1)"></i>x₂ = velocidade (m/s)</span><span>últimos 8 s · arraste o bloco com o mouse ou o dedo</span></div>
+    </div>
+    <figcaption><b>Figura 1a.</b> Simulação com \(m = 1\) kg, \(c = 2\) N·s/m e \(k = 5\) N/m, os mesmos números usados mais abaixo. As setas mostram as forças em escala. O painel da direita calcula as derivadas usando só os números do painel da esquerda.</figcaption>
+  </figure>
+
+  <h4 class="step">O que observar na animação</h4>
+  <ol class="trip">
+    <li><div><strong>O bloco passa do ponto.</strong> Ao passar por \(y = 0\), a força da mola é zero, mas a velocidade é a maior do ciclo. A inércia leva o bloco para o outro lado. Por isso não basta saber a posição para prever o futuro: é preciso saber também a velocidade.</div></li>
+    <li><div><strong>As duas setas se revezam.</strong> A seta laranja (mola) é maior nas pontas, onde \(y\) é grande e o bloco quase para. A seta verde (amortecedor) é maior no meio, onde a velocidade é grande. Uma depende só de \(x_1\), a outra só de \(x_2\).</div></li>
+    <li><div><strong>Sem amortecedor, nada para.</strong> Marque "sem amortecedor". A mola só troca energia com a massa e devolve tudo, e o bloco balança para sempre. O amortecedor é quem tira energia a cada ida e volta.</div></li>
+    <li><div><strong>A entrada desloca o equilíbrio.</strong> Com o empurrão de 3 N, o bloco vai para onde a mola equilibra a força: \(k\,y = F\), ou seja, \(y = 3/5 = 0{,}6\) m. Quando o empurrão acaba, ele volta ao repouso.</div></li>
+    <li><div><strong>A frase acontecendo ao vivo.</strong> A cada instante, o painel calcula \(\dot x_1\) e \(\dot x_2\) só com \(x_1\), \(x_2\) e \(F\). Nenhum dado do passado entra na conta. É exatamente o que quer dizer "a derivada do estado em função do estado e da entrada".</div></li>
+  </ol>
+
+
+  <p>Newton diz que a soma das forças é a massa vezes a aceleração:</p>
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 560 190" role="img" aria-label="Diagrama de forças: a mola e o amortecedor puxam o bloco para a esquerda e a entrada F empurra para a direita.">
+        <rect x="235" y="60" width="90" height="70" rx="3" class="s-box-soft"/>
+        <text x="280" y="102" class="s-m" text-anchor="middle" style="font-size:20px">m</text>
+        <line x1="235" y1="80" x2="140" y2="80" class="s-ln-alert" marker-end="url(#a-alert)"/>
+        <text x="132" y="84" class="s-s" text-anchor="end" style="fill:var(--alert)">mola: −k·y</text>
+        <line x1="235" y1="112" x2="175" y2="112" class="s-ln-alert" marker-end="url(#a-alert)"/>
+        <text x="167" y="116" class="s-s" text-anchor="end" style="fill:var(--alert)">amortecedor: −c·ẏ</text>
+        <line x1="325" y1="95" x2="430" y2="95" class="s-ln-acc" marker-end="url(#a-acc)" style="stroke-width:2.4"/>
+        <text x="440" y="99" class="s-s" style="fill:var(--accent)">entrada: F</text>
+        <text x="280" y="168" class="s-s" text-anchor="middle">soma das forças = m·ÿ</text>
+      </svg>
+    </div>
+    <figcaption><b>Figura 1b.</b> As forças sobre o bloco, para um instante em que ele está à direita do repouso e indo para a direita. Mola e amortecedor puxam para trás.</figcaption>
+  </figure>
+  <div class="math-block">\[ m\,\ddot y = F - c\,\dot y - k\,y \]</div>
+  <p>Esta equação já descreve tudo, mas tem um incômodo: aparece \(\ddot y\), a <strong>segunda</strong> derivada. Um modelo em espaço de estados só aceita <strong>primeiras</strong> derivadas. O truque dos próximos passos é trocar uma equação de ordem 2 por duas equações de ordem 1.</p>
+
+  <h3>Passo 2 · Escolher os estados</h3>
+  <p>Quais números eu preciso conhecer agora para prever o futuro do bloco? Só a posição não basta. Imagine duas fotos do bloco, as duas em \(y = 0{,}5\) m. Numa ele está parado. Na outra ele passa a 2 m/s. A posição é a mesma, mas os futuros são bem diferentes. Falta a velocidade.</p>
+  <p>Por isso o estado do bloco tem <strong>dois</strong> números:</p>
+  <div class="math-block">\[ x_1 = y \ \ (\text{posição}), \qquad x_2 = \dot y \ \ (\text{velocidade}) \]</div>
+  <div class="key"><span class="tag">Regra prática</span><p>Uma equação de ordem 2 pede 2 estados. Uma de ordem 4 pede 4. Cada derivada "escondida" na equação vira um estado.</p></div>
+
+  <h3>Passo 3 · Isolar a derivada de cada estado</h3>
+  <p>Primeiro, deixe a aceleração sozinha na equação de Newton, dividindo tudo por \(m\):</p>
+  <div class="math-block">\[ \ddot y = \frac{F - c\,\dot y - k\,y}{m} = -\frac{k}{m}\,y - \frac{c}{m}\,\dot y + \frac{1}{m}\,F \]</div>
+  <p>Agora derive os estados, um de cada vez.</p>
+  <p><strong>Estado 1.</strong> \(\dot x_1 = \dot y\). Mas \(\dot y\) é justamente \(x_2\). Então:</p>
+  <div class="math-block">\[ \dot x_1 = x_2 \]</div>
+  <p>Não há física nova aí. É só a definição de velocidade: a derivada da posição é a velocidade.</p>
+  <p><strong>Estado 2.</strong> \(\dot x_2 = \ddot y\). Pegue a equação acima e troque \(y\) por \(x_1\) e \(\dot y\) por \(x_2\):</p>
+  <div class="math-block">\[ \dot x_2 = -\frac{k}{m}\,x_1 - \frac{c}{m}\,x_2 + \frac{1}{m}\,F \]</div>
+  <p>Pronto. Agora releia a frase do começo olhando para essas duas equações. O lado direito de cada uma só tem \(x_1\), \(x_2\) e \(F\). Não aparece \(\ddot y\), nem o passado, nem o tempo. <strong>A derivada do estado está escrita em função do estado e da entrada.</strong> É exatamente isso que a frase diz.</p>
+
+  <h3>Passo 4 · Organizar em matrizes</h3>
+  <p>Para cada equação, pergunte: quanto vale o coeficiente de cada ingrediente? Cada linha da tabela vira uma linha de matriz.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>coef. de \(x_1\)</th><th>coef. de \(x_2\)</th><th>coef. de \(F\)</th></tr></thead>
+      <tbody>
+        <tr><td>\(\dot x_1 = x_2\)</td><td class="num">0</td><td class="num">1</td><td class="num">0</td></tr>
+        <tr><td>\(\dot x_2 = \dots\)</td><td class="num">−k/m</td><td class="num">−c/m</td><td class="num">1/m</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>As duas primeiras colunas formam a matriz \(A\). A última forma a matriz \(B\):</p>
+  <div class="math-block">\[
+    \underbrace{\begin{bmatrix}\dot x_1\\ \dot x_2\end{bmatrix}}_{\dot{\mathbf x}}
+    = \underbrace{\begin{bmatrix}0 & 1\\ -k/m & -c/m\end{bmatrix}}_{A}
+    \underbrace{\begin{bmatrix}x_1\\ x_2\end{bmatrix}}_{\mathbf x}
+    + \underbrace{\begin{bmatrix}0\\ 1/m\end{bmatrix}}_{B}\,F
+  \]</div>
+  <p>Para conferir, multiplique a segunda linha: \(\big(-\tfrac{k}{m}\big)x_1 + \big(-\tfrac{c}{m}\big)x_2 + \tfrac{1}{m}F\). É a equação do estado 2, sem tirar nem pôr.</p>
+  <p>Falta dizer o que a gente enxerga. Se o sensor só mede a posição, a <strong>saída</strong> é \(y = x_1\), e isso também cabe numa matriz:</p>
+  <div class="math-block">\[ y = \underbrace{\begin{bmatrix}1 & 0\end{bmatrix}}_{C}\mathbf x + \underbrace{0}_{D}\,F \]</div>
+  <ul class="plain">
+    <li>\(A\) diz como o sistema evolui sozinho, sem ninguém empurrar.</li>
+    <li>\(B\) diz como o empurrão entra no sistema.</li>
+    <li>\(C\) e \(D\) dizem o que é medido.</li>
+  </ul>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 720 220" role="img" aria-label="Diagrama de blocos do massa-mola: F passa por 1 sobre m, entra numa soma, e dois integradores em série produzem x2 e x1. A posição e a velocidade voltam para a soma multiplicadas por k sobre m e c sobre m.">
+        <text x="6" y="94" class="s-m">F</text>
+        <line x1="22" y1="90" x2="72" y2="90" class="s-ln" marker-end="url(#a-ink)"/>
+        <rect x="74" y="70" width="56" height="40" rx="5" class="s-box"/>
+        <text x="102" y="95" class="s-m" text-anchor="middle">1/m</text>
+        <line x1="130" y1="90" x2="167" y2="90" class="s-ln" marker-end="url(#a-ink)"/>
+        <circle cx="182" cy="90" r="13" class="s-box"/>
+        <text x="182" y="95" class="s-s" text-anchor="middle" style="fill:var(--ink)">Σ</text>
+        <text x="148" y="82" class="s-s">+</text>
+        <text x="168" y="64" class="s-s">−</text>
+        <text x="168" y="122" class="s-s">−</text>
+        <line x1="195" y1="90" x2="250" y2="90" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="214" y="80" class="s-m">ẋ₂</text>
+        <rect x="252" y="70" width="56" height="40" rx="5" class="s-box-soft"/>
+        <text x="280" y="97" class="s-m" text-anchor="middle" style="font-size:20px">∫</text>
+        <line x1="308" y1="90" x2="380" y2="90" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="312" y="80" class="s-m">x₂ = ẏ</text>
+        <circle cx="350" cy="90" r="3.5" class="s-fill-ink"/>
+        <rect x="382" y="70" width="56" height="40" rx="5" class="s-box-soft"/>
+        <text x="410" y="97" class="s-m" text-anchor="middle" style="font-size:20px">∫</text>
+        <line x1="438" y1="90" x2="640" y2="90" class="s-ln" marker-end="url(#a-ink)"/>
+        <circle cx="500" cy="90" r="3.5" class="s-fill-ink"/>
+        <text x="648" y="95" class="s-m">x₁ = y</text>
+        <path d="M350,90 L350,160 L304,160" class="s-ln"/>
+        <rect x="246" y="142" width="58" height="36" rx="5" class="s-box"/>
+        <text x="275" y="165" class="s-m" text-anchor="middle">c/m</text>
+        <path d="M246,160 L182,160 L182,104" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="190" y="196" class="s-s">volta pelo amortecedor</text>
+        <path d="M500,90 L500,30 L372,30" class="s-ln"/>
+        <rect x="314" y="12" width="58" height="36" rx="5" class="s-box"/>
+        <text x="343" y="35" class="s-m" text-anchor="middle">k/m</text>
+        <path d="M314,30 L182,30 L182,76" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="190" y="22" class="s-s">volta pela mola</text>
+      </svg>
+    </div>
+    <figcaption><b>Figura 1c.</b> O mesmo sistema em blocos. Cada \(\int\) guarda um estado. Os blocos \(k/m\) e \(c/m\) são a segunda linha de \(A\), e \(1/m\) é a segunda linha de \(B\).</figcaption>
+  </figure>
+
+  <h3>Com números: \(m = 1\) kg, \(c = 2\) N·s/m, \(k = 5\) N/m</h3>
+  <p>Trocando as letras pelos valores:</p>
+  <div class="math-block">\[ A = \begin{bmatrix}0 & 1\\ -5 & -2\end{bmatrix}, \qquad B = \begin{bmatrix}0\\ 1\end{bmatrix} \]</div>
+  <p>Os <strong>polos</strong> são os autovalores de \(A\), as soluções de \(\det(sI - A) = 0\):</p>
+  <div class="math-block">\[
+    \det\begin{bmatrix} s & -1\\ 5 & s+2 \end{bmatrix} = s(s+2) + 5 = s^2 + 2s + 5 = 0
+    \quad\Longrightarrow\quad s = \frac{-2 \pm \sqrt{4 - 20}}{2} = -1 \pm 2j
+  \]</div>
+  <p>O que isso quer dizer, em duas frases:</p>
+  <ul class="plain">
+    <li>A parte real, \(-1\), manda no <strong>quanto o movimento morre</strong>. O envelope encolhe como \(e^{-t}\), com constante de tempo de 1 s, igual ao \(T_c = 1/k\) da seção 03.</li>
+    <li>A parte imaginária, \(2\), manda no <strong>quanto o bloco balança</strong>: 2 rad/s, ou um período de \(2\pi/2 \approx 3{,}14\) s.</li>
+  </ul>
+  <p>A parte real é negativa, então o sistema é estável (a mesma regra da seção 08). O bloco, puxado e solto, vai e volta cada vez menos e para na posição de repouso.</p>
+
+  <h3>Como um computador avança no tempo</h3>
+  <p>A equação \(\dot{\mathbf x} = A\mathbf x + B u\) diz a <em>velocidade</em> com que o estado muda. Para saber o estado daqui a um instante \(\Delta t\), andamos um pouquinho nessa direção. É o método de Euler:</p>
+  <div class="math-block">\[ \mathbf x[n+1] = \mathbf x[n] + \Delta t\,\big(A\,\mathbf x[n] + B\,u[n]\big) \]</div>
+  <p>Exemplo: puxe o bloco 1 m e solte, parado (\(x_1 = 1\), \(x_2 = 0\), \(F = 0\)). Com \(\Delta t = 0{,}1\) s, cada linha da tabela é uma conta de dois passos: calcular as derivadas com o estado atual, e andar.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>\(t\) (s)</th><th>\(x_1\) (m)</th><th>\(x_2\) (m/s)</th><th>\(\dot x_1 = x_2\)</th><th>\(\dot x_2 = -5x_1 - 2x_2\)</th></tr></thead>
+      <tbody>
+        <tr><td class="num">0,0</td><td class="num">1,000</td><td class="num">0,000</td><td class="num">0,000</td><td class="num">−5·1 − 2·0 = −5,000</td></tr>
+        <tr><td class="num">0,1</td><td class="num">1,000</td><td class="num">−0,500</td><td class="num">−0,500</td><td class="num">−5·1 − 2·(−0,5) = −4,000</td></tr>
+        <tr><td class="num">0,2</td><td class="num">0,950</td><td class="num">−0,900</td><td class="num">−0,900</td><td class="num">−5·0,95 − 2·(−0,9) = −2,950</td></tr>
+        <tr><td class="num">0,3</td><td class="num">0,860</td><td class="num">−1,195</td><td colspan="2"></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Siga uma linha: em \(t = 0\), a posição é 1 e a velocidade é 0, então a mola puxa com \(-5\) m/s². Em 0,1 s, a velocidade vira \(0 + 0{,}1 \cdot (-5) = -0{,}5\). A posição ainda não mudou, porque a velocidade antes era zero. Na linha seguinte a velocidade já é negativa, e a posição começa a cair.</p>
+  <p>A solução exata em \(t = 0{,}3\) s é \(x_1 \approx 0{,}821\) e \(x_2 \approx -1{,}046\). O Euler deu 0,860 e −1,195. A diferença existe porque a cada passo assumimos que a derivada fica parada durante 0,1 s. Com passos menores, o erro encolhe. É o mesmo \(I + \Delta t\,A\) que aparece na seção 08.</p>
+
+  <div class="widget" id="w-ss">
+    <p class="widget-title"><span class="tag">Interativo</span>Mexa na massa, no amortecedor e na mola</p>
+    <div class="controls">
+      <label class="ctl" for="ss-m">m <input id="ss-m" type="range" min="0.5" max="3" step="0.1" value="1"><output id="ss-m-out"></output></label>
+      <label class="ctl" for="ss-c">c <input id="ss-c" type="range" min="0" max="8" step="0.1" value="2"><output id="ss-c-out"></output></label>
+      <label class="ctl" for="ss-k">k <input id="ss-k" type="range" min="1" max="20" step="0.5" value="5"><output id="ss-k-out"></output></label>
+    </div>
+    <svg id="ss-plot" class="svg-plot" viewBox="0 0 640 240" role="img" aria-label="Posição e velocidade do bloco ao longo do tempo"></svg>
+    <div class="legend"><span><i style="background:var(--accent)"></i>x₁ = posição (m)</span><span><i style="background:var(--d1)"></i>x₂ = velocidade (m/s)</span><span>o bloco parte de 1 m, parado, sem empurrão</span></div>
+    <div class="mats" id="ss-mats" style="margin-top:12px"></div>
+    <div class="readout" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div><span class="tag">polos de A</span><output id="ss-poles" style="font-size:16px;overflow-wrap:anywhere"></output></div>
+      <div><span class="tag">freq. natural</span><output id="ss-wn" style="font-size:16px"></output></div>
+      <div><span class="tag">amortecimento ζ</span><output id="ss-z" style="font-size:16px"></output></div>
+      <div><span class="tag">acomoda em (≈2%)</span><output id="ss-ts" style="font-size:16px"></output></div>
+    </div>
+    <p id="ss-note" style="font-size:15.5px;margin-bottom:0"></p>
+  </div>
+  <p>Coisas para tentar: leve \(c\) a zero (o bloco balança para sempre), depois suba \(c\) até o bloco parar de oscilar. Com \(m = 1\) e \(k = 4\), \(c = 4\) é o ponto em que ele volta mais rápido sem passar do repouso. Repare que sempre existem exatamente dois estados no gráfico, e que a matriz \(A\) mostra os mesmos números que você mexeu.</p>
+
+  <h3>De volta ao drone</h3>
+  <p>Na seção 02 você vai ver a mesma receita aplicada a um quadricóptero. A correspondência é direta:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Papel</th><th>Massa-mola</th><th>Drone, eixo \(x\)</th></tr></thead>
+      <tbody>
+        <tr><td>posição</td><td>\(y\)</td><td>\(x\)</td></tr>
+        <tr><td>velocidade</td><td>\(\dot y\)</td><td>\(\dot x\)</td></tr>
+        <tr><td>estados extras</td><td>nenhum</td><td>\(\theta\) (inclinação) e \(q\) (taxa de giro)</td></tr>
+        <tr><td>entrada</td><td>força \(F\)</td><td>torque \(\tau_y\)</td></tr>
+        <tr><td>linha "derivada da posição = velocidade"</td><td class="num">[0 1]</td><td class="num">[0 1 0 0]</td></tr>
+        <tr><td>autovalores de \(A\)</td><td>\(-1 \pm 2j\), com a mola e o amortecedor trazendo de volta</td><td>todos zero: nada traz o drone de volta</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>A última linha é a diferença que importa. A mola é uma espécie de "controlador natural": se o bloco se afasta, ela puxa de volta. O drone não tem mola. Se algo o desloca, ele continua deslocado. Quem faz o papel da mola é o controlador do firmware, que mede o estado e escolhe o torque.</p>
+
+  <h3>Dúvidas que costumam aparecer</h3>
+  <p><strong>"Se eu só meço a posição, como o estado inclui a velocidade?"</strong> Esse é o papel do \(C\) e de um estimador. O sensor entrega \(y\). A velocidade precisa ser <em>estimada</em> a partir das medidas ao longo do tempo. No Crazyflie, quem faz isso é o EKF da seção 01.</p>
+  <p><strong>"Os estados são únicos?"</strong> Não. Você poderia escolher \(x_2 = m\dot y\) (o momento) no lugar da velocidade. As matrizes mudam, mas o número de estados (dois) e os polos continuam iguais.</p>
+  <p><strong>"E se a mola não for linear?"</strong> Então não dá para escrever \(A\mathbf x + B u\), mas a frase continua valendo: \(\dot{\mathbf x} = f(\mathbf x, u)\). As matrizes são o caso especial em que \(f\) é linear.</p>
+
+  <div class="key"><span class="tag">Em uma linha</span><p>Estado é a "memória" do sistema. A matriz \(A\) diz como essa memória evolui sozinha, e a matriz \(B\) diz como a entrada mexe nela.</p></div>
+</section>

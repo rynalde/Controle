@@ -1,0 +1,18 @@
+<section id="s5">
+  <div class="sec-head"><span class="sec-num">05</span><h2>Lei 1: estrutura geométrica virtual</h2></div>
+  <p class="sub">Cada drone persegue o seu ponto de uma estrutura rígida imaginária.</p>
+  <p>Imagine o triângulo como um objeto rígido e invisível. A estrutura se move como um todo, e cada drone persegue o vértice que é dele. Lewis e Tan propuseram a ideia em 1997.</p>
+  <div class="math-block">\[ \mathbf u_i = k\,(\mathbf p_i^* - \mathbf p_i) \]</div>
+  <h3>Em espaço de estados</h3>
+  <p>Escrevendo os erros de um eixo dos três drones como \(\mathbf e = [e_1, e_2, e_3]^{\mathsf T}\):</p>
+  <div class="math-block">\[
+    \dot{\mathbf e} = A_{\text{vs}}\,\mathbf e, \qquad
+    A_{\text{vs}} = \begin{bmatrix} -k&0&0\\0&-k&0\\0&0&-k \end{bmatrix} = -k I_3
+  \]</div>
+  <p>A matriz é diagonal: <strong>nenhum erro afeta o outro</strong>. Os três polos ficam em \(-k\), e cada drone converge sozinho, com constante de tempo \(1/k\).</p>
+  <div class="pro-con">
+    <div class="good"><h4>Vantagens</h4><ul><li>A lei mais simples de todas</li><li>A forma é definida de modo exato e fácil de girar ou mover</li><li>Fácil de analisar: três sistemas de primeira ordem</li></ul></div>
+    <div class="bad"><h4>Limitações</h4><ul><li>Os drones não se olham. Se um é empurrado, os outros não reagem e a forma se desfaz até ele voltar</li><li>Centralizada: alguém precisa calcular a estrutura</li></ul></div>
+  </div>
+  <div class="try"><span class="tag">Experimente no laboratório</span><p>Escolha <b>Estrutura virtual</b> e clique em <b>Empurrar cf2</b>. Só o cf2 volta. O cf1 e o cf3 nem percebem. <a href="#lab">Ir ao laboratório ↓</a></p></div>
+</section>

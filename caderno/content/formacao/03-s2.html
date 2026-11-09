@@ -1,0 +1,184 @@
+<section id="s2">
+  <div class="sec-head"><span class="sec-num">02</span><h2>O quadricóptero em espaço de estados</h2></div>
+  <p class="sub">O sistema físico completo, para entender o que o firmware resolve por nós.</p>
+
+  <h3>O que é um estado</h3>
+  <p>O <strong>estado</strong> é o menor conjunto de números que, junto com as entradas futuras, determina todo o comportamento futuro do sistema. Num corpo rígido que voa, isso é posição, velocidade, orientação e velocidade angular:</p>
+  <div class="math-block">\[
+    \mathbf{x} = \big[\underbrace{x,\ y,\ z}_{\text{posição}},\ \underbrace{\dot x,\ \dot y,\ \dot z}_{\text{velocidade}},\ \underbrace{\phi,\ \theta,\ \psi}_{\text{rolagem, arfagem, guinada}},\ \underbrace{p,\ q,\ r}_{\text{taxas angulares}}\big]^{\mathsf T} \in \mathbb{R}^{12}
+  \]</div>
+  <p>As <strong>entradas</strong> são o empuxo total \(T\) e os três torques \(\tau_x, \tau_y, \tau_z\), que o firmware converte nos quatro sinais PWM dos motores. Um modelo em espaço de estados escreve a derivada do estado em função do próprio estado e das entradas: \(\dot{\mathbf x} = f(\mathbf x, \mathbf u)\). Se essa frase ainda parecer abstrata, a <a href="#s1a">seção 01a</a> mostra a mesma ideia passo a passo, com uma massa presa a uma mola.</p>
+
+  <h3>As equações de Newton e Euler</h3>
+  <div class="math-block">\[
+    m\,\ddot{\mathbf p} = R(\phi,\theta,\psi)\begin{bmatrix}0\\0\\T\end{bmatrix} - m g\,\mathbf e_3
+    \qquad\qquad
+    J\,\dot{\boldsymbol\omega} = \boldsymbol\tau - \boldsymbol\omega \times J\boldsymbol\omega
+  \]</div>
+  <p>A primeira equação diz que o empuxo aponta para cima <em>no corpo do drone</em>. Para ir para o lado, o drone precisa <strong>inclinar</strong>, e só então uma parte do empuxo vira força horizontal. A segunda equação é a rotação: torque muda a velocidade angular.</p>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 520 240" role="img" aria-label="Drone inclinado de um ângulo theta: o empuxo T se decompõe em T cos theta para cima e T sen theta para o lado.">
+        <line x1="40" y1="210" x2="480" y2="210" class="s-grid"/>
+        <g transform="rotate(16 200 130)">
+          <line x1="110" y1="130" x2="290" y2="130" class="s-ln" style="stroke-width:5"/>
+          <ellipse cx="110" cy="124" rx="34" ry="5" class="s-fill-soft" style="stroke:var(--accent)"/>
+          <ellipse cx="290" cy="124" rx="34" ry="5" class="s-fill-soft" style="stroke:var(--accent)"/>
+          <rect x="186" y="122" width="28" height="16" rx="3" class="s-fill-ink"/>
+          <line x1="200" y1="122" x2="200" y2="40" class="s-ln-acc" marker-end="url(#a-acc)"/>
+          <line x1="200" y1="130" x2="200" y2="30" class="s-ln-mut"/>
+        </g>
+        <text x="246" y="46" class="s-m" style="fill:var(--accent)">T</text>
+        <line x1="200" y1="130" x2="200" y2="36" class="s-ln-mut"/>
+        <path d="M200,80 A50,50 0 0,0 214,82" class="s-ln"/>
+        <text x="206" y="70" class="s-m">θ</text>
+        <line x1="226" y1="128" x2="226" y2="50" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="234" y="96" class="s-s">T cos θ</text>
+        <line x1="226" y1="128" x2="270" y2="128" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="274" y="146" class="s-s">T sen θ → acelera em x</text>
+        <line x1="200" y1="140" x2="200" y2="196" class="s-ln-alert" marker-end="url(#a-alert)"/>
+        <text x="166" y="190" class="s-m" style="fill:var(--alert)">mg</text>
+        <text x="330" y="60" class="s-s">perto do pairado:</text>
+        <text x="330" y="78" class="s-s">T ≈ mg,  sen θ ≈ θ</text>
+        <text x="330" y="96" class="s-s">⇒  ẍ ≈ g·θ</text>
+      </svg>
+    </div>
+    <figcaption><b>Figura 2.</b> Para acelerar em \(x\), o drone inclina um ângulo \(\theta\). Perto do pairado a aceleração horizontal é quase proporcional ao ângulo.</figcaption>
+  </figure>
+
+  <h3>Linearizando em torno do pairado</h3>
+  <div class="try"><span class="tag">Se esta parte parecer pesada</span><p>É normal. Logo abaixo, em <a href="#s2-devagar">Linearizando, passo a passo</a>, tudo isto é refeito bem devagar, com números e um gráfico para mexer.</p></div>
+  <p>Perto do pairado (\(\phi \approx \theta \approx 0\), \(T \approx mg\)), as equações viram lineares. Com a convenção usual de ângulos (ZYX):</p>
+  <div class="math-block">\[
+    \ddot x \approx g\,\theta \qquad \ddot y \approx -g\,\phi \qquad \ddot z \approx \frac{T - mg}{m} \qquad
+    \ddot\phi \approx \frac{\tau_x}{J_{xx}} \qquad \ddot\theta \approx \frac{\tau_y}{J_{yy}} \qquad \ddot\psi \approx \frac{\tau_z}{J_{zz}}
+  \]</div>
+  <p>Leia o eixo \(x\) como uma <strong>cadeia de integradores</strong>. Do torque até a posição há quatro integrações:</p>
+  <div class="chain" aria-label="Cadeia: torque, integrador, taxa q, integrador, ângulo theta, ganho g, aceleração, integrador, velocidade, integrador, posição">
+    <span class="sig">τ_y</span><span class="arr">→</span><span class="blk">1/J_yy</span><span class="arr">→</span>
+    <span class="blk int">∫</span><span class="arr">→</span><span class="sig">q</span><span class="arr">→</span>
+    <span class="blk int">∫</span><span class="arr">→</span><span class="sig">θ</span><span class="arr">→</span>
+    <span class="blk">g</span><span class="arr">→</span><span class="sig">ẍ</span><span class="arr">→</span>
+    <span class="blk int">∫</span><span class="arr">→</span><span class="sig">ẋ</span><span class="arr">→</span>
+    <span class="blk int">∫</span><span class="arr">→</span><span class="sig">x</span>
+  </div>
+  <p>Na forma matricial \(\dot{\mathbf x} = A\mathbf x + B\mathbf u\), com estado \([x,\ \dot x,\ \theta,\ q]\) e entrada \(\tau_y\):</p>
+  <div class="math-block">\[
+    \frac{d}{dt}\begin{bmatrix} x \\ \dot x \\ \theta \\ q \end{bmatrix} =
+    \underbrace{\begin{bmatrix} 0&1&0&0 \\ 0&0&g&0 \\ 0&0&0&1 \\ 0&0&0&0 \end{bmatrix}}_{A}
+    \begin{bmatrix} x \\ \dot x \\ \theta \\ q \end{bmatrix} +
+    \underbrace{\begin{bmatrix} 0 \\ 0 \\ 0 \\ 1/J_{yy} \end{bmatrix}}_{B}\ \tau_y
+  \]</div>
+  <p>Os 1 e o \(g\) logo acima da diagonal são a cadeia de integradores escrita em matriz. Todos os autovalores de \(A\) são zero: sem controle, o drone não volta sozinho para lugar nenhum.</p>
+
+  <h3 id="s2-devagar">Linearizando, passo a passo (versão devagar)</h3>
+  <p>Se as fórmulas acima pareceram um muro de símbolos, respire. Cada símbolo ali tem uma história simples, e vamos contar uma por vez. Nada aqui exige cálculo avançado, só senos, cossenos e a segunda lei de Newton.</p>
+
+  <h4 class="step">1 · Pairado: o ponto de partida</h4>
+  <p>Pairado é o drone parado no ar, nivelado, com os motores empurrando para cima exatamente o necessário para vencer o peso. Em símbolos, \(\phi = \theta = 0\) (nenhuma inclinação) e \(T = mg\) (empuxo igual ao peso). É um ponto de equilíbrio: se nada o perturbar, nada muda.</p>
+
+  <h4 class="step">2 · Linearizar é trocar uma curva por uma reta</h4>
+  <p>As equações exatas do drone têm senos e cossenos, que são curvas, e curvas dão trabalho. Mas qualquer curva, vista de bem perto, parece uma reta. Linearizar é isso: ficar perto do ponto de equilíbrio e usar a reta no lugar da curva. Para ângulos pequenos, medidos em radianos, vale:</p>
+  <div class="math-block">\[ \sin\theta \approx \theta, \qquad \cos\theta \approx 1 \]</div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ângulo</th><th>\(\theta\) em rad</th><th>\(\sin\theta\)</th><th>erro ao trocar \(\sin\theta\) por \(\theta\)</th><th>\(\cos\theta\)</th></tr></thead>
+      <tbody>
+        <tr><td class="num">5°</td><td class="num">0,0873</td><td class="num">0,0872</td><td class="num">0,13%</td><td class="num">0,9962</td></tr>
+        <tr><td class="num">10°</td><td class="num">0,1745</td><td class="num">0,1736</td><td class="num">0,51%</td><td class="num">0,9848</td></tr>
+        <tr><td class="num">20°</td><td class="num">0,3491</td><td class="num">0,3420</td><td class="num">2,06%</td><td class="num">0,9397</td></tr>
+        <tr><td class="num">30°</td><td class="num">0,5236</td><td class="num">0,5000</td><td class="num">4,72%</td><td class="num">0,8660</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Até 10° o erro fica abaixo de 1%. Para movimentos lentos, o drone inclina poucos graus, então a troca é boa. Experimente no gráfico:</p>
+
+  <div class="widget" id="w-tilt">
+    <p class="widget-title"><span class="tag">Interativo</span>Quanto a aproximação erra?</p>
+    <div class="controls">
+      <label class="ctl" for="t-ang">θ <input id="t-ang" type="range" min="0" max="45" step="1" value="10"><output id="t-ang-out"></output></label>
+    </div>
+    <svg id="t-plot" class="svg-plot" viewBox="0 0 640 220" role="img" aria-label="Curvas de seno de theta e de theta, em radianos, para ângulos de 0 a 45 graus"></svg>
+    <div class="legend"><span><i style="background:var(--accent)"></i>θ (a reta)</span><span><i style="background:var(--alert)"></i>sen θ (a curva)</span></div>
+    <div class="readout" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div><span class="tag">θ em rad</span><output id="t-rad" style="font-size:16px"></output></div>
+      <div><span class="tag">sen θ</span><output id="t-sin" style="font-size:16px"></output></div>
+      <div><span class="tag">ẍ ≈ g·θ</span><output id="t-ap" style="font-size:16px"></output></div>
+      <div><span class="tag">ẍ exato (g·tan θ)</span><output id="t-ex" style="font-size:16px"></output></div>
+      <div><span class="tag">erro da aproximação</span><output id="t-err" style="font-size:16px"></output></div>
+    </div>
+    <p style="font-size:15.5px;margin-bottom:0">"Exato" supõe que o drone mantém a altura, isto é, \(T\cos\theta = mg\). Nesse caso a aceleração horizontal é \(g\tan\theta\).</p>
+  </div>
+
+  <h4 class="step">3 · De onde sai \(\ddot x \approx g\,\theta\)</h4>
+  <p>Pense só em forças. O empuxo \(T\) aponta para cima <em>no corpo do drone</em>. Com o drone inclinado de \(\theta\), ele se divide em duas partes (Figura 2): \(T\cos\theta\) para cima e \(T\sin\theta\) para o lado. Newton na horizontal e na vertical:</p>
+  <div class="math-block">\[ m\,\ddot x = T\sin\theta \qquad\qquad m\,\ddot z = T\cos\theta - mg \]</div>
+  <p>Agora use o passo 2 (\(\sin\theta \approx \theta\), \(\cos\theta \approx 1\)) e o fato de que perto do pairado \(T \approx mg\):</p>
+  <div class="math-block">\[ m\,\ddot x \approx mg\,\theta \quad\Longrightarrow\quad \ddot x \approx g\,\theta \]</div>
+  <p>A massa \(m\) aparece dos dois lados e some. Sobra só \(g\) vezes o ângulo. Dois números para sentir isso:</p>
+  <ul class="plain">
+    <li>Inclinando \(\theta = 0{,}1\) rad (5,7°): \(\ddot x \approx 9{,}81 \times 0{,}1 \approx 0{,}98\) m/s².</li>
+    <li>Para acelerar 0,3 m/s², basta \(\theta \approx 0{,}3 / 9{,}81 \approx 0{,}031\) rad, menos de 2°.</li>
+  </ul>
+  <p>Os outros eixos seguem a mesma lógica:</p>
+  <ul class="plain">
+    <li>\(\ddot y \approx -g\,\phi\) é a mesma ideia no outro eixo. O sinal de menos vem da convenção de ângulos: rolar para o lado positivo aponta o empuxo para \(-y\).</li>
+    <li>\(\ddot z \approx (T - mg)/m\) é a vertical. Com \(\cos\theta \approx 1\), só sobra empuxo menos peso. Se \(T\) for 1% maior que \(mg\), \(\ddot z \approx 0{,}01 \times 9{,}81 \approx 0{,}098\) m/s² para cima.</li>
+    <li>\(\ddot\phi \approx \tau_x/J_{xx}\) e as irmãs são a versão de giro de \(F = ma\): torque é igual à inércia de giro \(J\) vezes a aceleração angular. \(J\) faz o papel da massa.</li>
+  </ul>
+
+  <h4 class="step">4 · A cadeia de integradores, com uma analogia</h4>
+  <p>Pense num carro: você pisa no acelerador (aceleração), a velocidade vai somando, e a posição vai somando a velocidade. Cada "ir somando" é uma integração (\(\int\)). No drone o caminho é mais comprido, porque o torque não mexe na posição diretamente:</p>
+  <ol class="plain">
+    <li>O torque \(\tau_y\) muda a taxa de giro \(q\). <em>(1ª integração)</em></li>
+    <li>A taxa de giro \(q\) muda o ângulo \(\theta\). <em>(2ª integração)</em></li>
+    <li>O ângulo vira aceleração: \(\ddot x = g\,\theta\). <em>(só multiplica por \(g\))</em></li>
+    <li>A aceleração muda a velocidade \(\dot x\). <em>(3ª integração)</em></li>
+    <li>A velocidade muda a posição \(x\). <em>(4ª integração)</em></li>
+  </ol>
+  <p>Por isso o drone responde "com atraso" a uma ordem de ir para o lado: antes de andar, ele precisa girar, inclinar e acelerar. No massa-mola da seção 01a a força agia direto na aceleração, e só havia duas integrações.</p>
+
+  <h4 class="step">5 · Montando a matriz, linha por linha</h4>
+  <p>É a mesma receita da seção 01a: um estado para cada integrador, e a derivada de cada estado escrita com os outros. Escolha</p>
+  <div class="math-block">\[ x_1 = x,\quad x_2 = \dot x,\quad x_3 = \theta,\quad x_4 = q \]</div>
+  <p>e derive um por um:</p>
+  <ul class="plain">
+    <li>\(\dot x_1 = x_2\): a derivada da posição é a velocidade.</li>
+    <li>\(\dot x_2 = g\,x_3\): a aceleração é \(g\) vezes o ângulo (passo 3).</li>
+    <li>\(\dot x_3 = x_4\): a derivada do ângulo é a taxa de giro (vale para ângulos pequenos).</li>
+    <li>\(\dot x_4 = \tau_y / J_{yy}\): o torque muda a taxa de giro.</li>
+  </ul>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>\(x_1\)</th><th>\(x_2\)</th><th>\(x_3\)</th><th>\(x_4\)</th><th>\(\tau_y\)</th></tr></thead>
+      <tbody>
+        <tr><td>\(\dot x_1\)</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+        <tr><td>\(\dot x_2\)</td><td class="num">0</td><td class="num">0</td><td class="num">g</td><td class="num">0</td><td class="num">0</td></tr>
+        <tr><td>\(\dot x_3\)</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">0</td></tr>
+        <tr><td>\(\dot x_4\)</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">1/J_yy</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>As quatro primeiras colunas são a matriz \(A\) mostrada acima, e a última é a \(B\). Cada \(1\) ou \(g\) significa "esta variável alimenta a derivada da outra". É a cadeia de integradores escrita em forma de tabela.</p>
+
+  <h4 class="step">6 · Por que todos os autovalores são zero</h4>
+  <p>No massa-mola, a matriz \(A\) tinha \(-k/m\) e \(-c/m\) na última linha: mola e amortecedor puxando o bloco de volta. Aqui não existe nada parecido. A diagonal inteira e tudo abaixo dela são zeros, e isso faz todos os autovalores valerem zero.</p>
+  <p>Na prática, nenhuma "mola" traz o drone de volta. Se ele estiver inclinado e ninguém corrigir, continua inclinado e acelerando para o lado. O drone sozinho não é estável. Quem faz o papel da mola é o controlador do firmware: ele mede o estado e escolhe o torque certo, centenas de vezes por segundo (a malha de atitude roda a 500 Hz, como na figura 1). É assim que ele consegue pairar.</p>
+  <div class="key"><span class="tag">Em uma linha</span><p>Linearizar é ficar perto do pairado e trocar \(\sin\theta\) por \(\theta\). Depois disso, a matriz sai da mesma receita de sempre: um estado por integrador, e uma linha para cada derivada.</p></div>
+
+  <h3>Por que o firmware usa malhas em cascata</h3>
+  <p>Controlar quatro integradores de uma vez é difícil. O firmware divide o problema em malhas aninhadas. A malha de taxa angular é a mais interna e a mais rápida. A de atitude fica em volta dela, e a de posição por fora de todas:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Malha</th><th>Entra</th><th>Sai</th><th>Frequência</th></tr></thead>
+      <tbody>
+        <tr><td>Posição e velocidade</td><td>setpoint de posição, estado estimado</td><td>ângulos desejados e empuxo</td><td class="num">100 Hz</td></tr>
+        <tr><td>Atitude</td><td>ângulos desejados</td><td>taxas angulares desejadas</td><td class="num">500 Hz</td></tr>
+        <tr><td>Taxa angular</td><td>taxas desejadas, giroscópio</td><td>torques → motores</td><td class="num">500 Hz</td></tr>
+        <tr><td>Estimador (EKF)</td><td>IMU + Lighthouse</td><td>estado estimado \(\hat{\mathbf x}\)</td><td class="num">laço de 1000 Hz</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="key"><span class="tag">Ideia-chave</span><p>Cada malha interna precisa ser bem mais rápida que a externa. Assim a externa enxerga a interna como quase instantânea e pode tratá-la como um bloco simples. É esse o truque que a próxima seção usa.</p></div>
+</section>

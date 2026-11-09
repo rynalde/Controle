@@ -1,0 +1,78 @@
+<section id="controle">
+  <div class="sec-head"><span class="sec-num">03</span><h2>O que é controle</h2></div>
+  <p class="sub">Medir, comparar, corrigir. E por que a bola não fica parada sozinha.</p>
+  <p>Pense em encher um copo de água olhando para ele. Você olha o nível, compara com onde quer chegar e abre ou fecha a torneira. Isso é <strong>controle em malha fechada</strong>: a saída (o nível) é medida e usada para decidir a entrada (a torneira).</p>
+  <p>Agora imagine encher o copo de olhos fechados, abrindo a torneira por um tempo que você calculou antes. Isso é <strong>malha aberta</strong>. Funciona se tudo for exatamente como você previu. Se a pressão da água mudar, o copo transborda.</p>
+
+  <h3>As palavras que vamos usar o tempo todo</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Termo</th><th>No levitador</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Planta</strong> (ou processo)</td><td>ventilador + tubo + bola</td></tr>
+        <tr><td><strong>Saída</strong> \(y\)</td><td>altura da bola \(z\)</td></tr>
+        <tr><td><strong>Referência</strong> \(r\) (setpoint)</td><td>a altura que queremos</td></tr>
+        <tr><td><strong>Erro</strong> \(e = r - y\)</td><td>quanto falta para chegar lá (positivo: a bola está abaixo)</td></tr>
+        <tr><td><strong>Controlador</strong> \(C\)</td><td>a conta que o ESP8266 faz para transformar o erro em tensão</td></tr>
+        <tr><td><strong>Sinal de controle</strong> \(u\)</td><td>a tensão \(v_a\) no ventilador</td></tr>
+        <tr><td><strong>Realimentação</strong></td><td>o sensor levando a altura de volta para a comparação</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 720 210" role="img" aria-label="Malha fechada: a referência r entra num somador, que subtrai a altura medida e gera o erro e; o controlador transforma e em u; a planta transforma u na altura z; o sensor leva z de volta ao somador.">
+        <text x="14" y="86" class="s-m">r</text>
+        <line x1="30" y1="82" x2="96" y2="82" class="s-ln" marker-end="url(#a-ink)"/>
+        <circle cx="112" cy="82" r="15" class="s-box"/>
+        <text x="112" y="87" text-anchor="middle" class="s-t">Σ</text>
+        <text x="84" y="74" class="s-s">+</text><text x="118" y="114" class="s-s">−</text>
+        <line x1="127" y1="82" x2="208" y2="82" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="160" y="72" class="s-m">e</text>
+        <rect x="210" y="50" width="150" height="64" rx="6" class="s-box-soft"/>
+        <text x="285" y="78" text-anchor="middle" class="s-t">Controlador</text>
+        <text x="285" y="98" text-anchor="middle" class="s-s">ex.: u = Kp · e</text>
+        <line x1="360" y1="82" x2="448" y2="82" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="398" y="72" class="s-m">u</text>
+        <rect x="450" y="50" width="150" height="64" rx="6" class="s-box"/>
+        <text x="525" y="78" text-anchor="middle" class="s-t">Planta</text>
+        <text x="525" y="98" text-anchor="middle" class="s-s">ventilador + bola</text>
+        <line x1="600" y1="82" x2="690" y2="82" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="696" y="86" class="s-m">z</text>
+        <polyline points="650,82 650,176 112,176 112,99" class="s-ln-acc" marker-end="url(#a-acc)"/>
+        <rect x="320" y="160" width="130" height="32" rx="6" class="s-box"/>
+        <text x="385" y="181" text-anchor="middle" class="s-s">sensor</text>
+      </svg>
+    </div>
+    <figcaption><b>Malha fechada.</b> O caminho laranja é a realimentação. A Fase 2 usa exatamente este diagrama com o controlador mais simples: \(u = K_p\, e\) com \(K_p = 1\).</figcaption>
+  </figure>
+
+  <h3>Por que a bola não para sozinha</h3>
+  <p>No modelo do curso, se você deixa a tensão um pouco acima da necessária, a bola não sobe um pouco e para: ela continua subindo até bater no topo. Se deixa um pouco abaixo, ela cai até o fundo. Matematicamente isso aparece como um <strong>polo em \(s = 0\)</strong> (um integrador), que vamos estudar na Fase 1. Na prática, significa que <em>sem realimentação não existe uma tensão fixa que segure a bola num lugar</em> por muito tempo.</p>
+
+  <div class="widget" id="w-loop">
+    <div class="widget-title">Experimente: malha aberta × malha fechada <span class="tag">simulação · modelo de exemplo do curso</span></div>
+    <div class="controls">
+      <div class="seg" role="radiogroup" aria-label="Modo">
+        <label><input type="radio" name="loop-mode" value="open" checked><span>Malha aberta</span></label>
+        <label><input type="radio" name="loop-mode" value="closed"><span>Malha fechada (P)</span></label>
+      </div>
+      <label class="ctl" for="loop-u">u extra <input id="loop-u" type="range" min="-0.5" max="0.5" step="0.05" value="0.1"><output id="loop-u-out"></output></label>
+      <label class="ctl" for="loop-kp"><span>K<sub>p</sub></span> <input id="loop-kp" type="range" min="0.2" max="8" step="0.1" value="1"><output id="loop-kp-out"></output></label>
+    </div>
+    <svg id="loop-plot" class="svg-plot" viewBox="0 0 640 250" role="img" aria-label="Altura da bola (desvio em relação ao equilíbrio) ao longo de 20 segundos"></svg>
+    <div class="legend"><span><i style="background:var(--accent)"></i>altura z (desvio)</span><span><i style="background:var(--muted)"></i>referência r = 1</span></div>
+    <div class="readout">
+      <div><span class="tag">sobressinal</span><output id="loop-mp">–</output></div>
+      <div><span class="tag">tempo de acomodação (2%)</span><output id="loop-ts">–</output></div>
+      <div><span class="tag">situação</span><output id="loop-v">–</output></div>
+    </div>
+    <p id="loop-note" style="font-size:15.5px;margin-bottom:0"></p>
+  </div>
+  <div class="try">
+    <span class="tag">Tente</span>
+    <p>Em malha aberta, mude o “u extra” e veja que a altura nunca se acomoda. Em malha fechada, suba \(K_p\) devagar: o sobressinal aumenta e, perto de \(K_p \approx 5{,}84\), a bola passa a oscilar sem parar. Esse número é o <strong>ganho crítico</strong> \(K_u\) que a Fase 3 calcula pelo critério de Routh.</p>
+  </div>
+  <p style="font-size:15px;color:var(--muted)">Modelo usado: \(G(s) = \dfrac{4{,}842}{s(s+4{,}842)(s+1)}\), da solução da Fase 2, com valores de exemplo do curso (não do nosso equipamento). A altura é o desvio em relação ao ponto de equilíbrio. Dados simulados.</p>
+</section>

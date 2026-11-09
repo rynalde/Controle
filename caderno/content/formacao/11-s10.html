@@ -1,0 +1,63 @@
+<section id="s10">
+  <div class="sec-head"><span class="sec-num">10</span><h2>Prevenção de colisões</h2></div>
+  <p class="sub">A parte que o plano pede e o protótipo ainda não tem.</p>
+  <p>Nenhuma das três leis sabe que existem outros drones no caminho. Elas levam cada drone ao alvo pelo caminho mais curto. Quando a formação inverte, por exemplo um giro de 180° de uma vez, os caminhos se cruzam no meio. O protótipo hoje só <em>mede</em> a menor distância entre pares de drones. Há três caminhos para impedir a colisão.</p>
+
+  <h3>1. Campo potencial repulsivo</h3>
+  <p>Proposto por Khatib (1986). Soma-se ao comando um termo que empurra o drone para longe dos vizinhos que estão a menos de uma distância \(\rho\), com \(\mathbf p_{ij} = \mathbf p_i - \mathbf p_j\):</p>
+  <div class="math-block">\[
+    \mathbf u_i^{\text{rep}} = k_r \sum_{j:\ \|\mathbf p_{ij}\| \lt \rho}
+    \Big(\frac{1}{\|\mathbf p_{ij}\|} - \frac{1}{\rho}\Big)\frac{1}{\|\mathbf p_{ij}\|^2}\,\frac{\mathbf p_{ij}}{\|\mathbf p_{ij}\|}
+  \]</div>
+  <p>É fácil e não precisa de bibliotecas novas. Mas não há garantia formal de segurança, e a soma das forças pode criar pontos de equilíbrio onde a formação trava (mínimos locais).</p>
+
+  <h3>2. Control Barrier Functions (CBF)</h3>
+  <p>Proposta para multirrobôs por Wang, Ames e Egerstedt (2017). Define-se uma função que é positiva quando o par está seguro:</p>
+  <div class="math-block">\[ h_{ij}(\mathbf p) = \|\mathbf p_i - \mathbf p_j\|^2 - D_s^2 \;\ge\; 0 \]</div>
+  <p>Se os comandos sempre respeitarem \(\dot h_{ij} \ge -\gamma\,h_{ij}\), o par pode se aproximar da fronteira, mas nunca cruzá-la. Como \(\dot h_{ij} = 2\,\mathbf p_{ij}^{\mathsf T}(\mathbf u_i - \mathbf u_j)\), a condição é <strong>linear em \(\mathbf u\)</strong>. A cada passo, resolve-se um problema de otimização quadrática (QP) que muda o comando da lei de formação o mínimo possível:</p>
+  <div class="math-block">\[
+    \min_{\mathbf u_1,\dots,\mathbf u_N}\ \sum_i \|\mathbf u_i - \mathbf u_i^{\text{nom}}\|^2
+    \quad\text{sujeito a}\quad
+    2\,\mathbf p_{ij}^{\mathsf T}(\mathbf u_i - \mathbf u_j) \ge -\gamma\,h_{ij}\quad \forall\, i \lt j
+  \]</div>
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 560 250" role="img" aria-label="Filtro CBF: o comando nominal aponta para dentro da zona proibida em volta do outro drone; o comando filtrado é desviado para a fronteira do semiplano permitido.">
+        <circle cx="380" cy="125" r="80" class="s-fill-alert-soft" style="stroke:var(--alert);stroke-dasharray:5 4"/>
+        <text x="350" y="214" class="s-s" style="fill:var(--alert)">‖p_ij‖ &lt; D_s</text>
+        <circle cx="380" cy="125" r="8" class="s-d3"/>
+        <text x="392" y="121" class="s-s" style="fill:var(--ink)">drone j</text>
+        <line x1="380" y1="125" x2="460" y2="125" class="s-ln-mut"/>
+        <text x="414" y="140" class="s-s">D_s</text>
+        <circle cx="150" cy="140" r="8" class="s-d1"/>
+        <text x="112" y="164" class="s-s" style="fill:var(--ink)">drone i</text>
+        <line x1="150" y1="140" x2="282" y2="128" class="s-ln-alert" marker-end="url(#a-alert)"/>
+        <text x="196" y="122" class="s-s" style="fill:var(--alert)">u_nom</text>
+        <line x1="150" y1="140" x2="232" y2="54" class="s-ln-acc" marker-end="url(#a-acc)"/>
+        <text x="200" y="48" class="s-s" style="fill:var(--accent)">u filtrado</text>
+        <line x1="214" y1="20" x2="252" y2="232" class="s-ln-mut"/>
+        <text x="40" y="226" class="s-s">semiplano permitido: 2 p_ijᵀ(u_i − u_j) ≥ −γ h_ij</text>
+      </svg>
+    </div>
+    <figcaption><b>Figura 6.</b> O filtro CBF projeta o comando nominal no semiplano permitido. O drone continua indo para o seu alvo, mas de lado, sem entrar na zona proibida.</figcaption>
+  </figure>
+
+  <h3>3. O módulo do próprio firmware</h3>
+  <p>O crazyflie-firmware tem um módulo de prevenção de colisão por <em>buffered Voronoi cells</em> (Zhou et al., 2017), em <code>collision_avoidance.c</code>. Conferi no código: ele é ligado por <code>colAv.enable</code>, usa um elipsoide de raios padrão 0,3 × 0,3 × 0,9 m, um horizonte de 1 s e velocidade máxima de 0,5 m/s. Para funcionar, cada drone precisa receber a posição dos outros pelo módulo <code>peer_localization</code>.</p>
+  <p>O elipsoide é alto de propósito: o fluxo de ar de um drone derruba quem está embaixo (<em>downwash</em>). Por isso a separação vertical precisa ser maior que a horizontal. O Crazyswarm usa o mesmo tipo de elipsoide (Preiss et al., 2017).</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>Campo potencial</th><th>CBF</th><th>Firmware (colAv)</th></tr></thead>
+      <tbody>
+        <tr><td>Garantia de segurança</td><td>não</td><td>sim, no modelo</td><td>sim, no modelo</td></tr>
+        <tr><td>Onde roda</td><td>PC</td><td>PC</td><td>em cada drone</td></tr>
+        <tr><td>O que precisa</td><td>poucas linhas</td><td>um solver de QP</td><td>posições dos vizinhos enviadas a cada drone</td></tr>
+        <tr><td>Muda a lei de formação?</td><td>soma um termo</td><td>filtra o comando</td><td>filtra o setpoint</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="warn"><span class="tag">Atenção antes do voo real</span><p>O triângulo do protótipo tem 0,6 m de lado, o dobro do raio horizontal padrão do elipsoide do firmware. Isso fica no limite. A distância de segurança \(D_s\) precisa vir da documentação da Bitcraze e do Crazyswarm, não de um valor estimado.</p></div>
+  <div class="key"><span class="tag">Recomendação</span><p>Usar CBF na camada do PC. O PC já tem a posição dos três drones, e a CBF dá a garantia formal que o relatório precisa. O campo potencial serve como comparação.</p></div>
+  <div class="try"><span class="tag">Experimente no laboratório</span><p>Clique em <b>Inverter 180°</b> com a CBF desligada e olhe a distância mínima. Depois ligue a <b>CBF</b> e repita. <a href="#lab">Ir ao laboratório ↓</a></p></div>
+</section>

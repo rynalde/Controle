@@ -1,0 +1,59 @@
+<section id="lab">
+  <div class="sec-head"><span class="sec-num">11</span><h2>Laboratório</h2></div>
+  <p class="sub">As três leis, o feedforward e a CBF no mesmo simulador, vistos de cima.</p>
+  <p>O simulador usa o mesmo modelo do protótipo: integrador simples, 20 Hz, velocidade limitada a 0,3 m/s, triângulo de 0,6 m com centro na origem e os drones partindo das posições de <code>test_formation.py</code>. É um modelo de pontos, não o CrazySim. Ele serve para entender a teoria, não para prever o voo real.</p>
+  <div class="widget">
+    <div class="lab-row">
+      <span class="lab-label">Lei</span>
+      <div class="seg" role="radiogroup" aria-label="Lei de controle">
+        <label><input type="radio" name="law" value="vs" checked><span>Estrutura virtual</span></label>
+        <label><input type="radio" name="law" value="lf"><span>Líder-seguidor</span></label>
+        <label><input type="radio" name="law" value="cons"><span>Consenso</span></label>
+      </div>
+      <span class="chip" id="lab-graph"></span>
+    </div>
+    <div class="lab-row">
+      <span class="lab-label">Ganhos</span>
+      <label class="ctl" for="lab-k">k <input id="lab-k" type="range" min="0.2" max="5" step="0.1" value="1"><output id="lab-k-out"></output></label>
+      <label class="ctl" for="lab-kr">k_ref <input id="lab-kr" type="range" min="0" max="3" step="0.1" value="0.5"><output id="lab-kr-out"></output></label>
+    </div>
+    <div class="lab-row">
+      <span class="lab-label">Extras</span>
+      <label class="check" for="lab-ff"><input id="lab-ff" type="checkbox">feedforward</label>
+      <label class="check" for="lab-cbf"><input id="lab-cbf" type="checkbox">CBF</label>
+      <label class="ctl" for="lab-ds">D_s <input id="lab-ds" type="range" min="0.15" max="0.6" step="0.01" value="0.3"><output id="lab-ds-out"></output></label>
+    </div>
+    <div class="lab-row">
+      <span class="lab-label">Eventos</span>
+      <div class="btn-row">
+        <button class="btn" type="button" data-push="0">Empurrar cf1</button>
+        <button class="btn" type="button" data-push="1">Empurrar cf2</button>
+        <button class="btn" type="button" data-push="2">Empurrar cf3</button>
+        <button class="btn" type="button" id="lab-rot">Girar 90°</button>
+        <button class="btn" type="button" id="lab-inv">Inverter 180°</button>
+      </div>
+    </div>
+    <div class="lab-row">
+      <span class="lab-label">Tempo</span>
+      <div class="btn-row">
+        <button class="btn primary" type="button" id="lab-play">Pausar</button>
+        <button class="btn" type="button" id="lab-reset">Reiniciar</button>
+      </div>
+      <label class="check" for="lab-speed">velocidade
+        <select id="lab-speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+      </label>
+    </div>
+    <div class="lab-canvas-wrap"><canvas id="lab-canvas" aria-label="Vista de cima dos três drones, dos alvos da formação e das trajetórias recentes"></canvas></div>
+    <div class="readout">
+      <div><span class="tag">tempo</span><output id="o-t"></output></div>
+      <div><span class="tag">erro de formação E</span><output id="o-e"></output></div>
+      <div><span class="tag">distância mínima</span><output id="o-d"></output></div>
+      <div><span class="tag">convergência (5 cm)</span><output id="o-c"></output></div>
+    </div>
+    <div class="plots">
+      <figure><canvas id="plot-e"></canvas><figcaption>erro de formação E(t) · últimos 30 s · tracejado: 5 cm</figcaption></figure>
+      <figure><canvas id="plot-d"></canvas><figcaption>distância mínima entre pares · tracejado: D_s</figcaption></figure>
+    </div>
+  </div>
+  <p>A <strong>convergência</strong> conta o tempo desde o último evento até o erro entrar na faixa de 5 cm e ficar lá. É a definição de <code>convergence_time</code> em <code>metrics.py</code>. A CBF do simulador resolve o QP por projeções sucessivas, uma aproximação suficiente para três drones.</p>
+</section>

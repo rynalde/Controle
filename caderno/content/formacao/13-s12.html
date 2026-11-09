@@ -1,0 +1,44 @@
+<section id="s12">
+  <div class="sec-head"><span class="sec-num">12</span><h2>O que vamos praticar</h2></div>
+  <p class="sub">Uma proposta de roteiro para as etapas restantes. O texto oficial continua sendo o plano assinado.</p>
+  <div class="road">
+    <div class="stage">
+      <div><h4>Etapa 2</h4><span class="when">06/11 a 20/11 · atividades 2, 3 e 4</span></div>
+      <ul>
+        <li>Trazer <code>lcp_formation_core</code> da branch <code>formacao-v0</code> para o master.</li>
+        <li>Acrescentar o feedforward (§09) e a CBF (§10), com testes no modelo integrador.</li>
+        <li>Rodar as três leis no CrazySim com três drones simulados e comparar \(E(t)\), tempo de convergência e distância mínima.</li>
+        <li>Crazyradio PA: os três drones no canal 80, endereços E701, E702 e E703. Medir perda de pacotes e atraso com o comando a 20 Hz.</li>
+        <li>Continuar a sintonia do EKF (atividade 2).</li>
+      </ul>
+    </div>
+    <div class="stage">
+      <div><h4>Etapa 3</h4><span class="when">21/11 a 05/12 · atividades 3, 4 e 5</span></div>
+      <ul>
+        <li>Lighthouse com um drone: ruído parado (<code>tools/lh_precision.py</code>), pairado e manobras.</li>
+        <li>Formação com dois drones e depois com três: montar, girar e manter.</li>
+        <li>Rejeição de perturbação: um degrau programado no alvo de um drone é mais seguro e repetível que um empurrão.</li>
+        <li>Mesmo ensaio para as três leis, com e sem CBF.</li>
+      </ul>
+    </div>
+    <div class="stage">
+      <div><h4>Etapa 4</h4><span class="when">06/12 a 18/12 · atividades 5, 6 e 7</span></div>
+      <ul>
+        <li>Extrair dos logs \(E(t)\), tempo de convergência e distância mínima de cada ensaio.</li>
+        <li>Gráficos 3D das trajetórias e comparação entre as leis.</li>
+        <li>Escrever o relatório final, com este caderno como base da parte teórica.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Ensaio</th><th>Pergunta</th><th>Métrica</th></tr></thead>
+      <tbody>
+        <tr><td>Montar o triângulo</td><td>Qual lei fecha a forma mais rápido?</td><td>tempo até \(E \lt 5\) cm</td></tr>
+        <tr><td>Girar 90°</td><td>Quanto a formação atrasa? O feedforward resolve?</td><td>\(E\) máximo durante o giro</td></tr>
+        <tr><td>Degrau num drone</td><td>Quem reage, e quanto a forma se desfaz?</td><td>\(E\) máximo e tempo de volta</td></tr>
+        <tr><td>Inverter 180°</td><td>A CBF impede a aproximação perigosa?</td><td>distância mínima</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

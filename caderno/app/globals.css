@@ -1,0 +1,4 @@
+/* Base mínima (antes vinha do wrapper do HTML original). */
+html, body { margin: 0; padding: 0; }
+img { max-width: 100%; }
+[hidden]:not([hidden="until-found" i]) { display: none !important; }
