@@ -2,6 +2,7 @@
 
 * [Notebook sections](notebooks/) - study notebooks for the levitator and for formation control, one HTML file per section
 * [Plans](plans/) - the fortnight plan and the notebook backlog
+* [Bench runs](datasets/) - data recorded on the levitator bench: telemetry CSV, plots and error metrics per run
 * [Scripts](scripts/) - code that recomputes the numbers quoted in reports
 
-_Created: 2026-11-09 · Last updated: 2026-11-09T19:56:38Z_
+_Created: 2026-11-09 · Last updated: 2026-11-10T17:49:51Z_

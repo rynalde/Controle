@@ -1,0 +1,3 @@
+# PLACEHOLDER. Replace this file with the system configuration exported from cfclient 2026.8
+# (Lighthouse tab -> Manage geometry -> Save system config). See README "Lighthouse V2 procedure".
+# "make lh-write" refuses to run while this placeholder is here.

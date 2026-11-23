@@ -1,0 +1,10 @@
+--- a/simulator_files/mujoco/crazysim.py	2026-10-29 14:46:40.750493855 -0300
++++ b/simulator_files/mujoco/crazysim.py	2026-10-29 14:46:40.762439807 -0300
+@@ -1303,6 +1303,7 @@
+             t.join()
+ 
+         self._running = True
++        mujoco.mj_forward(self.model, self.data)  # LCP patch: ground-effect ray needs xmat before the 1st step
+         for agent in self.agents:
+             agent.start_threads()
+ 

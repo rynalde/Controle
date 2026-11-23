@@ -1,0 +1,12 @@
+# Lighthouse V2 error model for the CrazySim pose sender (sim/patches/lh_error_model.py).
+# Active only when LH_ERROR_MODEL=<this file> is set AND enabled is true. Off by default.
+# This is an approximation from Bitcraze's published figures; it does not replace hardware tests.
+enabled: false
+seed: 42               # fixed seed: each run gives the same errors
+rate_hz: 50            # Lighthouse V2 position rate
+jitter_sigma_m: 0.0005 # Gaussian per axis (Bitcraze: jitter < 1 mm)
+bias_max_m: 0.03       # constant per Crazyflie, random direction, magnitude uniform in [0, max] (Bitcraze: 2-4 cm average error)
+dropout:
+  enabled: false       # line-of-sight loss
+  probability_per_s: 0.05
+  duration_s: [0.2, 1.0]

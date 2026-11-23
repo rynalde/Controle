@@ -1,0 +1,6 @@
+{
+    "python.terminal.useEnvFile": true,
+    "python.analysis.extraPaths": [".vscode/libs", "tools"],
+    "editor.wordWrap": "on",
+    "editor.rulers": [100]
+}

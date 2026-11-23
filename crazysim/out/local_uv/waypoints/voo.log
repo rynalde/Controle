@@ -1,0 +1,54 @@
+
+Passo 1 — Modelo não linear
+───────────────────────────
+   12 estados: x y z vx vy vz φ θ ψ φ̇ θ̇ ψ̇
+   4 entradas: u1 = empuxo/massa, u2 = φ̈, u3 = θ̈, u4 = ψ̈
+
+Passo 2 — Equilíbrio de hover e linearização
+────────────────────────────────────────────
+   [✓] f(x_hover, u_hover) = 0: com u1 = g o drone fica parado
+   [✓] A e B numéricas iguais às deduzidas à mão (ẍ = g·θ, ÿ = −g·φ, z̈ = δu1)
+
+Passo 3 — Análise em malha aberta
+─────────────────────────────────
+   polos de A: os 12 em s = 0 (maior módulo 0.0e+00) → instável sem controle
+   [✓] controlável: posto 12 de 12
+   [✓] observável medindo só x, y, z e ψ: posto 12 de 12
+
+Passo 4 — Ganho LQR
+───────────────────
+   K contínuo (4×12); zeros como ·
+               x       y       z      vx      vy      vz       φ       θ       ψ      φ̇      θ̇      ψ̇
+   δu1         ·       ·    49.0       ·       ·    13.9       ·       ·       ·       ·       ·       ·
+   u2          ·  -200.0       ·       ·  -107.9       ·   246.6       ·       ·    24.4       ·       ·
+   u3      200.0       ·       ·   107.9       ·       ·       ·   246.6       ·       ·    24.4       ·
+   u4          ·       ·       ·       ·       ·       ·       ·       ·   114.6       ·       ·    18.1
+   [✓] malha fechada estável: partes reais de -9.07 a -3.41
+   [✓] LQR discreto a 500 Hz estável: raio espectral 0.993
+   [✓] LQR discreto a 50 Hz estável: raio espectral 0.934
+
+Passo 5 — Trajetória 'waypoints' e referências por planicidade
+──────────────────────────────────────────────────────────────
+   duração 12.0 s; a referência pede no máximo 7.4° de inclinação (limite do firmware: 20°)
+
+Passo 6 — Do LQR ao firmware: a malha externa
+─────────────────────────────────────────────
+   posição → inclinação:    44.4 °/m          (o mesmo em y, com sinal oposto)
+   velocidade → inclinação:  24.4 °/(m/s)      (firmware usa 25 °/(m/s) na malha de velocidade)
+   altura → empuxo:         42.7 (m/s²)/m, 12.6 (m/s²)/(m/s), integrador 20
+   empuxo de hover: 42726 de 65535 (PWM)
+
+Passo 7 — Simulação
+───────────────────
+   a) modelo, LQR completo a 500 Hz   erro RMS   0.00 cm | máximo   0.00 cm | final  0.00 cm | inclinação máx.  7.4°
+   b) firmware emulado, LQR a 50 Hz   erro RMS   3.82 cm | máximo   6.98 cm | final  0.09 cm | inclinação máx. 10.9°
+   b) idem, drone 10 % mais pesado    erro RMS   3.86 cm | máximo   7.01 cm | final  0.08 cm | inclinação máx. 10.9°
+Conectando a udp://127.0.0.1:19850 ...
+/sessions/rcw-01nuad8opcjnjtcr3ejxmfvt/cs/run_waypoints/src/lqr_trajetoria.py:492: UserWarning: The supervisor subsystem requires CRTP protocol version 12 or later. Connected Crazyflie reports version 7. Update your Crazyflie firmware. Using legacy fallback.
+  cf.supervisor.send_arming_request(True)
+Decolando para 1.0 m (high-level commander) ...
+Em hover em [0.   0.   1.07]. Passando o comando para o LQR (50 Hz) ...
+Devolvendo o comando ao high-level commander e pousando ...
+Registro do voo: out/lqr_waypoints_20261123_131206.csv
+   c) CrazySim, LQR a 50 Hz           erro RMS   4.38 cm | máximo   8.35 cm | final  0.13 cm | inclinação máx. 11.5°
+   figura: out/lqr_waypoints.png

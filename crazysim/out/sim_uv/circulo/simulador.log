@@ -1,0 +1,21 @@
+[sensor] acc  bias: [+0.0531, -0.0151, +0.0643] m/s²
+[sensor] gyro bias: [+0.5034, +0.5002, -0.6206] °/s
+[sensor] gyro scale: [0.9941, 0.9998, 1.0052]
+[crazysim] Model type  : cf2x_L250
+[crazysim] Num agents  : 1
+[crazysim] rpm2thrust  : (0.0, -5.382196214637237e-07, 2.4582929831265485e-10)
+[crazysim] rpm2torque  : (0.0, 1.410454111996297e-09, 1.4592584373980652e-12)
+[crazysim] tau_up/down : 0.1452 / 0.1452 s
+[crazysim] max_rpm     : 23216
+[crazysim] mass       : 0.0319 kg
+[crazysim] diaginertia: (1.68e-05, 1.68e-05, 2.98e-05)
+[crazysim] features   : sensor-noise, ground-effect
+[sensor] acc  bias: [-0.1601, +0.1945, +0.0366] m/s²
+[sensor] gyro bias: [-0.1287, -0.7550, -0.9865] °/s
+[sensor] gyro scale: [0.9920, 0.9960, 0.9910]
+[crazysim] Agent 0: fw_port=19950  cflib_port=19850
+[crazysim] Agent 0: waiting for firmware on port 19950 ...
+[crazysim] Agent 0: firmware connected from ('127.0.0.1', 42212)
+[crazysim] poses gravadas em /workspace/out/sim_uv/circulo/poses.npz
+[crazysim] Done.
+python3: /builds/florianrhiem/pyGLFW/glfw-3.4/src/posix_thread.c:70: _glfwPlatformSetTls: Assertion `tls->posix.allocated == GLFW_TRUE' failed.

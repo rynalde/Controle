@@ -18,7 +18,10 @@
 * [01 Map of the system](../../../caderno/content/formacao/01-s1.html) - overview of the formation-control stack
 * [01a State space step by step: mass and spring](../../../caderno/content/formacao/02-s1a.html) - worked mass-spring example
 * [02 The quadcopter in state space](../../../caderno/content/formacao/03-s2.html) - Crazyflie dynamics as a state-space model
+* [02a O modelo não linear do drone, passo a passo](../../../caderno/content/formacao/03a-s2a.html) - sheet item 2 step by step after Cowling et al. (2010): axes, states, nonlinear translation, the firmware as a ready-made block, step response and the limits of the linear model
 * [03 The model we use](../../../caderno/content/formacao/04-s3.html) - a point that obeys a velocity command
+* [03a Do modelo ao computador: controlabilidade, ZOH e o passo T_s](../../../caderno/content/formacao/04a-s3a.html) - controllability, observability, ZOH discretization and sample-time criteria for the firmware-stabilised drone, with a ZOH vs Euler widget
+* [03b Modelo em espaço de estados e controlador de trajetória do quadricóptero](../../../caderno/content/formacao/04b-s3b.html) - article-style section for sheet items 1 to 3: complete nonlinear modelling of the plant seen by the trajectory controller (8 states, input is the velocity command accepted by the firmware: hypotheses, Cowling translation, firmware attitude and thrust loops, list of nonlinearities, validation against the full model and validity range), hover linearization, ZOH at 20 Hz, fifth-degree polynomial trajectory with differential flatness, DLQR and finite-horizon DLQT tracking, checked on the 8-state model and on the full item 2 model with example weights
 * [04 Describing a formation](../../../caderno/content/formacao/05-s4.html) - how a formation is specified
 * [05 Law 1: virtual geometric structure](../../../caderno/content/formacao/06-s5.html) - virtual-structure formation law
 * [06 Law 2: leader-follower](../../../caderno/content/formacao/07-s6.html) - leader-follower formation law
@@ -35,4 +38,4 @@
 * [Formation 01a](../../../caderno/content/narracao/formacao-01a.md) - narration for the mass-spring lesson
 * [Formation 08](../../../caderno/content/narracao/formacao-08.md) - narration for the poles and stability lesson
 
-_Created: 2026-11-09 · Last updated: 2026-11-09T19:56:38Z_
+_Created: 2026-11-09 · Last updated: 2026-11-12T14:38:44Z_

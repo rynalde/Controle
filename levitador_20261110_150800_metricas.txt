@@ -1,0 +1,18 @@
+Métricas do erro e = ref - altura  (levitador_20261110_150800.csv)
+Critérios: faixa ±1 cm; regime = últimos 5 s de cada degrau; sobressinal e acomodação sobre média móvel centrada de 0.5 s
+
+Ensaio inteiro: 809 amostras, 21.29 s, Ts médio 26.3 ms
+  erro médio   +0.604 cm
+  erro RMS     3.845 cm
+  desvio-padr. 3.797 cm
+  |e| máximo   20.000 cm
+  IAE          29.184 cm·s
+  ISE          314.134 cm²·s
+  dentro ±tol  83.6 % do tempo
+
+Por degrau de referência:
+ início    ref  degrau    Mp%     tp     ts      IAE      ITAE  ess_méd  ess_RMS ess_desv  ess_máx
+--------------------------------------------------------------------------------------------------
+   0.95  20.00  +20.00   17.5   1.89   3.66    29.18    109.32   -0.037    0.479    0.478    1.290
+
+Unidades: tempos em s, erros em cm, IAE em cm·s, ITAE em cm·s²; ts = 'não' se não acomodou no trecho.

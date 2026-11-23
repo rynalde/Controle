@@ -1,0 +1,48 @@
+# Crazyswarm2 config for the real Crazyflies (Lighthouse V2). Launch with mocap:=False.
+# Same channel for all, a different address for each. Set CHANNEL to the lab channel.
+fileversion: 3
+
+robots:
+  cf1:
+    enabled: true
+    uri: radio://0/80/2M/E7E7E7E701
+    initial_position: [0.0, 0.693, 0.0]
+    type: cf21_lh
+  cf2:
+    enabled: true
+    uri: radio://0/80/2M/E7E7E7E702
+    initial_position: [-0.6, -0.346, 0.0]
+    type: cf21_lh
+  cf3:
+    enabled: true
+    uri: radio://0/80/2M/E7E7E7E703
+    initial_position: [0.6, -0.346, 0.0]
+    type: cf21_lh
+
+robot_types:
+  cf21_lh:
+    motion_capture:
+      tracking: "vendor"   # onboard Lighthouse estimate, no mocap (docs2/usage.rst)
+    big_quad: false
+    battery:
+      voltage_warning: 3.8  # V
+      voltage_critical: 3.7 # V
+
+all:
+  firmware_logging:
+    enabled: true
+    default_topics:
+      pose:
+        frequency: 20 # Hz
+  firmware_params:
+    commander:
+      enHighLevel: 1
+    stabilizer:
+      estimator: 2   # Kalman
+      controller: 1  # PID
+    lighthouse:
+      systemType: 2  # Lighthouse V2
+  reference_frame: "world"
+  broadcasts:
+    num_repeats: 15
+    delay_between_repeats_ms: 1

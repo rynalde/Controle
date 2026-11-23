@@ -1,0 +1,11 @@
+--- a/simulator_files/mujoco/launch/sitl_multiagent_text.sh	2026-10-29 10:58:54.404883615 -0300
++++ b/simulator_files/mujoco/launch/sitl_multiagent_text.sh	2026-10-29 10:58:54.405874598 -0300
+@@ -121,7 +121,7 @@
+ python3 "$crazysim_dir/crazysim.py" \
+ 	--model-type "${model_type}" \
+ 	--port 19950 \
+-	--vis \
++	${CRAZYSIM_VIS---vis} \
+ 	--dt "${dt}" \
+ 	${SENSOR_NOISE} \
+ 	${GROUND_EFFECT} \

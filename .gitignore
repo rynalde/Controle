@@ -21,3 +21,7 @@ __pycache__/
 # Editors and OS
 .DS_Store
 *.swp
+
+# CrazySim: machine-specific Docker IDs
+crazysim/.env
+crazysim/formacao-v0/.env

@@ -1,0 +1,5 @@
+motores_095      ω = 0.95·ω_hover =   1770 rad/s | a teórica  0.00 m/s² | subida em 2 s: teoria  0.00 m, MuJoCo  0.00 m
+motores_100      ω = 1.00·ω_hover =   1863 rad/s | a teórica  0.00 m/s² | subida em 2 s: teoria  0.00 m, MuJoCo  0.00 m
+motores_105      ω = 1.05·ω_hover =   1956 rad/s | a teórica  1.01 m/s² | subida em 2 s: teoria  2.01 m, MuJoCo  1.84 m
+motores_110      ω = 1.10·ω_hover =   2049 rad/s | a teórica  2.06 m/s² | subida em 2 s: teoria  4.12 m, MuJoCo  3.48 m
+motores_rolagem  τ_rolagem = 0.068 mN·m → φ̈ teórica  2.54 rad/s² | após 0,5 s: φ teoria  18.2°, MuJoCo  18.2° | após 2 s: φ  900.0°, y  2.66 m, altura -0.98 m

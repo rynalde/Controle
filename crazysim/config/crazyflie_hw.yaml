@@ -1,0 +1,49 @@
+# Crazyswarm2 config for ONE real Crazyflie 2.1 with Lighthouse deck (Lighthouse V2 base stations).
+# Our Crazyflie uses channel 80, address E7E7E7E702 (factory default is E7E7E7E7E7). If you change the radio
+# settings of the Crazyflie in cfclient, change the URI here.
+fileversion: 3
+
+robots:
+  cf1:
+    enabled: true
+    uri: radio://0/80/2M/E7E7E7E702
+    initial_position: [0.0, 0.0, 0.0]
+    type: cf21_lh
+  cf2:
+    enabled: true
+    uri: radio://0/80/2M/E7E7E7E703
+    initial_position: [0.0, 0.0, 0.0]
+    type: cf21_lh
+  cf3:
+      enabled: true
+      uri: radio://0/80/2M/E7E7E7E701
+      initial_position: [0.0, 0.0, 0.0]
+      type: cf21_lh
+
+robot_types:
+  cf21_lh:
+    motion_capture:
+      tracking: "vendor"   # onboard Lighthouse estimate, no motion-capture system (docs2/usage.rst)
+    big_quad: false
+    battery:
+      voltage_warning: 3.8  # V
+      voltage_critical: 3.7 # V
+
+all:
+  firmware_logging:
+    enabled: true
+    default_topics:
+      pose:
+        frequency: 20 # Hz -> topic /cf1/pose
+  firmware_params:
+    commander:
+      enHighLevel: 1   # high-level commander: takeoff / go_to / land
+    stabilizer:
+      estimator: 2     # Kalman
+      controller: 1    # PID
+    lighthouse:
+      systemType: 2    # Lighthouse V2
+  reference_frame: "world"
+  broadcasts:
+    num_repeats: 15
+    delay_between_repeats_ms: 1

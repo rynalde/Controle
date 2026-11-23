@@ -21,6 +21,8 @@ Internship project (IFMA / LCP-UFMA). The workflow is **daily reports → articl
 | `caderno/` | Next.js study notebook. It has its own `caderno/AGENTS.md`; read it before touching code there. |
 | `PLANO_Q2_Levitador_Crazyflie.md`, `TODO_caderno.md` | Planning documents. Reference only. |
 | `verificacao_levitador.py` | Recomputes the levitator numbers. |
+| `crazysim/` | Copy (2026-11-10) of the CrazySim repository, `master` working tree: Docker SITL setup, cflib flight scripts, Lighthouse tools, cflib TOC cache, flight logs, and its 03–04/11 reports. `crazysim/formacao-v0/` is the `formacao-v0` branch (formation laws, ROS 2 mission). It has its own `crazysim/CLAUDE.md`. The original repository at `~/Documents/Github/CrazySim` was kept. |
+| `docs/` | Working notes for the sheet items, each backed by a script in `scripts/` (`item1_controle_drone.md`, `firmware_crazyflie.md`, `item2_modelo_nao_linear.md`). |
 
 ## OKF bundle (`relatorios/`)
 

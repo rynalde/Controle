@@ -1,0 +1,5 @@
+[sim] simulator only, no Crazyswarm2 server: fly with make flight-sim
+killing running crazyflie firmware instances
+Starting firmware instance 0 on port 19950
+Starting MuJoCo CrazySim with model_type=cf2x_L250
+Terminated

@@ -1,0 +1,406 @@
+<section id="s3b">
+  <div class="sec-head"><span class="sec-num">03b</span><h2>Modelo em espaço de estados e controlador de trajetória do quadricóptero</h2></div>
+  <p class="sub">Seção em formato de artigo. A entrada do modelo é a velocidade pedida, que é o comando que o firmware do Crazyflie aceita.</p>
+
+  <p>Esta seção apresenta o modelo dinâmico do Crazyflie 2.X usado no projeto dos controladores e o controlador que o faz seguir uma trajetória. O modelo parte da formulação de Cowling <em>et al.</em> (2010) [1], mas troca a entrada: no lugar do empuxo e das acelerações angulares, que o veículo não aceita pelo rádio, a entrada é a velocidade pedida em cada eixo, que é o comando recebido pelo firmware. O modelo não linear serve para avaliar os controladores em simulação; o modelo linear, obtido em torno do voo pairado, serve para o projeto do Regulador e do Rastreador Linear Quadrático Discreto (DLQR e DLQT). Todas as fórmulas e números foram recalculados em <code>scripts/controle_trajetoria_drone.py</code>.</p>
+
+  <h3>1 · Arquitetura e escolha da entrada</h3>
+  <p>O controle de voo do Crazyflie é feito a bordo. O firmware estima o estado com um filtro de Kalman e fecha três malhas PID em cascata: velocidade (100 Hz), atitude e taxa angular (500 Hz). O computador de solo envia pelo rádio uma referência para essa cascata. Neste trabalho a referência é o comando <code>velocityWorld</code> (<code>send_velocity_world_setpoint</code> na cflib), com quatro campos: as velocidades pedidas \(v_{x,cmd}\), \(v_{y,cmd}\), \(v_{z,cmd}\) no referencial do mundo e a taxa de guinada. A taxa de guinada é mantida em zero, e o firmware segura \(\psi = 0\).</p>
+  <p>A planta vista pelo controlador de trajetória é, portanto, o conjunto formado pelo firmware e pelo veículo. A entrada é a velocidade pedida, e a saída é a posição estimada.</p>
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 720 230" role="img" aria-label="Diagrama de blocos: o gerador de trajetória entrega a referência ao rastreador, que envia a velocidade pedida pelo rádio; o firmware converte em ângulo e empuxo; a física do veículo produz o movimento; o estado volta ao rastreador.">
+        <text x="14" y="22" class="s-s">computador de solo, 20 Hz</text>
+        <rect x="14" y="66" width="132" height="68" rx="6" class="s-box"/>
+        <text x="24" y="94" class="s-s" style="fill:var(--ink)">Gerador de</text>
+        <text x="24" y="112" class="s-s" style="fill:var(--ink)">trajetória</text>
+        <line x1="146" y1="100" x2="186" y2="100" class="s-ln" marker-end="url(#a-ink)"/>
+        <rect x="188" y="66" width="128" height="68" rx="6" class="s-box-soft"/>
+        <text x="198" y="94" class="s-s" style="fill:var(--ink)">Rastreador</text>
+        <text x="198" y="112" class="s-s">DLQR ou DLQT</text>
+        <line x1="316" y1="100" x2="396" y2="100" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="330" y="90" class="s-m">v_cmd</text>
+        <text x="330" y="118" class="s-s">rádio</text>
+        <rect x="386" y="40" width="322" height="120" rx="8" class="s-frame"/>
+        <text x="398" y="58" class="s-s">planta desta seção (Crazyflie)</text>
+        <rect x="398" y="66" width="124" height="68" rx="6" class="s-box"/>
+        <text x="408" y="94" class="s-s" style="fill:var(--ink)">Firmware</text>
+        <text x="408" y="112" class="s-s">malhas PID</text>
+        <line x1="522" y1="100" x2="586" y2="100" class="s-ln" marker-end="url(#a-ink)"/>
+        <text x="530" y="90" class="s-m">φ, θ, T</text>
+        <rect x="588" y="66" width="110" height="68" rx="6" class="s-box"/>
+        <text x="596" y="94" class="s-s" style="fill:var(--ink)">Translação</text>
+        <text x="596" y="112" class="s-s">Eq. (2)</text>
+        <path d="M644,134 L636,196 L252,196 L252,136" class="s-ln" marker-end="url(#a-ink)"/>
+        <path d="M460,196 L460,136" class="s-ln-mut" marker-end="url(#a-mut)"/>
+        <text x="270" y="214" class="s-s">estado estimado: posição, velocidade, rolagem e arfagem</text>
+      </svg>
+    </div>
+    <figcaption><b>Figura 3b.1.</b> Arquitetura. O rastreador calcula a velocidade pedida a cada \(T_s\). O firmware a transforma em ângulos e empuxo, e a física transforma ângulos e empuxo em movimento. O tracejado é a realimentação interna do firmware.</figcaption>
+  </figure>
+  <p>O referencial inercial é o do firmware, com \(z\) para cima. Em [1] o referencial é Norte-Leste-Baixo; as equações de translação daquele artigo aparecem aqui com os sinais de \(z\) e da gravidade invertidos.</p>
+
+  <h3>2 · Modelagem não linear</h3>
+  <p>Esta parte reúne toda a modelagem não linear da planta: as hipóteses, as variáveis, a dedução de cada bloco, o modelo final, a lista das não linearidades e a validação. O modelo é o da planta vista pelo controlador de trajetória, ou seja, do comando de velocidade até a posição.</p>
+
+  <h4 class="step">2.1 · Hipóteses</h4>
+  <ol>
+    <li><strong>Corpo rígido com duas forças.</strong> Agem no veículo o peso \(mg\) e o empuxo total \(T\), perpendicular ao plano dos rotores. Arrasto, vento e efeito do solo são desprezados.</li>
+    <li><strong>Guinada nula.</strong> A taxa de guinada pedida é zero, e o firmware mantém \(\psi = 0\).</li>
+    <li><strong>Malha de taxa e motores ideais.</strong> A malha de taxa angular (500 Hz) e os motores são muito mais rápidos que as demais malhas; a atitude é descrita só pela malha de atitude.</li>
+    <li><strong>Malhas proporcionais.</strong> As partes integrais das malhas de velocidade horizontal e de atitude são desprezadas.</li>
+    <li><strong>Integral vertical carregada.</strong> A parte integral da malha de velocidade vertical é mantida no valor de voo pairado (item 2.5).</li>
+    <li><strong>Estado conhecido.</strong> O estimador do firmware entrega posição, velocidade e atitude sem erro e sem atraso.</li>
+  </ol>
+  <p>As hipóteses 3 a 5 são conferidas no item 2.8, contra um modelo que não as faz.</p>
+
+  <h4 class="step">2.2 · Variáveis</h4>
+  <p>O estado \(\mathbf x \in \mathbb R^8\) reúne a posição, a velocidade e os dois ângulos de inclinação (rolagem \(\phi\) e arfagem \(\theta\)). A entrada é a velocidade pedida, e a saída é a posição:</p>
+  <div class="math-block">\[
+    \begin{gathered}
+      \mathbf x = [x,\ y,\ z,\ v_x,\ v_y,\ v_z,\ \phi,\ \theta]^{\mathsf T}, \qquad
+      \mathbf u = [v_{x,cmd},\ v_{y,cmd},\ v_{z,cmd}]^{\mathsf T},\\[4pt]
+      \mathbf y = [x,\ y,\ z]^{\mathsf T} = C\,\mathbf x,\qquad C = [\,I_3\ \ 0_{3\times5}\,]
+    \end{gathered}
+    \tag{1}
+  \]</div>
+  <p>Em relação ao estado de doze componentes de [1], saem a guinada (hipótese 2) e as três taxas angulares (hipótese 3).</p>
+
+  <h4 class="step">2.3 · Translação</h4>
+  <p>A orientação do corpo em relação ao referencial inercial é dada pela matriz de rotação \(R = R_z(\psi)\,R_y(\theta)\,R_x(\phi)\). No corpo, o empuxo é \(T\,\mathbf e_3\), com \(\mathbf e_3 = [0,\ 0,\ 1]^{\mathsf T}\); no referencial inercial, é \(T\,R\,\mathbf e_3\). A segunda lei de Newton dá</p>
+  <div class="math-block">\[
+    m\,\dot{\mathbf v} = T\,R\,\mathbf e_3 - m g\,\mathbf e_3, \qquad
+    R\,\mathbf e_3 = \begin{bmatrix}
+      \cos\phi\,\sin\theta\,\cos\psi + \sin\phi\,\sin\psi\\
+      \cos\phi\,\sin\theta\,\sin\psi - \sin\phi\,\cos\psi\\
+      \cos\phi\,\cos\theta
+    \end{bmatrix}
+    \tag{2a}
+  \]</div>
+  <p>Com \(\psi = 0\), as três componentes ficam</p>
+  <div class="math-block">\[
+    \dot v_x = \frac{T}{m}\cos\phi\,\sin\theta, \qquad
+    \dot v_y = -\frac{T}{m}\sin\phi, \qquad
+    \dot v_z = \frac{T}{m}\cos\phi\,\cos\theta - g
+    \tag{2}
+  \]</div>
+  <p>Inclinar para a frente (\(\theta > 0\)) acelera o veículo em \(+x\); rolar (\(\phi > 0\)) acelera em \(-y\); e, inclinado, o veículo tem menos empuxo para sustentar o peso. São as equações 8 a 10 de [1], em que \(u_1 = T/m\), com os sinais do referencial de \(z\) para cima:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Eixo</th><th>Cowling [1], \(z\) para baixo</th><th>Este trabalho, \(z\) para cima</th></tr></thead>
+    <tbody>
+      <tr><td>\(x\)</td><td>\(\ddot x = -u_1\cos\phi\,\sin\theta\)</td><td>\(\ddot x = u_1\cos\phi\,\sin\theta\)</td></tr>
+      <tr><td>\(y\)</td><td>\(\ddot y = u_1\sin\phi\)</td><td>\(\ddot y = -u_1\sin\phi\)</td></tr>
+      <tr><td>\(z\)</td><td>\(\ddot z = g - u_1\cos\phi\,\cos\theta\)</td><td>\(\ddot z = u_1\cos\phi\,\cos\theta - g\)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4 class="step">2.4 · Atitude: malhas horizontais do firmware</h4>
+  <p>A malha de velocidade horizontal converte o erro de velocidade em um ângulo pedido, limitado a 20°:</p>
+  <div class="math-block">\[
+    \theta_d = \operatorname{sat}_{20°}\!\big[k_v\,(v_{x,cmd}-v_x)\big], \qquad
+    \phi_d = -\operatorname{sat}_{20°}\!\big[k_v\,(v_{y,cmd}-v_y)\big]
+  \]</div>
+  <p>A malha de atitude, com a de taxa e os motores por dentro, leva o ângulo real ao pedido com dinâmica de primeira ordem:</p>
+  <div class="math-block">\[
+    \dot\theta = k_a\,(\theta_d-\theta), \qquad \dot\phi = k_a\,(\phi_d-\phi)
+    \tag{3}
+  \]</div>
+  <p>O sinal negativo em \(\phi_d\) acompanha o de (2): para acelerar em \(+y\) é preciso rolar no sentido negativo. Com \(k_a = 6\) s⁻¹, o ângulo cobre 63 % da diferença em \(1/k_a \approx 0{,}17\) s.</p>
+
+  <h4 class="step">2.5 · Empuxo: malha vertical do firmware</h4>
+  <p>A malha de velocidade vertical é proporcional e integral e age sobre o empuxo, somada a um empuxo de base \(T_b\):</p>
+  <div class="math-block">\[
+    T = \operatorname{sat}\!\big[\,T_b + k_{pz}\,(v_{z,cmd}-v_z) + k_{iz}\,i_z\,\big], \qquad \frac{d i_z}{dt} = v_{z,cmd}-v_z
+    \tag{4a}
+  \]</div>
+  <p>O empuxo de base do firmware, \(T_b = 0{,}264\) N, sustenta 26,9 g, menos que os 31,7 g do veículo com o deck. Em voo pairado, quem cobre a diferença é a parte integral, que se estabiliza em \(i_z^* = (mg - T_b)/k_{iz} = 0{,}43\) m. Pela hipótese 5, \(i_z\) fica nesse valor, e \(T_b + k_{iz}\,i_z^* = mg\). Dividindo (4a) pela massa:</p>
+  <div class="math-block">\[
+    \frac{T}{m} = \operatorname{sat}\!\big[\,g + a_z\,(v_{z,cmd}-v_z)\,\big], \qquad a_z = \frac{k_{pz}}{m}
+    \tag{4}
+  \]</div>
+  <p>A hipótese 5 vale depois que o veículo já pairou por alguns segundos em modo de velocidade. Ela não vale logo após a troca do modo de posição para o de velocidade: o firmware zera a integral nessa troca, e o veículo desce enquanto ela carrega de novo. A descida prevista é o próprio \(i_z^*\), cerca de 43 cm. É uma previsão do modelo completo, ainda não conferida no CrazySim.</p>
+
+  <h4 class="step">2.6 · Modelo completo</h4>
+  <p>Reunindo a cinemática, (2), (3) e (4):</p>
+  <div class="math-block">\[
+    \dot{\mathbf x} = \frac{d}{dt}
+    \begin{bmatrix} x\\ y\\ z\\ v_x\\ v_y\\ v_z\\ \phi\\ \theta \end{bmatrix}
+    =
+    \begin{bmatrix}
+      v_x\\ v_y\\ v_z\\
+      \tfrac{T}{m}\cos\phi\,\sin\theta\\
+      -\tfrac{T}{m}\sin\phi\\
+      \tfrac{T}{m}\cos\phi\,\cos\theta - g\\
+      k_a\,(\phi_d-\phi)\\
+      k_a\,(\theta_d-\theta)
+    \end{bmatrix}
+    = f(\mathbf x, \mathbf u)
+    \tag{5}
+  \]</div>
+  <p>com \(\theta_d\) e \(\phi_d\) do item 2.4 e \(T/m\) de (4). A posição não aparece no lado direito: o modelo é o mesmo em qualquer ponto do espaço.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Parâmetro</th><th>Valor</th><th>Origem</th></tr></thead>
+    <tbody>
+      <tr><td>\(k_v\), ganho da malha de velocidade horizontal</td><td>25° por m/s = 0,4363 rad/(m/s)</td><td>ganho padrão do firmware 2026.08</td></tr>
+      <tr><td>\(k_a\), ganho da malha de atitude</td><td>6 s⁻¹</td><td>ganho padrão do firmware 2026.08</td></tr>
+      <tr><td>\(k_{pz}\), \(k_{iz}\), ganhos da malha de velocidade vertical</td><td>0,1831 N/(m/s); 0,110 N/m</td><td>ganhos padrão e mapa PWM-empuxo do firmware</td></tr>
+      <tr><td>\(T_b\), empuxo de base</td><td>0,264 N</td><td>firmware</td></tr>
+      <tr><td>\(m\), massa com o deck Lighthouse</td><td>31,7 g</td><td>catálogo, ainda não pesada</td></tr>
+      <tr><td>\(a_z = k_{pz}/m\)</td><td>5,776 s⁻¹</td><td>calculado</td></tr>
+      <tr><td>Limite do ângulo pedido</td><td>20°</td><td>firmware</td></tr>
+      <tr><td>Limites do empuxo</td><td>0,146 a 0,480 N; \(T/m\) de 4,62 a 15,14 m/s²</td><td>firmware</td></tr>
+      <tr><td>\(g\)</td><td>9,81 m/s²</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+  <p>Nenhum desses valores foi medido no drone do laboratório. Os ganhos devem ser conferidos lendo os parâmetros do veículo, e a massa, pesando-o.</p>
+
+  <h4 class="step">2.7 · Onde estão as não linearidades</h4>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Não linearidade</th><th>Onde aparece</th><th>Efeito</th></tr></thead>
+    <tbody>
+      <tr><td>Senos e cossenos da inclinação</td><td>Equação (2)</td><td>a aceleração horizontal cresce com \(\sin\theta\), e não com \(\theta\)</td></tr>
+      <tr><td>Produto do empuxo pela inclinação</td><td>Equação (2)</td><td>acopla os eixos: mudar o empuxo altera a aceleração horizontal</td></tr>
+      <tr><td>Perda de sustentação ao inclinar</td><td>\(\cos\phi\,\cos\theta\) em \(\dot v_z\)</td><td>o veículo perde altura quando acelera na horizontal; cresce com o quadrado do ângulo</td></tr>
+      <tr><td>Saturação do ângulo pedido</td><td>item 2.4, limite de 20°</td><td>limita a aceleração horizontal a \(g\tan20° \approx 3{,}6\) m/s² e alonga a resposta</td></tr>
+      <tr><td>Saturação do empuxo</td><td>Equações (4a) e (4)</td><td>limita a aceleração vertical: até 5,3 m/s² para cima e 5,2 m/s² para baixo</td></tr>
+    </tbody>
+  </table></div>
+  <p>As três primeiras são suaves e desaparecem na linearização da parte 3. As duas últimas são limites duros, que o modelo linear não representa.</p>
+
+  <h4 class="step">2.8 · Validação e faixa de validade</h4>
+  <p>O modelo (5) foi comparado com o modelo completo do <code>scripts/modelo_nao_linear_drone.py</code>, que não faz as hipóteses 3 a 5: ele tem o corpo rígido de doze estados, a distribuição de empuxo pelos quatro motores e a cascata PID inteira do firmware, com as partes integrais, a 1 kHz.</p>
+  <figure>
+    <img src="/figuras/formacao-03b/degrau.svg" alt="Dois gráficos da velocidade ao longo de 2 segundos depois de um degrau de 0,2 m/s na velocidade pedida, em x e em z. As curvas do modelo de 8 estados e do modelo completo ficam próximas; em x há sobressinal, em z a resposta é quase de primeira ordem." style="width:100%;max-width:760px;height:auto">
+    <figcaption><b>Figura 3b.2.</b> Resposta ao degrau de 0,2 m/s na velocidade pedida, no modelo (5) e no modelo completo. A maior diferença entre os dois é de 16 mm/s em \(x\) e de 17 mm/s em \(z\) (8 % do degrau). Ela vem das partes integrais do firmware, que o modelo (5) despreza: no modelo completo a velocidade passa do valor pedido, com pico de 0,229 m/s em \(x\) e de 0,214 m/s em \(z\).</figcaption>
+  </figure>
+  <p>Em \(x\), a velocidade demora a sair do zero, porque o veículo precisa inclinar antes de acelerar, e a resposta é de segunda ordem. Em \(z\), o empuxo age direto, e a resposta é quase de primeira ordem.</p>
+  <p>Para saber até onde a resposta se comporta como linear, o degrau em \(x\) foi repetido no modelo completo com amplitudes crescentes:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Velocidade pedida</th><th>Inclinação máxima</th><th>Tempo até 90 %</th><th>Perda de altura</th><th>Comportamento</th></tr></thead>
+    <tbody>
+      <tr><td>0,1 m/s</td><td>1,7°</td><td>0,42 s</td><td>0,2 mm</td><td>linear</td></tr>
+      <tr><td>0,3 m/s</td><td>5,1°</td><td>0,42 s</td><td>1,6 mm</td><td>linear</td></tr>
+      <tr><td>0,5 m/s</td><td>8,5°</td><td>0,42 s</td><td>4,6 mm</td><td>linear</td></tr>
+      <tr><td>0,8 m/s</td><td>13,6°</td><td>0,41 s</td><td>11,7 mm</td><td>linear</td></tr>
+      <tr><td>1,0 m/s</td><td>16,2°</td><td>0,44 s</td><td>17,3 mm</td><td>começa a mudar</td></tr>
+      <tr><td>1,5 m/s</td><td>19,4°</td><td>0,55 s</td><td>30,8 mm</td><td>limite de 20° atuando</td></tr>
+    </tbody>
+  </table></div>
+  <p>Até 0,8 m/s o tempo de resposta não muda com a amplitude, que é a marca de um sistema linear. Acima disso o limite de 20° passa a atuar. A perda de altura é a terceira não linearidade da tabela do item 2.7. O controlador de trajetória desta seção limita o comando a 0,3 m/s, dentro da faixa linear.</p>
+
+  <h4 class="step">2.9 · O que o modelo não tem</h4>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Suposição</th><th>O que pode mudar no drone real</th></tr></thead>
+    <tbody>
+      <tr><td>Estado conhecido sem erro</td><td>o Lighthouse tem ruído e falhas curtas</td></tr>
+      <tr><td>Rádio sem atraso</td><td>há atraso entre o computador e o drone, ainda não medido</td></tr>
+      <tr><td>Sem vento e sem efeito do solo</td><td>perto do chão e de outro drone, o ar muda o empuxo</td></tr>
+      <tr><td>Massa e ganhos de catálogo</td><td>falta pesar o drone e ler os ganhos gravados nele</td></tr>
+      <tr><td>Guinada nula</td><td>com outra guinada, a translação é a Equação (2a), e o firmware gira o erro de velocidade para o referencial do corpo</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>3 · Modelo linear em torno do voo pairado</h3>
+  <p>No voo pairado o veículo está parado e nivelado, com velocidade pedida nula:</p>
+  <div class="math-block">\[
+    v_x^* = v_y^* = v_z^* = 0, \qquad \phi^* = \theta^* = 0, \qquad \mathbf u^* = \mathbf 0
+    \tag{6}
+  \]</div>
+  <p>com posição qualquer. Substituindo em (5), \(f(\mathbf x^*, \mathbf u^*) = \mathbf 0\). Como a entrada de equilíbrio é zero e a posição de equilíbrio é arbitrária, o modelo linear pode ser escrito nas próprias variáveis \(\mathbf x\) e \(\mathbf u\), sem variáveis de desvio. As Jacobianas \(A = \partial f/\partial\mathbf x\) e \(B = \partial f/\partial\mathbf u\) em (6) dão</p>
+  <div class="math-block">\[
+    \dot{\mathbf x} = A\,\mathbf x + B\,\mathbf u
+  \]</div>
+  <div class="math-block">\[
+    A = \begin{bmatrix}
+      0_{3\times3} & I_3 & 0_{3\times1} & 0_{3\times1}\\
+      0_{1\times3} & 0\ \ \ 0\ \ \ 0 & 0 & g\\
+      0_{1\times3} & 0\ \ \ 0\ \ \ 0 & -g & 0\\
+      0_{1\times3} & 0\ \ \ 0\ \ \ {-a_z} & 0 & 0\\
+      0_{1\times3} & 0\ \ \ k_ak_v\ \ \ 0 & -k_a & 0\\
+      0_{1\times3} & {-k_ak_v}\ \ \ 0\ \ \ 0 & 0 & -k_a
+    \end{bmatrix},
+    \qquad
+    B = \begin{bmatrix}
+      0_{3\times1} & 0_{3\times1} & 0_{3\times1}\\
+      0 & 0 & 0\\
+      0 & 0 & 0\\
+      0 & 0 & a_z\\
+      0 & -k_ak_v & 0\\
+      k_ak_v & 0 & 0
+    \end{bmatrix}
+    \tag{7}
+  \]</div>
+  <p>Com os valores da tabela, \(k_ak_v = 2{,}618\) e \(a_z = 5{,}776\). Por extenso, as equações lineares são \(\dot v_x = g\,\theta\), \(\dot v_y = -g\,\phi\), \(\dot v_z = a_z(v_{z,cmd}-v_z)\), \(\dot\theta = k_a[k_v(v_{x,cmd}-v_x)-\theta]\) e \(\dot\phi = k_a[-k_v(v_{y,cmd}-v_y)-\phi]\).</p>
+
+  <h4 class="step">Estrutura do modelo linear</h4>
+  <p>Reordenando os estados, o modelo se separa em três subsistemas independentes, um por eixo, cada um com a sua entrada:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Eixo</th><th>Estados</th><th>Entrada</th><th>Da velocidade pedida à posição</th><th>Polos</th></tr></thead>
+    <tbody>
+      <tr><td>\(x\)</td><td>\(x,\ v_x,\ \theta\)</td><td>\(v_{x,cmd}\)</td><td>\(\dfrac{\omega_n^2}{s\,(s^2+k_as+\omega_n^2)}\)</td><td>\(0\) e \(-3 \pm 4{,}084j\)</td></tr>
+      <tr><td>\(y\)</td><td>\(y,\ v_y,\ \phi\)</td><td>\(v_{y,cmd}\)</td><td>\(\dfrac{\omega_n^2}{s\,(s^2+k_as+\omega_n^2)}\)</td><td>\(0\) e \(-3 \pm 4{,}084j\)</td></tr>
+      <tr><td>\(z\)</td><td>\(z,\ v_z\)</td><td>\(v_{z,cmd}\)</td><td>\(\dfrac{1}{s\,(\tau_zs+1)}\)</td><td>\(0\) e \(-5{,}776\)</td></tr>
+    </tbody>
+  </table></div>
+  <p>com \(\omega_n = \sqrt{k_ak_vg} = 5{,}068\) rad/s, amortecimento \(\zeta = k_a/(2\omega_n) = 0{,}592\) e \(\tau_z = 1/a_z = 0{,}173\) s. Cada eixo é um integrador (da velocidade para a posição) em série com a resposta da malha de velocidade do firmware: de segunda ordem nos eixos horizontais, porque o veículo precisa inclinar antes de acelerar, e de primeira ordem no eixo vertical. O polo em \(s = 0\) de cada eixo é o único que não é assintoticamente estável; os demais já foram estabilizados pelo firmware.</p>
+  <p>As matrizes de controlabilidade de \((A, B)\) e de observabilidade de \((A, C)\) têm posto 8. O modelo é controlável pela velocidade pedida, e o estado pode ser reconstruído a partir da posição.</p>
+
+  <h3>4 · Discretização</h3>
+  <p>O rastreador roda no computador de solo com passo \(T_s = 0{,}05\) s (20 Hz), que é o período em que a posição de cada drone chega (<a href="#s3a">seção 03a</a>), e o comando fica constante entre dois envios (segurador de ordem zero, ZOH). O modelo discreto equivalente é</p>
+  <div class="math-block">\[
+    \mathbf x_{k+1} = A_d\,\mathbf x_k + B_d\,\mathbf u_k, \qquad A_d = e^{AT_s}, \qquad B_d = \int_0^{T_s} e^{A\sigma}\,d\sigma\; B
+    \tag{8}
+  \]</div>
+  <p>Para o eixo \(x\), com estado \([x,\ v_x,\ \theta]^{\mathsf T}\), e para o eixo \(z\), com estado \([z,\ v_z]^{\mathsf T}\):</p>
+  <div class="math-block">\[
+    A_d^{x} = \begin{bmatrix} 1 & 0{,}0495 & 0{,}0111\\ 0 & 0{,}9710 & 0{,}4192\\ 0 & -0{,}1119 & 0{,}7146 \end{bmatrix},\quad
+    B_d^{x} = \begin{bmatrix} 0{,}0005\\ 0{,}0290\\ 0{,}1119 \end{bmatrix}
+  \]</div>
+  <div class="math-block">\[
+    A_d^{z} = \begin{bmatrix} 1 & 0{,}0434\\ 0 & 0{,}7492 \end{bmatrix},\quad
+    B_d^{z} = \begin{bmatrix} 0{,}0066\\ 0{,}2509 \end{bmatrix}
+    \tag{9}
+  \]</div>
+  <p>O eixo \(y\) tem os mesmos valores do eixo \(x\), com sinal trocado nos termos que envolvem \(\phi\). Os polos discretos são \(1\) e \(0{,}8428 \pm 0{,}1746j\) nos eixos horizontais e \(1\) e \(0{,}7492\) no vertical. O bloco vertical coincide com a fórmula fechada da seção 03a, com \(a = e^{-T_s/\tau_z} = 0{,}7492\). O par discretizado mantém posto 8 de controlabilidade e de observabilidade.</p>
+
+  <h3>5 · Geração da trajetória de referência</h3>
+  <h4 class="step">Polinômios de quinto grau</h4>
+  <p>Cada coordenada da posição é um polinômio de quinto grau no tempo, como em [1]. Os seis coeficientes são fixados por seis condições de contorno: posição, velocidade e aceleração, no início e no fim. Para um deslocamento de repouso a repouso, de \(p_0\) a \(p_f\) em um tempo \(T\):</p>
+  <div class="math-block">\[
+    p_{ref}(t) = p_0 + (p_f - p_0)\,s(t/T), \qquad s(\sigma) = 10\sigma^3 - 15\sigma^4 + 6\sigma^5, \qquad 0 \le t \le T
+    \tag{10}
+  \]</div>
+  <p>com \(s(0) = 0\), \(s(1) = 1\) e primeira e segunda derivadas nulas nas duas pontas. A velocidade máxima ocorre em \(t = T/2\) e vale \(1{,}875\,|p_f-p_0|/T\); a aceleração máxima vale \(5{,}774\,|p_f-p_0|/T^2\). O primeiro número liga a duração \(T\) ao limite de velocidade do veículo.</p>
+
+  <h4 class="step">Planicidade diferencial</h4>
+  <p>O modelo (5) com saída de posição é diferencialmente plano, como o de [1]: longe das saturações, o estado e a entrada podem ser escritos como funções da posição planejada e de suas derivadas. Invertendo (2) com as acelerações de referência \((\ddot x, \ddot y, \ddot z)\):</p>
+  <div class="math-block">\[
+    \frac{T_{ref}}{m} = \sqrt{\ddot x^2 + \ddot y^2 + (\ddot z+g)^2}, \qquad
+    \theta_{ref} = \arctan\!\Big(\frac{\ddot x}{\ddot z+g}\Big), \qquad
+    \phi_{ref} = -\arcsin\!\Big(\frac{\ddot y}{T_{ref}/m}\Big)
+    \tag{11}
+  \]</div>
+  <p>e invertendo (3) e (4), obtém-se a velocidade que deve ser pedida para que o veículo siga exatamente a trajetória:</p>
+  <div class="math-block">\[
+    \begin{aligned}
+      v_{x,cmd}^{ref} &= \dot x + \frac{1}{k_v}\Big(\theta_{ref} + \frac{\dot\theta_{ref}}{k_a}\Big)\\[2pt]
+      v_{y,cmd}^{ref} &= \dot y - \frac{1}{k_v}\Big(\phi_{ref} + \frac{\dot\phi_{ref}}{k_a}\Big)\\[2pt]
+      v_{z,cmd}^{ref} &= \dot z + \frac{1}{a_z}\Big(\frac{T_{ref}}{m} - g\Big)
+    \end{aligned}
+    \tag{12}
+  \]</div>
+  <p>As Equações (10) a (12) definem a referência de estado \(\mathbf x_{ref}(t)\) e a entrada nominal \(\mathbf u_{ref}(t)\). A entrada nominal é a velocidade planejada mais uma correção: para acelerar, é preciso pedir um pouco mais de velocidade do que a planejada, porque o firmware só inclina o veículo quando há erro de velocidade. Substituída em (5), a referência satisfaz o modelo com resíduo de \(2\times10^{-9}\), que é o erro da derivada numérica usada na conferência.</p>
+  <p>O polinômio de quinto grau tem uma limitação: a terceira derivada da posição não é nula nas pontas, e por isso \(\dot\theta_{ref}\) e a entrada nominal saltam em \(t = 0\) e \(t = T\). Em [1] usam-se polinômios de sétimo grau para tratar isso. Na trajetória de exemplo abaixo o salto é de 2 mm/s, e a realimentação o absorve.</p>
+
+  <h3>6 · Controlador de trajetória</h3>
+  <h4 class="step">Realimentação do erro com ganho do DLQR</h4>
+  <p>Em [1], a trajetória é seguida somando à entrada nominal uma realimentação do erro de estado, com ganho constante de regulador linear quadrático. Na versão discreta:</p>
+  <div class="math-block">\[
+    \mathbf u_k = \mathbf u_{ref,k} - K\,(\mathbf x_k - \mathbf x_{ref,k})
+    \tag{13}
+  \]</div>
+  <p>O ganho \(K\) é o do Regulador Linear Quadrático Discreto, que minimiza o custo de horizonte infinito</p>
+  <div class="math-block">\[
+    J = \sum_{k=0}^{\infty}\big(\mathbf e_k^{\mathsf T}Q\,\mathbf e_k + \tilde{\mathbf u}_k^{\mathsf T}R\,\tilde{\mathbf u}_k\big), \qquad \mathbf e_k = \mathbf x_k - \mathbf x_{ref,k}, \quad \tilde{\mathbf u}_k = \mathbf u_k - \mathbf u_{ref,k}
+    \tag{14}
+  \]</div>
+  <p>com \(Q \succeq 0\) e \(R \succ 0\). A solução vem da equação algébrica de Riccati discreta:</p>
+  <div class="math-block">\[
+    P = A_d^{\mathsf T}PA_d - A_d^{\mathsf T}PB_d\,(R + B_d^{\mathsf T}PB_d)^{-1}B_d^{\mathsf T}PA_d + Q, \qquad
+    K = (R + B_d^{\mathsf T}PB_d)^{-1}B_d^{\mathsf T}PA_d
+    \tag{15}
+  \]</div>
+
+  <h4 class="step">Rastreador linear quadrático discreto (DLQT)</h4>
+  <p>O DLQT trata o rastreamento diretamente como problema de otimização. A referência é dada só para a saída, \(\mathbf r_k = \mathbf p_{ref}(kT_s)\), em um horizonte finito de \(N\) passos, e o custo penaliza o erro de posição e a velocidade pedida [2]:</p>
+  <div class="math-block">\[
+    J = \tfrac12(C\mathbf x_N - \mathbf r_N)^{\mathsf T}S\,(C\mathbf x_N - \mathbf r_N)
+    + \tfrac12\sum_{k=0}^{N-1}\Big[(C\mathbf x_k - \mathbf r_k)^{\mathsf T}Q_y\,(C\mathbf x_k - \mathbf r_k) + \mathbf u_k^{\mathsf T}R\,\mathbf u_k\Big]
+    \tag{16}
+  \]</div>
+  <p>A solução é calculada de trás para a frente, a partir de \(P_N = C^{\mathsf T}SC\) e \(\mathbf v_N = C^{\mathsf T}S\,\mathbf r_N\):</p>
+  <div class="math-block">\[
+    \begin{aligned}
+      K_k &= (R + B_d^{\mathsf T}P_{k+1}B_d)^{-1}B_d^{\mathsf T}P_{k+1}A_d, &\qquad
+      K^v_k &= (R + B_d^{\mathsf T}P_{k+1}B_d)^{-1}B_d^{\mathsf T},\\
+      P_k &= A_d^{\mathsf T}P_{k+1}(A_d - B_dK_k) + C^{\mathsf T}Q_yC, &\qquad
+      \mathbf v_k &= (A_d - B_dK_k)^{\mathsf T}\mathbf v_{k+1} + C^{\mathsf T}Q_y\,\mathbf r_k
+    \end{aligned}
+    \tag{17}
+  \]</div>
+  <p>A lei de controle tem uma parcela de realimentação de estado e uma parcela de antecipação, que carrega a referência futura por meio de \(\mathbf v\):</p>
+  <div class="math-block">\[
+    \mathbf u_k = -K_k\,\mathbf x_k + K^v_k\,\mathbf v_{k+1}
+    \tag{18}
+  \]</div>
+  <p>As sequências \(K_k\), \(K^v_k\) e \(\mathbf v_k\) dependem só do modelo, dos pesos e da referência, e são calculadas antes do voo. A diferença prática em relação a (13) é que o DLQT não precisa de \(\mathbf x_{ref}\) nem de \(\mathbf u_{ref}\): basta a trajetória de posição. Longe do fim do horizonte, \(K_k\) coincide com o ganho do DLQR calculado com \(Q = C^{\mathsf T}Q_yC\); perto de \(k = N\) o ganho cai, porque o custo deixa de contar o que acontece depois.</p>
+  <p>As duas leis usam o estado completo. As oito componentes estão disponíveis na telemetria do firmware: posição, velocidade, rolagem e arfagem estimadas. O firmware informa a arfagem com o sinal contrário ao de \(\theta\) usado aqui.</p>
+  <p>A formulação (16) a (18) é a de horizonte finito com antecipação. As variantes de horizonte infinito com sistema aumentado e a versão on-line ainda dependem de confirmação com o orientador e não são tratadas aqui.</p>
+
+  <h3>7 · Verificação numérica</h3>
+  <p>As leis foram testadas em dois modelos: o modelo (5), integrado por Runge-Kutta de quarta ordem com passo de 1 ms, e o modelo completo do item 2.8. Nos dois, o comando é atualizado a cada \(T_s = 0{,}05\) s e limitado em módulo a 0,3 m/s, que é o limite já usado no código de formação. A trajetória, os pesos e o erro inicial são <strong>valores de exemplo</strong>.</p>
+  <ul>
+    <li><strong>Trajetória:</strong> de \((0;\ 0;\ 0{,}5)\) m a \((1;\ 0{,}5;\ 1)\) m em \(T = 10\) s pela Equação (10), seguida de 2 s de voo pairado no destino. A velocidade de referência chega a 0,23 m/s, e a inclinação de referência, a 0,34°.</li>
+    <li><strong>Pesos</strong> (regra de Bryson, o inverso do quadrado do desvio aceitável): \(Q_y = 400\,I_3\), que corresponde a 5 cm por eixo; \(R = 11{,}1\,I_3\), que corresponde a 0,3 m/s por eixo; \(S = Q_y\). No DLQR, \(Q = C^{\mathsf T}Q_yC\).</li>
+  </ul>
+  <p>Com esses pesos, a equação de Riccati (15) é satisfeita com resíduo relativo de \(3{,}5\times10^{-15}\), e os oito polos de \(A_d - B_dK\) ficam dentro do círculo unitário, com módulo máximo de 0,858. O ganho resultante é desacoplado por eixo:</p>
+  <div class="math-block">\[
+    \begin{aligned}
+      \tilde v_{x,cmd} &= -5{,}37\,e_x - 1{,}31\,e_{v_x} - 1{,}61\,e_\theta\\
+      \tilde v_{y,cmd} &= -5{,}37\,e_y - 1{,}31\,e_{v_y} + 1{,}61\,e_\phi\\
+      \tilde v_{z,cmd} &= -5{,}38\,e_z - 0{,}71\,e_{v_z}
+    \end{aligned}
+    \tag{19}
+  \]</div>
+  <figure>
+    <img src="/figuras/formacao-03b/polos.svg" alt="Plano z com o círculo unitário. Os polos de malha aberta estão em 1 (três vezes), em 0,7492 e em 0,8428 mais ou menos 0,1746j. Os polos de malha fechada estão todos dentro do círculo, o mais externo com módulo 0,858." style="width:100%;max-width:440px;height:auto">
+    <figcaption><b>Figura 3b.3.</b> Polos no plano \(z\). Em malha aberta há três polos em \(z = 1\), um por eixo, que são os integradores de posição. A realimentação do DLQR leva todos para dentro do círculo unitário.</figcaption>
+  </figure>
+  <p>A tabela compara as duas leis com a lei proporcional \(\mathbf u = k\,(\mathbf p_{ref} - \mathbf p)\), \(k = 1\) s⁻¹, sem antecipação, que é a forma mais simples da <a href="#s3">seção 03</a>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Caso</th><th>Lei</th><th>Erro RMS, modelo (5)</th><th>Erro RMS, modelo completo</th><th>Erro máximo, modelo completo</th><th>Maior inclinação, modelo completo</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="3">Sem erro inicial</td><td>(13) DLQR + nominal</td><td>0,02 cm</td><td>0,05 cm</td><td>0,08 cm</td><td>0,34°</td></tr>
+      <tr><td>(18) DLQT</td><td>0,13 cm</td><td>0,16 cm</td><td>0,26 cm</td><td>0,33°</td></tr>
+      <tr><td>Proporcional</td><td>12,98 cm</td><td>12,86 cm</td><td>21,82 cm</td><td>0,31°</td></tr>
+      <tr><td rowspan="3">Erro inicial de 15 cm</td><td>(13) DLQR + nominal</td><td>2,83 cm</td><td>2,81 cm</td><td>15,00 cm (o inicial)</td><td>3,45°</td></tr>
+      <tr><td>(18) DLQT</td><td>2,83 cm</td><td>2,81 cm</td><td>15,00 cm (o inicial)</td><td>3,48°</td></tr>
+      <tr><td>Proporcional</td><td>13,39 cm</td><td>13,26 cm</td><td>21,80 cm</td><td>1,68°</td></tr>
+    </tbody>
+  </table></div>
+  <p>O erro inicial de 15 cm é o módulo do deslocamento \((0{,}10;\ -0{,}10;\ 0{,}05)\) m aplicado à posição de partida. No modelo completo, o erro ao fim da simulação é de 0,02 cm com (13), 0,03 cm com (18) e 0,35 cm com a lei proporcional. Com erro inicial, as leis (13) e (18) ficam no limite de 0,3 m/s em 3 % dos passos.</p>
+  <figure>
+    <img src="/figuras/formacao-03b/rastreamento.svg" alt="À esquerda, posição em x, y e z ao longo de 12 segundos com o DLQT e erro inicial de 15 cm: as curvas alcançam a referência em cerca de 1 segundo e a seguem até o destino. À direita, erro de posição em escala logarítmica sem erro inicial: DLQR com entrada nominal abaixo de 0,1 cm, DLQT abaixo de 0,3 cm e lei proporcional em torno de 20 cm." style="width:100%;max-width:760px;height:auto">
+    <figcaption><b>Figura 3b.4.</b> Rastreamento no modelo completo. À esquerda, o DLQT partindo com 15 cm de erro: a posição alcança a referência (pontilhado) e a acompanha. À direita, o erro de posição das três leis sem erro inicial, em escala logarítmica.</figcaption>
+  </figure>
+  <figure>
+    <img src="/figuras/formacao-03b/comando.svg" alt="À esquerda, as três componentes da velocidade pedida pelo DLQT com erro inicial: valores altos no primeiro segundo, limitados em módulo a 0,3 m/s, e depois a curva suave da trajetória. À direita, a inclinação do veículo: picos de cerca de 3,5 graus no início e menos de 0,5 grau no resto do tempo." style="width:100%;max-width:760px;height:auto">
+    <figcaption><b>Figura 3b.5.</b> Esforço de controle do DLQT no modelo completo, com erro inicial de 15 cm. O comando fica no limite de 0,3 m/s enquanto corrige o erro e depois segue a forma da velocidade planejada. A inclinação só é relevante nessa correção inicial.</figcaption>
+  </figure>
+  <p>Quatro observações saem da tabela.</p>
+  <ol>
+    <li><strong>O modelo de oito estados representa bem a planta.</strong> Os controladores projetados no modelo linear (7) mantêm o desempenho no modelo completo: o erro RMS muda de 0,02 para 0,05 cm em (13) e de 0,13 para 0,16 cm em (18).</li>
+    <li><strong>As duas leis seguem a trajetória com erro de milímetros.</strong> O DLQT tem erro um pouco maior porque o custo (16) troca erro de posição por esforço de comando; aplicado ao próprio modelo linear discreto, ele dá os mesmos 0,13 cm. O erro vem do compromisso do custo, e não da linearização.</li>
+    <li><strong>A antecipação é o que faz a diferença.</strong> A lei proporcional sem antecipação atrasa até 22 cm em relação à referência, porque só pede velocidade depois que o erro aparece.</li>
+    <li><strong>A correção do erro inicial dimensiona o esforço.</strong> Ela leva a inclinação de 0,3° para 3,5° e o comando até o limite de velocidade.</li>
+  </ol>
+
+  <h3>8 · Limitações</h3>
+  <ul>
+    <li><strong>Parâmetros.</strong> Os ganhos são os padrões do firmware 2026.08, e a massa é de catálogo. O atraso do rádio e o ruído de medição não estão em nenhum dos dois modelos.</li>
+    <li><strong>Validação.</strong> A comparação foi feita contra o modelo completo do item 2.8, que é uma reprodução do firmware em Python. Falta repetir o ensaio no CrazySim, que executa o firmware real, e depois em voo.</li>
+    <li><strong>Empuxo de base.</strong> A Equação (4) supõe a parte integral da malha vertical já carregada (item 2.5). Logo após a troca para o modo de velocidade isso não vale.</li>
+    <li><strong>Faixa de validade.</strong> A trajetória de exemplo usa inclinações menores que 4°. A resposta ao degrau de velocidade se mantém linear até cerca de 0,8 m/s (item 2.8).</li>
+    <li><strong>Pesos.</strong> \(Q_y\), \(R\) e \(S\) são valores de exemplo, não um projeto final.</li>
+  </ul>
+
+  <div class="key"><span class="tag">Em uma linha</span><p>Com a velocidade pedida como entrada, o Crazyflie é um modelo de oito estados: um integrador por eixo, em série com a malha de velocidade do firmware. Sobre esse modelo, discretizado a 20 Hz, o DLQR com entrada nominal e o DLQT seguem uma trajetória polinomial com erro de milímetros, também no modelo completo.</p></div>
+
+  <h3>Referências desta seção</h3>
+  <ol class="refs">
+    <li>Cowling, I. D.; Yakimenko, O. A.; Whidborne, J. F.; Cooke, A. K. Direct method based control system for an autonomous quadrotor. <i>Journal of Intelligent &amp; Robotic Systems</i>, 60, p. 285–316, 2010. Equações de translação, lei de rastreamento e polinômios conferidos no PDF em 12/11/2026.</li>
+    <li>Lewis, F. L.; Vrabie, D.; Syrmos, V. L. <i>Optimal Control</i>. 3. ed. Wiley, 2012. Capítulo 4, rastreador linear quadrático. As recursões (17) foram escritas a partir da formulação padrão e testadas no script; a página do livro não foi reconferida.</li>
+    <li>Bitcraze. crazyflie-firmware, versão 2026.08: <code>controller_pid.c</code>, <code>position_controller_pid.c</code> e <code>attitude_pid_controller.c</code>. Ganhos e limites resumidos em <code>docs/firmware_crazyflie.md</code>.</li>
+  </ol>
+  <footer>Rascunho gerado por Claude Code (claude-fable-5-2) em 12/11/2026. Números recalculados em <code>scripts/controle_trajetoria_drone.py</code>. Não revisado.</footer>
+</section>

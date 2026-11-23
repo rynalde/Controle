@@ -1,0 +1,14 @@
+# NVIDIA GPU for the GUI containers: OpenGL on the NVIDIA GPU (MuJoCo viewer, rviz2, cfclient) and CUDA.
+# Needs the NVIDIA driver + NVIDIA Container Toolkit on the host (host/setup_host.sh).
+# Enabled per machine in .env:  COMPOSE_FILE=compose.yaml:compose.nvidia.yaml
+x-nvidia: &nvidia
+  gpus: all
+  environment:
+    NVIDIA_DRIVER_CAPABILITIES: all   # graphics + display + compute (CUDA) + utility (nvidia-smi)
+    # PRIME render offload: on hybrid laptops the Intel iGPU drives the screen, NVIDIA renders.
+    __NV_PRIME_RENDER_OFFLOAD: "1"
+    __GLX_VENDOR_LIBRARY_NAME: nvidia
+
+services:
+  dev: *nvidia
+  hw: *nvidia

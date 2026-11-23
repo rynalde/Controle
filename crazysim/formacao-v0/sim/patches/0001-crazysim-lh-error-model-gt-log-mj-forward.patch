@@ -1,0 +1,42 @@
+--- a/simulator_files/mujoco/crazysim.py	2026-10-29 09:56:32.486917261 -0300
++++ b/simulator_files/mujoco/crazysim.py	2026-10-29 11:11:04.565466197 -0300
+@@ -70,6 +70,8 @@
+ import mujoco.viewer
+ import numpy as np
+ 
++from lh_error_model import GroundTruthLogger, LhErrorModel  # LCP patch
++
+ # ---------------------------------------------------------------------------
+ # CRTP constants (CrtpUtils.h)
+ # ---------------------------------------------------------------------------
+@@ -673,6 +675,8 @@
+         self.model = model
+         self.data = data
+         self.dt = dt
++        self._lh = LhErrorModel.from_env(agent_id, dt)  # LCP patch
++        self._gt = GroundTruthLogger.from_env(agent_id, dt)  # LCP patch
+         self._params = params
+         prefix = f'cf{agent_id}_'
+ 
+@@ -1080,8 +1084,12 @@
+         self._sock.sendto(make_imu_packet(acc, gyro), self._firmware_addr)
+ 
+         # Send pose only when NOT using flowdeck
++        if self._gt is not None:
++            self._gt.log(pos)
+         if not self._flowdeck:
+-            self._sock.sendto(make_pose_packet(pos, quat), self._firmware_addr)
++            pose_pos = pos if self._lh is None else self._lh.apply(pos)  # LCP patch
++            if pose_pos is not None:
++                self._sock.sendto(make_pose_packet(pose_pos, quat), self._firmware_addr)
+ 
+         baro_period = 1.0 / BARO_RATE_HZ
+         self._baro_acc += self.dt
+@@ -1303,6 +1311,7 @@
+             t.join()
+ 
+         self._running = True
++        mujoco.mj_forward(self.model, self.data)  # LCP patch: ground-effect ray needs xmat before the 1st step
+         for agent in self.agents:
+             agent.start_threads()
+ 
