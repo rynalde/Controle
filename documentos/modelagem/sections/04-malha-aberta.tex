@@ -1,0 +1,32 @@
+\section{Análise em Malha Aberta e Controlabilidade}
+\label{sec:malha_aberta}
+
+Antes do projeto do controlador, duas perguntas sobre o par $(A, B)$ de \eqref{eq:ss12_full}: o sistema é estável sem controle? E as quatro entradas conseguem levar os doze estados a qualquer valor?
+
+\subsection{Autovalores}
+
+Os autovalores de $A$ são as raízes de $\det(\lambda I - A) = 0$. Como $A$ representa apenas cadeias de integradores (Seção \ref{sec:estrutura_linear}), a matriz é nilpotente e seu polinômio característico é
+\begin{equation}
+    \det(\lambda I - A) = \lambda^{12} = 0 \quad \Longrightarrow \quad \lambda_1 = \lambda_2 = \dots = \lambda_{12} = 0.
+    \label{eq:eig_open}
+\end{equation}
+Cada autovalor nulo é um integrador, que acumula a entrada e não retorna sozinho ao equilíbrio. Como estão encadeados, a resposta a uma entrada constante cresce com $t^2$ nas cadeias de dois integradores (altura e guinada) e com $t^4$ nas de quatro (posições horizontais): o sistema em malha aberta é instável. Esse crescimento pode ser visto nas respostas ao degrau da Seção \ref{sec:verificacao}.
+
+
+\subsection{Controlabilidade}
+
+O par $(A, B)$ é controlável se a matriz de controlabilidade
+\begin{equation}
+    \mathcal{C} = \begin{bmatrix} B & AB & A^2B & \cdots & A^{11}B \end{bmatrix} \in \mathbb{R}^{12 \times 48}
+    \label{eq:ctrb}
+\end{equation}
+tiver posto completo, $\operatorname{rank}(\mathcal{C}) = 12$. O posto é o número de colunas linearmente independentes, ou seja, de direções distintas do espaço de estados em que as entradas conseguem atuar.
+
+Cada bloco $A^kB$ indica onde as entradas chegam após $k$ integrações. Como cada coluna de $B$ é um vetor canônico (com um único elemento não nulo) e multiplicar por $A$ apenas desloca esse elemento um integrador para trás na cadeia, todas as colunas não nulas de $\mathcal{C}$ são vetores canônicos, e o posto é simplesmente o número de estados distintos alcançados:
+\begin{itemize}
+    \item $B$: as entradas atuam diretamente em $\dot{z}$, $\dot{\phi}$, $\dot{\theta}$ e $\dot{\psi}$ --- posto acumulado $4$;
+    \item $AB$: após uma integração, alcançam $z$, $\phi$, $\theta$ e $\psi$ --- posto acumulado $8$;
+    \item $A^2B$: as cadeias de altura e guinada terminam (colunas nulas); por meio dos termos $A_{4,8} = -g$ e $A_{5,7} = g$, a inclinação alcança $\dot{x}$ e $\dot{y}$ --- posto acumulado $10$;
+    \item $A^3B$: mais uma integração alcança $x$ e $y$ --- posto acumulado $12$.
+\end{itemize}
+Como a cadeia mais longa tem quatro integradores, $A^4 = 0$ e os blocos $A^4B, \dots, A^{11}B$ são nulos. Logo, $\operatorname{rank}(\mathcal{C}) = 12$ e o sistema linearizado é totalmente controlável. Os termos $\pm g$ são essenciais: sem eles, $u_2$ e $u_3$ alcançariam apenas os ângulos, o posto pararia em $8$ e a posição horizontal seria incontrolável --- a aeronave só se desloca horizontalmente inclinando-se.

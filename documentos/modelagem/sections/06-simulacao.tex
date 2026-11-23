@@ -1,0 +1,30 @@
+\section{Validação na Planta Não Linear}
+\label{sec:simulacao}
+
+O ganho \eqref{eq:K_lqr} foi projetado sobre o modelo linear. Para verificar se ele estabiliza a aeronave mesmo com os termos trigonométricos, a lei \eqref{eq:control_law} foi aplicada ao modelo não linear \eqref{eq:nonlinear12}, com a mesma integração da Seção \ref{sec:malha_aberta}. O empuxo normalizado foi saturado no intervalo físico $0 \le u_1 \le F_{\max}/m = 0{,}58/0{,}030 \approx 19{,}33\text{ m/s}^2$ (cerca de $1{,}97\,g$; Tabela \ref{tab:fisica}). A mesma lei, sem saturação, foi aplicada ao modelo linear para comparação. Partindo do \textit{hover} em $(0, 0)$ a $1\text{ m}$ de altura, foram testados dois degraus na referência de posição: um pequeno, para $(0{,}2;\ 0{,}2)\text{ m}$ a $1{,}2\text{ m}$ de altura, e um grande, para $(2;\ 2)\text{ m}$ a $2\text{ m}$ de altura. Os resultados estão na Figura \ref{fig:lqr_mf} e na Tabela \ref{tab:lqr_mf}.
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\linewidth]{figures/lqr_malha_fechada.png}
+\caption{LQR aplicado à planta não linear (linha cheia) e ao modelo linear (tracejado). Esquerda: degrau pequeno; direita: degrau grande. De cima para baixo: posição, ângulos de rolagem e arfagem e empuxo normalizado $u_1$, com o limite físico em vermelho.}
+\label{fig:lqr_mf}
+\end{figure}
+
+\begin{table}[htpb]
+\centering
+\caption{Resultados do LQR na planta não linear.}
+\label{tab:lqr_mf}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Grandeza} & \textbf{Degrau pequeno} & \textbf{Degrau grande} \\ \midrule
+Erro final de posição & $0$ & $0$ \\
+Inclinação máxima, não linear (linear) & $7{,}2^\circ$ ($7{,}4^\circ$) & $71{,}6^\circ$ ($74{,}5^\circ$) \\
+Tempo com $u_1$ saturado & $3\text{ ms}$ & $754\text{ ms}$ \\
+Pico de $|u_2|$, $|u_3|$ & $40\text{ rad/s}^2$ & $400\text{ rad/s}^2$ \\
+Diferença máxima de posição, linear $\times$ não linear & $0{,}3\text{ cm}$ & $79{,}8\text{ cm}$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+No degrau pequeno, as respostas linear e não linear praticamente coincidem: a inclinação máxima de $7{,}2^\circ$ mantém a aproximação $\sin\theta \approx \theta$ válida, e a aeronave atinge a referência em cerca de $1{,}5\text{ s}$ sem sobressinal. No degrau grande, o controlador ainda converge, mas a inclinação chega a $71{,}6^\circ$ --- muito acima dos $10^\circ$ adotados na regra de Bryson e dos $48^\circ$ do círculo de estabilidade linear proposto por \citet{cowling2010} --- e o empuxo permanece saturado por $0{,}75\text{ s}$. Nesse intervalo, a altura praticamente não aumenta: com a aeronave fortemente inclinada, quase todo o empuxo é direcionado para o plano horizontal, o mesmo efeito observado em malha aberta (Tabela \ref{tab:degrau_ma}).
+
+Três conclusões decorrem desses resultados. Primeiro, o LQR projetado no \textit{hover} estabiliza a planta não linear e tem bom desempenho para pequenos desvios. Segundo, a regra de Bryson não impõe limites rígidos: ela apenas define o custo de ultrapassá-los, e mesmo o degrau pequeno exigiu acelerações angulares de $40\text{ rad/s}^2$, o dobro do valor adotado. Terceiro, degraus grandes na referência devem ser evitados: na prática, a referência é suavizada por um gerador de trajetória ou os ângulos são limitados, papel que \citet{cowling2010} atribuem ao planejador com a restrição $\phi^2 + \theta^2 \le (48^\circ)^2$.

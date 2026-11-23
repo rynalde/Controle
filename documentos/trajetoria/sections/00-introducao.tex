@@ -1,0 +1,16 @@
+\section*{Introdução}
+\addcontentsline{toc}{section}{Introdução}
+\label{sec:intro}
+
+O documento de modelagem anterior levou o Crazyflie do modelo não linear de \citet{cowling2010} até um regulador LQR capaz de levar a aeronave a um ponto fixo. Este documento trata do problema seguinte: fazer a aeronave \textbf{seguir uma trajetória}, isto é, estar em cada instante $t$ em uma posição prescrita $p_{\text{ref}}(t)$. A organização segue as seis fases de um projeto de controle:
+\begin{enumerate}
+    \item modelagem física e matemática em tempo contínuo;
+    \item representação em espaço de estados e linearização;
+    \item análise de malha aberta (polos, controlabilidade e observabilidade);
+    \item projeto do controlador de seguimento;
+    \item simulação e validação;
+    \item discretização e implementação digital.
+\end{enumerate}
+As fases 1 a 3 resumem os resultados do documento de modelagem, ao qual se remete para as deduções completas, acrescentando as funções de transferência e a observabilidade. As fases 4 a 6 são o conteúdo novo.
+
+A plataforma é a mesma: Crazyflie 2.1 com \textit{Lighthouse Positioning Deck}, com parâmetros resumidos na Seção \ref{sec:propulsao}, cujo Filtro de Kalman Estendido embarcado fornece todos os estados. Diferentemente do documento de modelagem, que mantém o referencial NED de \citet{cowling2010}, este documento adota o \textbf{referencial do Bitcraze} ($x$ para a frente, $y$ para a esquerda, $z$ para cima), o mesmo do firmware e dos simuladores, de modo que nenhuma conversão de eixos é necessária entre o projeto e o voo (Seção \ref{sec:referencial}). O firmware da Bitcraze já executa trajetórias definidas por trechos polinomiais no seu \textit{high-level commander} \citep{bitcraze_traj, bitcraze_hlc}, o que orienta a escolha das referências feita na Fase 4. Os resultados numéricos foram obtidos com os scripts \texttt{traj\_comum.py}, \texttt{controle\_trajetoria\_cowling.py} e \texttt{mujoco\_crazyflie.py} do repositório do projeto; o script \texttt{lqr\_trajetoria.py} reúne o projeto inteiro em um único arquivo e leva o controlador ao simulador CrazySim (Seção \ref{sec:firmware}).

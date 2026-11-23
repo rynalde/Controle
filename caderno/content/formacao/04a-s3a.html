@@ -1,0 +1,104 @@
+<section id="s3a">
+  <div class="sec-head"><span class="sec-num">03a</span><h2>Do modelo ao computador: controlabilidade, ZOH e o passo \(T_s\)</h2></div>
+  <p class="sub">Quatro perguntas que precisam de resposta antes de projetar qualquer controlador.</p>
+
+  <p>A seção 03 tratou o drone como um ponto que obedece à velocidade. Antes de escolher ganhos, polos ou custos, quatro perguntas precisam de resposta:</p>
+  <ol>
+    <li><strong>Controlabilidade.</strong> Com a entrada que eu tenho, consigo levar o drone para onde eu quiser?</li>
+    <li><strong>Observabilidade.</strong> Medindo só a posição, consigo saber tudo o que acontece com ele?</li>
+    <li><strong>Discretização.</strong> O computador age em passos. Como fica o modelo nesse formato?</li>
+    <li><strong>Escolha de \(T_s\).</strong> De quanto em quanto tempo o computador age?</li>
+  </ol>
+  <p>É o mesmo procedimento do levitador (Caderno do Levitador, seção 08, Ideias 8 e 9). A diferença é a planta.</p>
+
+  <h3>O modelo, com um detalhe a mais</h3>
+  <p>O firmware não atinge a velocidade pedida na hora. Ele leva um tempo \(\tau\) para chegar lá, como o piloto automático de um carro, que não sai de 60 para 80 km/h num estalo. Para cada eixo:</p>
+  <div class="math-block">\[ \dot p = v, \qquad \dot v = \frac{v_{cmd}-v}{\tau} \]</div>
+  <p>A primeira equação diz que a posição muda com a velocidade. A segunda, que a velocidade corre atrás do valor pedido. Em matrizes, com estado \(x=[p,\ v]^T\), entrada \(u=v_{cmd}\) e saída \(y=p\):</p>
+  <div class="math-block">\[
+    A=\begin{bmatrix}0&1\\0&-1/\tau\end{bmatrix},\quad
+    B=\begin{bmatrix}0\\1/\tau\end{bmatrix},\quad
+    C=\begin{bmatrix}1&0\end{bmatrix},\qquad
+    G(s)=\frac{1}{s(\tau s+1)}
+  \]</div>
+  <p>Quando \(\tau\to0\), \(G(s)\to1/s\) e o modelo volta a ser o integrador da seção 03. O valor real de \(\tau\) ainda não foi medido: ele sai de um degrau de velocidade no CrazySim. Nos exemplos abaixo, \(\tau=0{,}2\) s é só um <strong>valor de exemplo</strong>.</p>
+  <div class="warn"><span class="tag">Atenção ao símbolo</span><p>Na seção 03, \(\tau=0{,}5\) s é a <em>antecipação</em> do setpoint (\(\mathbf p_i+\tau\,\mathbf u_i\)). Aqui, \(\tau\) é o <em>atraso</em> da malha de velocidade do firmware. São coisas diferentes.</p></div>
+
+  <h3>Pergunta 1 · Controlabilidade: consigo empurrar o drone para qualquer lugar?</h3>
+  <p><strong>Intuição.</strong> O comando age na velocidade, e a velocidade age na posição. Existe uma corrente que liga a entrada a todos os estados.</p>
+  <p><strong>Teste.</strong> Monte \(\mathcal C=[B\ \ AB]\) e veja se o posto é cheio:</p>
+  <div class="math-block">\[
+    B=\begin{bmatrix}0\\1/\tau\end{bmatrix},\quad AB=\begin{bmatrix}1/\tau\\-1/\tau^2\end{bmatrix}
+    \quad\Longrightarrow\quad \det\mathcal C=-\frac1{\tau^2}\neq0
+  \]</div>
+  <p>\(B\) mostra que a entrada empurra <em>diretamente</em> só a velocidade. \(AB\) mostra que, um "passo" depois, o efeito já chegou à posição. Posto 2: controlável, para qualquer \(\tau>0\).</p>
+
+  <h3>Pergunta 2 · Observabilidade: medindo só a posição, eu sei a velocidade?</h3>
+  <p><strong>Intuição.</strong> Sim. Se você vê a posição mudando, sabe a que velocidade ela muda: velocidade é a derivada da posição.</p>
+  <div class="math-block">\[ \mathcal O=\begin{bmatrix}C\\CA\end{bmatrix}=\begin{bmatrix}1&0\\0&1\end{bmatrix},\qquad \det\mathcal O=1 \]</div>
+  <p>Posto 2: observável. O controlador vai precisar da velocidade, e isso garante que ela pode ser estimada sem um sensor só para ela. Com três eixos, os blocos são iguais e desacoplados, e os postos ficam 6 de 6.</p>
+
+  <h3>Pergunta 3 · Discretização: o computador age em passos</h3>
+  <p>O computador lê a posição, calcula o comando, envia e espera \(T_s\) segundos. Nesse intervalo, o comando fica <strong>parado</strong>: vira uma escadinha. Isso é o <strong>ZOH</strong> (<em>zero-order hold</em>, segurador de ordem zero). Queremos a regra exata "estado agora → estado no próximo passo":</p>
+  <div class="math-block">\[ x_{k+1}=A_d\,x_k+B_d\,u_k \]</div>
+  <p>A receita é uma só: resolver a equação diferencial <strong>dentro de um passo</strong>, com \(u\) constante.</p>
+
+  <h4 class="step">Integrador puro (\(\dot p=u\))</h4>
+  <p>Com velocidade constante \(u\) durante \(T_s\) segundos, o drone anda \(T_s\,u\):</p>
+  <div class="math-block">\[ p_{k+1}=p_k+T_s\,u_k \qquad (A_d=1,\ B_d=T_s) \]</div>
+  <p>Aqui o ZOH dá exatamente o mesmo que Euler (\(I+T_sA\)). É por isso que a fórmula \(z=1+\Delta t\,s\) da seção 08 é exata para o integrador.</p>
+
+  <h4 class="step">Com o atraso \(\tau\)</h4>
+  <p>Chame \(a=e^{-T_s/\tau}\), um número entre 0 e 1.</p>
+  <p><strong>Velocidade.</strong> Ela se aproxima exponencialmente do valor pedido. Depois de um passo, guarda a fração \(a\) do valor antigo e ganha a fração \(1-a\) do pedido:</p>
+  <div class="math-block">\[ v_{k+1}=a\,v_k+(1-a)\,u_k \]</div>
+  <p><strong>Posição.</strong> Ela soma tudo o que a velocidade fez durante o passo. Integrando a curva exponencial:</p>
+  <div class="math-block">\[ p_{k+1}=p_k+\tau(1-a)\,v_k+\big(T_s-\tau(1-a)\big)\,u_k \]</div>
+  <p>Pondo os coeficientes em matriz:</p>
+  <div class="math-block">\[
+    A_d=\begin{bmatrix}1&\tau(1-a)\\0&a\end{bmatrix},\qquad
+    B_d=\begin{bmatrix}T_s-\tau(1-a)\\1-a\end{bmatrix}
+  \]</div>
+  <p>Os autovalores de \(A_d\) são \(1\) e \(a\), ou seja, \(e^{\lambda T_s}\) para \(\lambda=0\) e \(\lambda=-1/\tau\). Esse é o mapa exato \(z=e^{sT_s}\) entre o plano \(s\) e o plano \(z\).</p>
+  <p><strong>Com números</strong> (\(\tau=0{,}2\) s de exemplo, \(T_s=0{,}05\) s): \(a=e^{-0{,}25}=0{,}7788\), e</p>
+  <div class="math-block">\[
+    A_d=\begin{bmatrix}1&0{,}04424\\0&0{,}778801\end{bmatrix},\qquad
+    B_d=\begin{bmatrix}0{,}00576\\0{,}221199\end{bmatrix}
+  \]</div>
+  <p><strong>Conferência no computador.</strong> Existe um atalho que faz a mesma conta: a exponencial da matriz aumentada \(\exp\!\Big(\begin{bmatrix}A&B\\0&0\end{bmatrix}T_s\Big)\). O bloco de cima à esquerda é \(A_d\) e o de cima à direita é \(B_d\). No script do projeto, a dedução à mão e o atalho diferem em \(10^{-16}\), que é só arredondamento.</p>
+  <p><strong>E Euler?</strong> Euler finge que a velocidade fica parada durante o passo inteiro: \(A_d^E=I+T_sA\). Com os mesmos números, ele dá \(\begin{bmatrix}1&0{,}05\\0&0{,}75\end{bmatrix}\) no lugar de \(A_d\). Pior: o polo de Euler é \(1-T_s/\tau\), que sai do círculo unitário quando \(T_s>2\tau\), mesmo com o sistema real sendo estável. O polo exato \(a=e^{-T_s/\tau}\) fica sempre entre 0 e 1.</p>
+
+  <div class="widget" id="w-zoh">
+    <p class="widget-title"><span class="tag">Interativo</span>Degrau de velocidade: contínuo, ZOH exato e Euler</p>
+    <div class="controls">
+      <label class="ctl" for="z-tau">τ <input id="z-tau" type="range" min="0.02" max="0.6" step="0.01" value="0.2"><output id="z-tau-out"></output></label>
+      <label class="check" for="z-ts">passo T_s
+        <select id="z-ts"><option value="0.01">10 ms</option><option value="0.02">20 ms</option><option value="0.05" selected>50 ms</option><option value="0.1">100 ms</option><option value="0.2">200 ms</option></select>
+      </label>
+    </div>
+    <svg id="z-plot" class="svg-plot" viewBox="0 0 640 240" role="img" aria-label="Velocidade ao longo do tempo depois de um degrau no comando"></svg>
+    <div class="legend"><span><i style="background:var(--muted)"></i>comando (degrau)</span><span><i style="background:var(--accent)"></i>contínuo (linha) e ZOH (bolinhas)</span><span><i style="background:var(--d1)"></i>Euler (tracejado)</span></div>
+    <div class="readout">
+      <div><span class="tag">polo exato a</span><output id="z-a"></output></div>
+      <div><span class="tag">polo de Euler</span><output id="z-e"></output></div>
+      <div><span class="tag">maior erro de Euler</span><output id="z-err"></output></div>
+    </div>
+  </div>
+  <p>As bolinhas caem sempre em cima da curva contínua: o ZOH é exato nos instantes de amostragem. O tracejado de Euler se afasta quando \(T_s\) fica perto de \(\tau\). Ponha \(\tau\) abaixo de 0,1 s com passo de 200 ms e veja Euler oscilar e crescer.</p>
+
+  <h3>Pergunta 4 · De quanto em quanto tempo agir?</h3>
+  <p>\(T_s\) não se escolhe no chute. São cinco critérios:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Critério</th><th>O que limita</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td>(i) Não amostrar mais rápido do que chega a medição</td><td>pose pelo Crazyswarm2 a 20 Hz; log do cflib a 50 Hz</td><td>\(T_s\ge0{,}05\) s (ou \(0{,}02\) s pelo cflib)</td></tr>
+      <tr><td>(ii) Não mandar setpoint mais rápido do que o firmware usa</td><td>malha de posição do firmware a 100 Hz</td><td>\(T_s\ge0{,}01\) s</td></tr>
+      <tr><td>(iii) Amostrar de 20 a 30 vezes mais rápido que a banda da malha</td><td>\(\omega_s=2\pi/T_s\ge(20\text{ a }30)\,\omega_{BW}\)</td><td>com 50 ms: \(\omega_{BW}\le4{,}19\) a \(6{,}28\) rad/s</td></tr>
+      <tr><td>(iv) A nossa malha bem mais lenta que a do firmware</td><td>\(\omega_{BW}\le(1/\tau)/10\) a \((1/\tau)/5\)</td><td>depende de \(\tau\), ainda não medido</td></tr>
+      <tr><td>(v) Atraso do rádio</td><td>um atraso de \(d\) passos vira \(d\) estados a mais; o sistema continua controlável</td><td>latência ainda não medida no LCP</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Escolha: \(T_s=0{,}05\) s (20 Hz).</strong> É o ritmo em que a posição de cada drone chega. Calcular mais rápido só repetiria a conta com o mesmo dado velho. A lei de formação atual, com \(k=1\) s⁻¹ (polo em \(-1\) rad/s, ou \(1-kT_s=0{,}95\) em tempo discreto), pede bem menos do que o limite de cerca de 4 rad/s.</p>
+
+  <div class="key"><span class="tag">Em uma linha</span><p>O drone estabilizado pode ser comandado e observado só com a posição. No computador, a cada 50 ms, ele vira \(p_{k+1}=p_k+0{,}05\,u_k\), ou a versão com \(A_d\) e \(B_d\) quando \(\tau\) for medido. É com essa equação que começa a alocação de polos.</p></div>
+</section>

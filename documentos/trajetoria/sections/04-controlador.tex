@@ -1,0 +1,92 @@
+\section{Fase 4 --- Projeto do Controlador de Seguimento}
+\label{sec:fase4}
+
+\subsection{Ganho LQR}
+
+Como o sistema é MIMO, o ganho $K \in \mathbb{R}^{4\times12}$ é obtido por LQR, que minimiza $J = \int_0^\infty (\delta x^T Q\,\delta x + \delta u^T R\,\delta u)\,dt$. Os pesos seguem a regra de Bryson, com o peso de cada variável igual ao inverso do quadrado do maior valor aceitável: $10\text{ cm}$ em posição, $0{,}5\text{ m/s}$ em velocidade, $10^\circ$ em ângulo, $2\text{ rad/s}$ em taxa, $0{,}5\,g$ em $\delta u_1$ e $20\text{ rad/s}^2$ em $u_2, u_3, u_4$. São escolhas de projeto, revisitadas na Seção \ref{sec:sintonia}. A solução da equação de Riccati (\texttt{control.lqr}) é
+\begin{equation}
+{\small\setlength{\arraycolsep}{2.2pt}
+K = \begin{bNiceArray}{cccccccccccc}[first-row, first-col]
+ & x & y & z & \dot{x} & \dot{y} & \dot{z} & \phi & \theta & \psi & \dot{\phi} & \dot{\theta} & \dot{\psi} \\
+\delta u_1 & 0 & 0 & 49{,}05 & 0 & 0 & 13{,}94 & 0 & 0 & 0 & 0 & 0 & 0 \\
+u_2 & 0 & -200{,}0 & 0 & 0 & -107{,}95 & 0 & 246{,}55 & 0 & 0 & 24{,}35 & 0 & 0 \\
+u_3 & 200{,}0 & 0 & 0 & 107{,}95 & 0 & 0 & 0 & 246{,}55 & 0 & 0 & 24{,}35 & 0 \\
+u_4 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 114{,}59 & 0 & 0 & 18{,}14
+\end{bNiceArray}}
+\label{eq:K}
+\end{equation}
+com polos de malha fechada entre $-3{,}41$ e $-9{,}07$ (parte real). Os sinais leem-se diretamente: um erro positivo em $x$ (aeronave à frente da referência) entra em $u = -K\,\delta x$ como $u_3 < 0$, que eleva o nariz e a traz de volta; um erro positivo em $y$ (à esquerda) gera $u_2 > 0$, que a inclina para a direita.
+
+\subsection{Da Regulação ao Seguimento}
+
+Para levar a aeronave a um ponto fixo, a lei de controle é $u = u_e - K(x - x_{\text{ref}})$, em que $u_e = [g, 0, 0, 0]^T$ sustenta o peso e $K$ corrige o desvio. Para seguir uma trajetória, a referência passa a variar no tempo, e o equilíbrio $u_e$ deixa de ser o comando correto: para percorrer uma curva, a aeronave precisa estar inclinada e acelerando. \citet{cowling2010} propõem a lei de seguimento
+\begin{equation}
+    u(t) = u_{\text{ref}}(t) - K\,\big(x(t) - x_{\text{ref}}(t)\big),
+    \label{eq:lei}
+\end{equation}
+com duas parcelas de papéis distintos:
+\begin{itemize}
+    \item \textbf{Antecipação (\textit{feedforward}), $u_{\text{ref}}(t)$:} o comando que faria o modelo percorrer a trajetória exatamente, se não houvesse erro. Ele é calculado com antecedência, a partir da própria trajetória.
+    \item \textbf{Realimentação, $-K(x - x_{\text{ref}})$:} corrige o que a antecipação não prevê --- condição inicial diferente, perturbações e diferenças entre o modelo e o drone real.
+\end{itemize}
+O ganho $K$ é o mesmo da regulação, projetado no \textit{hover}; ele é válido enquanto a trajetória exigir inclinações pequenas, o que é verificado na Fase 5.
+
+\subsection{Referências por Planicidade Diferencial}
+
+Para usar \eqref{eq:lei}, é preciso conhecer o estado completo $x_{\text{ref}}(t)$ e a entrada $u_{\text{ref}}(t)$, e não apenas a posição desejada. O quadricóptero é \textbf{diferencialmente plano}: todos os estados e entradas podem ser escritos a partir das saídas $(x, y, z, \psi)$ e de suas derivadas \citep{cowling2010, mellinger2011}. Com $\psi = 0$, isolando $u_1$, $\phi$ e $\theta$ em \eqref{eq:edos}:
+\begin{align}
+    u_{1,\text{ref}} &= \sqrt{\ddot{x}_r^2 + \ddot{y}_r^2 + (g + \ddot{z}_r)^2}, \label{eq:flat_u1} \\
+    \phi_{\text{ref}} &= \arcsin\!\left(\frac{-\ddot{y}_r}{u_{1,\text{ref}}}\right), \qquad
+    \theta_{\text{ref}} = \operatorname{atan2}\!\left(\ddot{x}_r,\ g + \ddot{z}_r\right), \label{eq:flat_ang} \\
+    u_{2,\text{ref}} &= \ddot{\phi}_{\text{ref}}, \qquad u_{3,\text{ref}} = \ddot{\theta}_{\text{ref}}, \qquad u_{4,\text{ref}} = 0 , \label{eq:flat_u}
+\end{align}
+em que o índice $r$ indica a trajetória de referência. O estado de referência é então $x_{\text{ref}} = [p_r,\ \dot{p}_r,\ \phi_{\text{ref}},\ \theta_{\text{ref}},\ 0,\ \dot{\phi}_{\text{ref}},\ \dot{\theta}_{\text{ref}},\ 0]^T$. Como $u_{2}$ e $u_{3}$ são segundas derivadas dos ângulos, e os ângulos dependem da aceleração, a trajetória precisa ser suave até a quarta derivada da posição (o \textit{snap}).
+
+As Equações \eqref{eq:flat_ang} foram obtidas diretamente de \eqref{eq:edos}; a função $\operatorname{atan2}$ mantém o quadrante correto mesmo quando $g + \ddot{z}_r$ se aproxima de zero (queda livre), caso em que a inclinação deixa de ser definida e a trajetória deve ser rejeitada. As expressões correspondentes em \citet{cowling2010} (Eqs.~28--29 do artigo) aparecem com os sinais trocados em relação às suas próprias equações de translação; aqui os sinais foram deduzidos de \eqref{eq:edos} e confirmados em simulação.
+
+\subsection{Trajetórias de Referência}
+
+Três trajetórias foram definidas, todas a $1\text{ m}$ de altura (exceto onde indicado), partindo e terminando em repouso:
+\begin{itemize}
+    \item \textbf{Círculo:} raio de $0{,}5\text{ m}$ e período de $4\text{ s}$ ($0{,}79\text{ m/s}$).
+    \item \textbf{Oito (lemniscata de Gerono):} $x = a\sin f$, $y = \tfrac{a}{2}\sin 2f$, com $a = 0{,}6\text{ m}$ e período de $6\text{ s}$.
+    \item \textbf{\textit{Waypoints}:} quadrado de $1\text{ m}$ com subida a $1{,}5\text{ m}$ no primeiro trecho e descida no terceiro, com $2{,}5\text{ s}$ por trecho.
+\end{itemize}
+No círculo e no oito, a velocidade angular da trajetória sobe e desce suavemente nos primeiros e últimos $2\text{ s}$. Em ambos os casos, e entre \textit{waypoints}, usa-se o polinômio de 7ª ordem
+\begin{equation}
+    S(s) = 35 s^4 - 84 s^5 + 70 s^6 - 20 s^7, \qquad s \in [0, 1],
+    \label{eq:poly7}
+\end{equation}
+que vai de $0$ a $1$ com velocidade, aceleração e \textit{jerk} nulos nas extremidades. Entre dois \textit{waypoints} $p_i$ e $p_{i+1}$, $p_r(t) = p_i + (p_{i+1} - p_i)\,S(t/T_{\text{seg}})$. 
+
+Duas ressalvas. Primeiro, $S$ anula velocidade, aceleração e \textit{jerk} nas extremidades, mas não o \textit{snap}: $S''''(0) = 840$ e $S''''(1) = -840$. Em cada junção entre trechos, portanto, $u_{2,\text{ref}}$ e $u_{3,\text{ref}}$ têm um salto (cerca de $2{,}2\text{ rad/s}^2$ nos \textit{waypoints} deste documento), pequeno diante dos $20\text{ rad/s}^2$ admitidos na sintonia, mas que um polinômio de 9ª ordem ou uma trajetória de mínimo \textit{snap} eliminaria. Segundo, trechos de 7ª ordem são o formato que o \textit{high-level commander} do Crazyflie executa a bordo \citep{bitcraze_traj}, mas ele os segue com o controlador do próprio firmware (PID em cascata ou Mellinger), e não com o LQR deste documento. Enviar a trajetória ao \textit{high-level commander} serve como base de comparação; para voar com o LQR, é o controlador que precisa ser levado ao drone (Seção \ref{sec:firmware}).
+
+\subsection{Viabilidade: Limite de Inclinação}
+\label{sec:viabilidade}
+
+Pelas equações de planicidade, a inclinação de referência depende apenas da aceleração pedida pela trajetória. Uma trajetória só é viável no Crazyflie se essa inclinação não ultrapassar os $20^\circ$ do firmware, isto é, se a aceleração horizontal ficar abaixo de $a_{h,\max}$ em \eqref{eq:ah_max}. No círculo de raio $r$ percorrido com velocidade $v$, a aceleração é centrípeta, $v^2/r$, e a condição fica
+\begin{equation}
+    \tan\theta = \frac{v^2}{r\,g} \le \tan 20^\circ
+    \quad \Longrightarrow \quad
+    v \le \sqrt{r\,g\tan 20^\circ} .
+    \label{eq:vmax_circulo}
+\end{equation}
+Para $r = 0{,}5\text{ m}$, $v_{\max} \approx 1{,}34\text{ m/s}$, o que corresponde a um período mínimo de $2\pi r / v_{\max} \approx 2{,}35\text{ s}$. A Figura \ref{fig:limite_angulo} confirma o resultado: a inclinação máxima pedida pela referência coincide com a fórmula e cruza os $20^\circ$ exatamente nesse ponto. Com período de $2{,}5\text{ s}$ a referência pede $17{,}8^\circ$; com $2{,}2\text{ s}$, já pede $22{,}6^\circ$ e não pode ser executada pelo firmware.
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/fase4_limite_angulo.png}
+\caption{Inclinação máxima exigida pelo círculo de raio $0{,}5\text{ m}$ em função da velocidade, com o limite de $20^\circ$ do firmware.}
+\label{fig:limite_angulo}
+\end{figure}
+
+As três trajetórias deste documento pedem no máximo $7{,}6^\circ$ (Tabela \ref{tab:trajetorias}), bem dentro do limite. No círculo, com período de $4\text{ s}$ ($0{,}79\text{ m/s}$), a margem é de quase três vezes em inclinação.
+
+\subsection{Três Níveis de Referência}
+
+Para mostrar o papel de cada parcela de \eqref{eq:lei}, comparam-se três níveis de informação fornecida ao controlador:
+\begin{enumerate}
+    \item \textbf{Só posição:} $x_{\text{ref}} = [p_r, 0, \dots, 0]$ e $u_{\text{ref}} = u_e$ --- o controlador persegue um ponto que se move.
+    \item \textbf{Posição e velocidade:} acrescenta $\dot{p}_r$ a $x_{\text{ref}}$, ainda com $u_{\text{ref}} = u_e$.
+    \item \textbf{Planicidade completa:} $x_{\text{ref}}$ e $u_{\text{ref}}$ de \eqref{eq:flat_u1}--\eqref{eq:flat_u}.
+\end{enumerate}

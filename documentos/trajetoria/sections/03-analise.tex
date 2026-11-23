@@ -1,0 +1,8 @@
+\section{Fase 3 --- Análise de Malha Aberta e Propriedades}
+\label{sec:fase3}
+
+\paragraph{Polos.} Como $A$ contém apenas cadeias de integradores, $\det(\lambda I - A) = \lambda^{12}$: os doze polos estão em $s = 0$, repetidos e encadeados. Em malha aberta, qualquer entrada constante faz a altura crescer com $t^2$ e a posição horizontal com $t^4$ --- o sistema é instável e precisa de realimentação.
+
+\paragraph{Controlabilidade.} A matriz $\mathcal{C} = [B,\ AB,\ \dots,\ A^{11}B]$ tem posto $12$: as entradas alcançam diretamente $\dot{z}$, $\dot{\phi}$, $\dot{\theta}$ e $\dot{\psi}$, e, por meio de integrações sucessivas e dos termos $\pm g$, todos os demais estados. O sistema é totalmente controlável.
+
+\paragraph{Observabilidade.} A matriz de observabilidade $\mathcal{O} = [C^T,\ (CA)^T,\ \dots,\ (CA^{11})^T]^T$ também tem posto $12$, mesmo quando só posição e guinada são medidas ($C \in \mathbb{R}^{4\times12}$): velocidades, ângulos e taxas podem ser reconstruídos a partir das derivadas da posição, que carregam a informação dos ângulos através dos termos $\pm g$. No Crazyflie, essa reconstrução é feita pelo EKF embarcado, que fornece todos os estados; o projeto a seguir assume, portanto, realimentação de estado completo ($C = I_{12}$).

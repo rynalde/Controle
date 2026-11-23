@@ -1,5 +1,10 @@
 # Scripts
 
 * [Levitator numerical check](../../../verificacao_levitador.py) - recomputes the levitator figures from the Phase 2 and 3 parameters with NumPy and SciPy
+* [Drone state-space control, sheet item 1](../../../scripts/controle_drone_item1.py) - recomputes every figure in docs/item1_controle_drone.md (per-axis model of the firmware-stabilised drone with velocity input; hover physics kept as an annex; later stages added as they are done)
+* [Levitator serial telemetry and error metrics](../../../scripts/plot_levitador_serial.py) - reads the PID firmware telemetry (live from the serial port or from a saved CSV), plots height, error and PWM, and computes the error metrics (overshoot, peak and settling time, IAE/ISE/ITAE, steady-state error) per reference step
+* [Crazyflie firmware figures, sheet item 2](../../../scripts/firmware_crazyflie.py) - recomputes the figures in docs/firmware_crazyflie.md (PWM-to-thrust map, hover PWM, velocity-loop time constants predicted from the firmware 2026.08 default gains)
+* [Crazyflie nonlinear model, sheet item 2](../../../scripts/modelo_nao_linear_drone.py) - nonlinear Crazyflie model (rigid body, mixer, PWM-to-thrust map and the firmware 2026.08 PID cascade) driven by velocity commands, plus the reduced model with the firmware as a ready-made block; derives the equations, the hover Jacobians and the state-space matrices with SymPy; recomputes every figure in docs/item2_modelo_nao_linear.md and in notebook section 02a
+* [Drone state-space model with velocity input and trajectory tracker, sheet items 1 to 3](../../../scripts/controle_trajetoria_drone.py) - 8-state model of the firmware-stabilised Crazyflie with the velocityWorld command as input (Jacobians, subsystems, controllability, ZOH at 20 Hz), flatness-based reference from a fifth-degree polynomial, DLQR and finite-horizon DLQT, and tracking simulations on the 8-state model and on the full model of modelo_nao_linear_drone.py; recomputes every figure in notebook section 03b and, with the optional `graficos` part (matplotlib), writes its four plots to caderno/public/figuras/formacao-03b/ (weights and trajectory are example values)
 
-_Created: 2026-11-09 · Last updated: 2026-11-09T19:56:38Z_
+_Created: 2026-11-09 · Last updated: 2026-11-12T13:01:54Z_

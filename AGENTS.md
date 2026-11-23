@@ -20,7 +20,11 @@ Internship project (IFMA / LCP-UFMA). The workflow is **daily reports → articl
 | `artigo/` | The LaTeX article. Written only from reports. Does not exist until the first report is `stable`. |
 | `caderno/` | Next.js study notebook. It has its own `caderno/AGENTS.md`; read it before touching code there. |
 | `PLANO_Q2_Levitador_Crazyflie.md`, `TODO_caderno.md` | Planning documents. Reference only. |
-| `verificacao_levitador.py` | Recomputes the levitator numbers. |
+| `documentos/` | The two LaTeX documents of the drone work, each with its compiled PDF: `modelagem/` (Cowling model, hover linearization, LQR; NED frame) and `trajetoria/` (trajectory tracking, discretization, MuJoCo, firmware and CrazySim; Bitcraze frame). |
+| `scripts/` | The scripts behind every number and figure of the documents: `modelagem_cowling.py` (document 1), `traj_comum.py` + `controle_trajetoria_cowling.py` (document 2), `mujoco_crazyflie.py` (MuJoCo tests). Outputs go to `dados/`. |
+| `modelos/` | MuJoCo model of the Crazyflie (Menagerie, adjusted to 30 g). |
+| `crazysim/` | Docker setup of the CrazySim simulator (real firmware + MuJoCo) and the LQR flight: `src/lqr_trajetoria.py`, `tools/sim_uv.sh`; see `crazysim/README.md`. |
+| `prompts/` | Specification for a coding agent (LQI, mixer, validation). |
 
 ## OKF bundle (`relatorios/`)
 
@@ -96,7 +100,7 @@ Rules:
 
 ## Numbers
 
-- A numerical value enters a report or the article only after it is recomputed with `verificacao_levitador.py` (or a script indexed in `relatorios/references/scripts/`).
+- A numerical value enters a report or the article only after it is recomputed with a script in `scripts/` (or one indexed in `relatorios/references/scripts/`).
 - A parameter that was not measured on the bench is labelled as a course example value, never as data. `K = 1` and `τ = 1 s` are example values.
 
 ## Do not

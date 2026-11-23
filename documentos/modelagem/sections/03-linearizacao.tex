@@ -1,0 +1,243 @@
+\section{Linearização em Torno do \textit{Hover}}
+\label{sec:linearizacao}
+
+O projeto de um controlador linear exige um modelo da forma $\dot{x} = Ax + Bu$. Como as linhas 4--6 de \eqref{eq:nonlinear12_expanded} não são lineares, o modelo é aproximado, perto de um ponto de operação, por sua expansão de Taylor de primeira ordem --- a versão multivariável de trocar uma curva por sua reta tangente. O processo tem três etapas: escolher o ponto de equilíbrio, calcular os Jacobianos nesse ponto e montar as matrizes $A$ e $B$.
+
+\subsection{Ponto de Equilíbrio}
+\label{sec:hover_eq}
+
+Um equilíbrio $(x_e, u_e)$ é um par estado--entrada em que todas as derivadas se anulam, $g(x_e, u_e) = 0$: mantida a entrada $u_e$, a aeronave permanece em $x_e$. O equilíbrio de interesse é o voo pairado (\textit{hover}). Impondo $\dot{x} = 0$ em \eqref{eq:nonlinear12_expanded}:
+\begin{itemize}
+    \item \textbf{Linhas 1--3 e 7--12:} velocidades e taxas angulares nulas, e $u_2 = u_3 = u_4 = 0$.
+    \item \textbf{Linha 6:} $g - u_1\cos\phi\cos\theta = 0$ exige $u_1 \neq 0$.
+    \item \textbf{Linha 5:} $u_1\sin\phi = 0$ com $u_1 \neq 0$ exige $\phi = 0$ (descartando $\phi = \pi$, voo invertido).
+    \item \textbf{Linha 4:} $-u_1\cos\phi\sin\theta = 0$ exige, analogamente, $\theta = 0$.
+    \item \textbf{De volta à linha 6:} com $\phi = \theta = 0$, resulta $u_1 = g$.
+\end{itemize}
+A posição não aparece em $g(x,u)$, logo qualquer posição é um ponto de pairagem válido; adota-se também $\psi_e = 0$, coerente com a hipótese da Seção \ref{sec:modelo}. O equilíbrio é
+\begin{equation}
+    x_e = \big[\, x_e,\ y_e,\ z_e,\ 0,\ 0,\ 0,\ 0,\ 0,\ 0,\ 0,\ 0,\ 0 \,\big]^T, \qquad
+    u_e = \big[\, g,\ 0,\ 0,\ 0 \,\big]^T .
+    \label{eq:hover_eq}
+\end{equation}
+
+Como $u_1 = \sum_i F_i/m$, a condição $u_{1,e} = g$ equivale a $F_{\text{total}} = mg$, isto é, a um \textbf{empuxo excedente} nulo:
+\begin{equation}
+    \Delta F(\omega) = F_{\text{total}}(\omega) - m g = 4 k_F \, \omega^2 - m g = 0 \quad \Longrightarrow \quad \omega_{\text{hover}} = \sqrt{\frac{mg}{4k_F}} \approx 1\,863\text{ rad/s},
+    \label{eq:excess_thrust}
+\end{equation}
+com cada rotor fornecendo $F_i = mg/4 \approx 0{,}074\text{ N}$. A Figura \ref{fig:hover_thrust} mostra essa condição: para $\omega < \omega_{\text{hover}}$ o empuxo não sustenta o peso ($\Delta F < 0$), e para $\omega > \omega_{\text{hover}}$ sobra empuxo para subir e manobrar, até $\Delta F_{\max} \approx +0{,}286\text{ N}$ em $\omega_{\max}$.
+
+\begin{figure}[htpb]
+\centering
+    \input{figures/hover_thrust_tikz}
+\caption{Esquerda: empuxo total $F_{\text{total}}(\omega)$ em função da velocidade angular dos motores ($\text{rad/s}$) e linha constante do peso $P = mg$. Direita: empuxo excedente ($\Delta F = F_{\text{total}} - mg$) evidenciando a transição entre regime descendente ($\Delta F < 0$), voo pairado ($\Delta F = 0$) e regime ascendente ($\Delta F > 0$).}
+\label{fig:hover_thrust}
+\end{figure}
+
+\subsection{Jacobianos e Matrizes $A$ e $B$}
+
+Definem-se os desvios em relação ao equilíbrio e expande-se $g(x,u)$ em série de Taylor de primeira ordem:
+\begin{equation}
+    \delta x = x - x_e, \qquad \delta u = u - u_e \quad \Longrightarrow \quad \delta u = \big[\, u_1 - g,\ u_2,\ u_3,\ u_4 \,\big]^T,
+    \label{eq:deviation}
+\end{equation}
+\begin{equation}
+    \dot{x} = g(x, u) \approx \underbrace{g(x_e, u_e)}_{=\,0} + \left.\frac{\partial g}{\partial x}\right|_{(x_e, u_e)} \delta x + \left.\frac{\partial g}{\partial u}\right|_{(x_e, u_e)} \delta u.
+    \label{eq:taylor}
+\end{equation}
+Como $x_e$ é constante, $\delta\dot{x} = \dot{x}$, e o modelo linearizado é
+\begin{equation}
+    \delta\dot{x} = A\,\delta x + B\,\delta u, \qquad A = \left.\frac{\partial g}{\partial x}\right|_{(x_e, u_e)} \in \mathbb{R}^{12\times 12}, \quad B = \left.\frac{\partial g}{\partial u}\right|_{(x_e, u_e)} \in \mathbb{R}^{12\times 4}.
+    \label{eq:linear_model}
+\end{equation}
+
+Assim, $\delta u_1 = u_1 - g$ é o quanto o empuxo normalizado excede o necessário para pairar. A linha $i$ de $A$ contém as derivadas de $g_i$ em relação aos 12 estados, e a linha $i$ de $B$, em relação às 4 entradas; cada derivada é calculada de forma geral e depois avaliada em $\phi = \theta = 0$, $u_1 = g$.
+
+\paragraph{Linhas lineares (1--3 e 7--12).} Cada uma copia um estado ou uma entrada e tem uma única derivada não nula, igual a $1$:
+\begin{equation}
+\begin{aligned}
+    g_1 &= \dot{x} &&\Rightarrow\ \frac{\partial g_1}{\partial \dot{x}} = 1, &\qquad
+    g_7 &= \dot{\phi} &&\Rightarrow\ \frac{\partial g_7}{\partial \dot{\phi}} = 1, &\qquad
+    g_{10} &= u_2 &&\Rightarrow\ \frac{\partial g_{10}}{\partial u_2} = 1, \\[8pt]
+    g_2 &= \dot{y} &&\Rightarrow\ \frac{\partial g_2}{\partial \dot{y}} = 1, &\qquad
+    g_8 &= \dot{\theta} &&\Rightarrow\ \frac{\partial g_8}{\partial \dot{\theta}} = 1, &\qquad
+    g_{11} &= u_3 &&\Rightarrow\ \frac{\partial g_{11}}{\partial u_3} = 1, \\[8pt]
+    g_3 &= \dot{z} &&\Rightarrow\ \frac{\partial g_3}{\partial \dot{z}} = 1, &\qquad
+    g_9 &= \dot{\psi} &&\Rightarrow\ \frac{\partial g_9}{\partial \dot{\psi}} = 1, &\qquad
+    g_{12} &= u_4 &&\Rightarrow\ \frac{\partial g_{12}}{\partial u_4} = 1.
+\end{aligned}
+\label{eq:jac_linear_rows}
+\end{equation}
+
+\paragraph{Linhas não lineares (4--6).} Dependem apenas de $\phi$, $\theta$ e $u_1$, o que deixa três derivadas por linha:
+
+\medskip
+\noindent\textit{Linha 4 --- aceleração longitudinal}, $g_4 = -u_1 \cos\phi \sin\theta$:
+\begin{equation}
+\begin{aligned}
+    \frac{\partial g_4}{\partial \phi}   &= -u_1 (-\sin\phi) \sin\theta = u_1 \sin\phi \sin\theta &&\xrightarrow{\ \text{hover}\ } g \cdot 0 \cdot 0 = 0 \\[8pt]
+    \frac{\partial g_4}{\partial \theta} &= -u_1 \cos\phi \cos\theta                              &&\xrightarrow{\ \text{hover}\ } -g \cdot 1 \cdot 1 = \boxed{-g} \\[8pt]
+    \frac{\partial g_4}{\partial u_1}    &= -\cos\phi \sin\theta                                  &&\xrightarrow{\ \text{hover}\ } -1 \cdot 0 = 0
+\end{aligned}
+\label{eq:jac_g4}
+\end{equation}
+
+\noindent\textit{Linha 5 --- aceleração lateral}, $g_5 = u_1 \sin\phi$:
+\begin{equation}
+\begin{aligned}
+    \frac{\partial g_5}{\partial \phi}   &= u_1 \cos\phi &&\xrightarrow{\ \text{hover}\ } g \cdot 1 = \boxed{g} \\[8pt]
+    \frac{\partial g_5}{\partial \theta} &= 0            &&\xrightarrow{\ \text{hover}\ } 0 \\[8pt]
+    \frac{\partial g_5}{\partial u_1}    &= \sin\phi     &&\xrightarrow{\ \text{hover}\ } 0
+\end{aligned}
+\label{eq:jac_g5}
+\end{equation}
+
+\noindent\textit{Linha 6 --- aceleração vertical}, $g_6 = g - u_1 \cos\phi \cos\theta$:
+\begin{equation}
+\begin{aligned}
+    \frac{\partial g_6}{\partial \phi}   &= -u_1 (-\sin\phi) \cos\theta = u_1 \sin\phi \cos\theta &&\xrightarrow{\ \text{hover}\ } g \cdot 0 \cdot 1 = 0 \\[8pt]
+    \frac{\partial g_6}{\partial \theta} &= -u_1 \cos\phi (-\sin\theta) = u_1 \cos\phi \sin\theta &&\xrightarrow{\ \text{hover}\ } g \cdot 1 \cdot 0 = 0 \\[8pt]
+    \frac{\partial g_6}{\partial u_1}    &= -\cos\phi \cos\theta                                  &&\xrightarrow{\ \text{hover}\ } -1 \cdot 1 = \boxed{-1}
+\end{aligned}
+\label{eq:jac_g6}
+\end{equation}
+O termo constante $g$ em $g_6$ não depende de estados nem de entradas, e sua derivada é nula. Das nove derivadas, apenas três sobrevivem no \textit{hover}; a Tabela \ref{tab:jacobian_entries} reúne todos os elementos não nulos e sua posição nas matrizes.
+
+\begin{table}[htpb]
+\centering
+\caption{Elementos não nulos dos Jacobianos no equilíbrio de \textit{hover}.}
+\label{tab:jacobian_entries}
+\begin{tabular}{@{}llccl@{}}
+\toprule
+\textbf{Equação} & \textbf{Derivada} & \textbf{Valor} & \textbf{Posição} & \textbf{Significado} \\ \midrule
+$g_1, g_2, g_3$ & $\partial \dot{\xi} / \partial \dot{\xi}$ & $1$ & $A_{1,4},\ A_{2,5},\ A_{3,6}$ & posição integra a velocidade \\
+$g_4 = \ddot{x}$ & $\partial g_4 / \partial \theta$ & $-g$ & $A_{4,8}$ & arfagem gera aceleração em $x$ \\
+$g_5 = \ddot{y}$ & $\partial g_5 / \partial \phi$ & $g$ & $A_{5,7}$ & rolagem gera aceleração em $y$ \\
+$g_6 = \ddot{z}$ & $\partial g_6 / \partial u_1$ & $-1$ & $B_{6,1}$ & empuxo gera aceleração em $z$ \\
+$g_7, g_8, g_9$ & $\partial \dot{\Lambda} / \partial \dot{\Lambda}$ & $1$ & $A_{7,10},\ A_{8,11},\ A_{9,12}$ & ângulo integra a taxa \\
+$g_{10}, g_{11}, g_{12}$ & $\partial \ddot{\Lambda} / \partial (u_2, u_3, u_4)$ & $1$ & $B_{10,2},\ B_{11,3},\ B_{12,4}$ & entrada é a aceleração angular \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Todos os demais elementos são nulos, e o modelo linearizado é $\delta\dot{x} = A\,\delta x + B\,\delta u$. Seguindo a notação de \citet{cowling2010} (Eq.~20 do artigo), as matrizes são escritas em blocos, agrupando linhas e colunas pelos blocos do estado --- posição $\xi$ (3), velocidade $\dot{\xi}$ (3), $\phi$, $\theta$ e $\psi$ (1 cada) e taxas $\dot{\Lambda}$ (3) ---, com $u_1$ mantido como símbolo:
+\begin{equation}
+{\setlength{\arraycolsep}{3pt}
+A(u_1) = \begin{bmatrix}
+0_{3\times3} & I_{3\times3} & 0_{3\times1} & 0_{3\times1} & 0_{3\times1} & 0_{3\times3} \\
+0_{1\times3} & 0_{1\times3} & 0_{1\times1} & -u_1 & 0_{1\times1} & 0_{1\times3} \\
+0_{1\times3} & 0_{1\times3} & u_1 & 0_{1\times1} & 0_{1\times1} & 0_{1\times3} \\
+0_{1\times3} & 0_{1\times3} & 0_{1\times1} & 0_{1\times1} & 0_{1\times1} & 0_{1\times3} \\
+0_{3\times3} & 0_{3\times3} & 0_{3\times1} & 0_{3\times1} & 0_{3\times1} & I_{3\times3} \\
+0_{3\times3} & 0_{3\times3} & 0_{3\times1} & 0_{3\times1} & 0_{3\times1} & 0_{3\times3}
+\end{bmatrix}, \qquad
+B = \begin{bmatrix}
+0_{3\times1} & 0_{3\times3} \\
+0_{1\times1} & 0_{1\times3} \\
+0_{1\times1} & 0_{1\times3} \\
+-I_{1\times1} & 0_{1\times3} \\
+0_{3\times1} & 0_{3\times3} \\
+0_{3\times1} & I_{3\times3}
+\end{bmatrix} .}
+\label{eq:AB_blocos}
+\end{equation}
+No \textit{hover}, $u_1 = g$. Por extenso, com o nome de cada linha (a derivada calculada) e de cada coluna (o estado ou a entrada de que ela depende), faixas separando posição, velocidade, ângulos e taxas, zeros em cinza e, em vermelho, os três termos vindos das equações não lineares:
+\begin{equation}
+{\small\setlength{\arraycolsep}{4pt}\renewcommand{\arraystretch}{1.15}
+A = \begin{bNiceArray}{ccc|ccc|ccc|ccc}[first-row, first-col, margin, cell-space-limits=1pt]
+ & x & y & z & \dot{x} & \dot{y} & \dot{z} & \phi & \theta & \psi & \dot{\phi} & \dot{\theta} & \dot{\psi} \\
+\dot{x} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{y} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{z} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\hline
+\ddot{x} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{red!75!black}{\mathbf{-g}} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{y} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{red!75!black}{\mathbf{g}} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{z} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\hline
+\dot{\phi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{\theta} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} \\
+\dot{\psi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} \\
+\hline
+\ddot{\phi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{\theta} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{\psi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0}
+\end{bNiceArray}}
+\label{eq:ss12_full}
+\end{equation}
+\begin{equation}
+{\small\setlength{\arraycolsep}{5pt}\renewcommand{\arraystretch}{1.15}
+B = \begin{bNiceArray}{c|ccc}[first-row, first-col, margin, cell-space-limits=1pt]
+ & \delta u_1 & u_2 & u_3 & u_4 \\
+\dot{x} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{y} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{z} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\hline
+\ddot{x} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{y} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{z} & \textcolor{red!75!black}{\mathbf{-1}} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\hline
+\dot{\phi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{\theta} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{\psi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\hline
+\ddot{\phi} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{\theta} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} \\
+\ddot{\psi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1}
+\end{bNiceArray}}
+\label{eq:B_rotulada}
+\end{equation}
+Cada linha diz de onde vem uma derivada: a linha $\ddot{x}$ de $A$, por exemplo, tem um único elemento, $-g$, na coluna $\theta$, isto é, $\delta\ddot{x} = -g\,\delta\theta$; a linha $\dot{x}$ tem $\mathbf{1}$ na coluna $\dot{x}$, isto é, a posição integra a velocidade.
+
+A saída já é linear e não se altera: $\delta y = C\,\delta x$, com $C$ de \eqref{eq:output12}. O resultado foi conferido derivando-se simbolicamente $g(x,u)$ (SymPy) e por diferenças finitas, com diferença inferior a $10^{-9}$.
+
+\subsection{Estrutura do Modelo Linearizado}
+\label{sec:estrutura_linear}
+
+As linhas de \eqref{eq:ss12_full} formam quatro subsistemas desacoplados, um por saída:
+\begin{itemize}
+    \item \textbf{Longitudinal ($x$--$\theta$):} $\delta\ddot{x} = -g\,\delta\theta$ e $\delta\ddot{\theta} = u_3$; a posição $x$ é comandada inclinando-se em arfagem, formando uma cadeia de quatro integradores de $u_3$ até $\delta x$.
+    \item \textbf{Lateral ($y$--$\phi$):} $\delta\ddot{y} = g\,\delta\phi$ e $\delta\ddot{\phi} = u_2$; análogo ao longitudinal, com a rolagem no lugar da arfagem e sinal oposto.
+    \item \textbf{Vertical ($z$):} $\delta\ddot{z} = -\delta u_1$; o desvio de empuxo atua diretamente sobre a aceleração vertical (negativo porque, no NED, $z$ aponta para baixo).
+    \item \textbf{Guinada ($\psi$):} $\delta\ddot{\psi} = u_4$; duplo integrador independente.
+\end{itemize}
+O desacoplamento decorre do ponto de operação: em $\phi = \theta = 0$ o empuxo é vertical, e uma pequena inclinação produz componente horizontal proporcional a $g$ vezes o ângulo, sem alterar a vertical em primeira ordem. Por isso, o modelo só é válido para pequenos desvios do \textit{hover}.
+
+\subsection{Verificação do Modelo Linearizado}
+\label{sec:verificacao}
+
+Antes de usar o modelo linearizado no projeto, verifica-se por simulação se ele está correto e até onde ele representa a planta não linear. O objetivo aqui não é provar estabilidade, o que é feito pelos autovalores (Seção \ref{sec:malha_aberta}), mas validar $A$ e $B$ e medir o alcance da linearização. São quatro experimentos independentes, ilustrados na Figura \ref{fig:degrau_ma}. Em todos, a aeronave parte do \textit{hover} a $1\text{ m}$ de altura, com $x_e$ e $u_e = [g,\ 0,\ 0,\ 0]^T$ de \eqref{eq:hover_eq}, e, em $t = 0$, \textbf{uma única entrada} recebe um degrau, isto é, passa a valer uma constante diferente do equilíbrio, enquanto as outras três permanecem no valor de \textit{hover}. Não há controlador (malha aberta). Os quatro experimentos são:
+\begin{itemize}
+    \item \textbf{Experimento 1 --- empuxo ($u_1$):} $u_1 = g + \delta u_1$, com $\delta u_1 = 0{,}1\,g \approx 0{,}98\text{ m/s}^2$. Pela definição \eqref{eq:deviation}, $\delta u_1 = u_1 - g$ é o quanto o empuxo normalizado excede o necessário para pairar; aqui, os rotores produzem $10\,\%$ a mais de empuxo do que o peso. Cadeia: $\delta u_1 \to \ddot{z} \to \dot{z} \to z$ (dois integradores).
+    \item \textbf{Experimento 2 --- rolagem ($u_2$):} $u_2 = \ddot{\phi} = 0{,}5\text{ rad/s}^2$, ou seja, a aeronave passa a acelerar a rolagem a uma taxa constante, com empuxo mantido em $u_1 = g$. Cadeia: $u_2 \to \dot{\phi} \to \phi \to \ddot{y} \to \dot{y} \to y$ (quatro integradores).
+    \item \textbf{Experimento 3 --- arfagem ($u_3$):} $u_3 = \ddot{\theta} = 0{,}5\text{ rad/s}^2$, análogo ao anterior, no eixo de arfagem. Cadeia: $u_3 \to \dot{\theta} \to \theta \to \ddot{x} \to \dot{x} \to x$ (quatro integradores).
+    \item \textbf{Experimento 4 --- guinada ($u_4$):} $u_4 = \ddot{\psi} = 0{,}5\text{ rad/s}^2$. Cadeia: $u_4 \to \dot{\psi} \to \psi$ (dois integradores), sem ligação com a posição.
+\end{itemize}
+Em cada experimento, integram-se lado a lado o modelo não linear \eqref{eq:nonlinear12} e o linearizado \eqref{eq:linear_model}, por Runge--Kutta de 4ª ordem com passo $\Delta t = 1\text{ ms}$, durante $2\text{ s}$. O modelo linear coincide com a solução analítica das cadeias de integradores com erro inferior a $10^{-12}$; por exemplo, no Experimento 1, $\delta z = -\tfrac{1}{2}\,\delta u_1 t^2$, e no Experimento 3, $\delta\theta = \tfrac{1}{2}\,u_3 t^2$ e $\delta x = -g\,u_3\,t^4/24$.
+
+A Tabela \ref{tab:degrau_ma} resume o estado em $t = 2\text{ s}$. A coluna ``Ângulo'' é o ângulo atingido pela integração dupla da aceleração angular ($\tfrac{1}{2} \cdot 0{,}5 \cdot 2^2 = 1\text{ rad} \approx 57{,}3^\circ$); ``Deslocamento horizontal'' é a posição em $x$ ou $y$ medida a partir do ponto inicial; ``Variação de altura'' é a mudança de altura em relação a $1\text{ m}$ (positiva para subida, negativa para queda). Em cada célula, o primeiro valor é o do modelo não linear e o segundo, entre parênteses, o do linearizado.
+
+\begin{table}[htpb]
+\centering
+\caption{Resposta ao degrau em malha aberta a partir do \textit{hover}, em $t = 2\text{ s}$: valor do modelo não linear e, entre parênteses, do linearizado.}
+\label{tab:degrau_ma}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.3cm}ccc@{}}
+\toprule
+\textbf{Experimento} & \textbf{Ângulo} & \textbf{Deslocamento horizontal} & \textbf{Variação de altura} \\ \midrule
+1. Empuxo\newline $\delta u_1 = +0{,}1\,g$ & --- & $0$ ($0$) & $+1{,}96\text{ m}$ ($+1{,}96\text{ m}$) \\ \addlinespace[4pt]
+2. Rolagem\newline $u_2 = \ddot{\phi} = 0{,}5\text{ rad/s}^2$ & $\phi = 57{,}3^\circ$ & $y = 3{,}16\text{ m}$ ($3{,}27\text{ m}$) & $-0{,}64\text{ m}$ ($0$) \\ \addlinespace[4pt]
+3. Arfagem\newline $u_3 = \ddot{\theta} = 0{,}5\text{ rad/s}^2$ & $\theta = 57{,}3^\circ$ & $x = -3{,}16\text{ m}$ ($-3{,}27\text{ m}$) & $-0{,}64\text{ m}$ ($0$) \\ \addlinespace[4pt]
+4. Guinada\newline $u_4 = \ddot{\psi} = 0{,}5\text{ rad/s}^2$ & $\psi = 57{,}3^\circ$ & $0$ ($0$) & $0$ ($0$) \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\linewidth]{figures/degrau_malha_aberta.png}
+\caption{Resposta ao degrau em malha aberta a partir do \textit{hover}: modelo não linear (linha cheia), linearizado (tracejado) e solução analítica (pontos). Coluna da esquerda: ângulo ou velocidade de subida; coluna da direita: posição.}
+\label{fig:degrau_ma}
+\end{figure}
+
+O sinal negativo de $x$ no Experimento 3 decorre da convenção: $\theta > 0$ eleva o nariz, inclinando o empuxo para trás ($\ddot{x} = -u_1\cos\phi\sin\theta < 0$). Além disso, dois efeitos da linearização ficam evidentes. Enquanto o ângulo é pequeno (até cerca de $15^\circ$, em $t \approx 1\text{ s}$), os dois modelos praticamente coincidem; a $57^\circ$, o modelo linear superestima o deslocamento horizontal em cerca de $3{,}5\,\%$, por usar $\theta$ no lugar de $\sin\theta$. Mais importante, o modelo linear prevê altura constante durante a inclinação, enquanto o não linear perde $0{,}64\text{ m}$: inclinado, a componente vertical do empuxo $u_1\cos\phi\cos\theta$ torna-se menor que o peso. Esse é exatamente o termo descartado na linearização, pois $\partial \ddot{z}/\partial\theta = 0$ no \textit{hover}. Por fim, o degrau em $u_4$ gira a aeronave sem deslocá-la, confirmando o desacoplamento da guinada.
+
+Em resumo, o modelo linearizado está correto e é confiável para inclinações de até cerca de $15^\circ$; acima disso, superestima o deslocamento horizontal e, principalmente, ignora a perda de altura causada pela inclinação.

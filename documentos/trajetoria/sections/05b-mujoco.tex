@@ -1,0 +1,88 @@
+\subsection{Validação no Simulador MuJoCo 4}
+\label{sec:mujoco}
+
+As simulações anteriores usam o próprio modelo de \citet{cowling2010}, com as mesmas simplificações do projeto. Para uma verificação independente, o controlador foi testado no simulador de física MuJoCo (versão 4.0.1), com o modelo do Crazyflie 2 do MuJoCo Menagerie \citep{menagerie}. Esse modelo difere do usado no projeto em três aspectos:
+\begin{itemize}
+    \item \textbf{Corpo rígido completo:} as equações de Newton--Euler são integradas com a orientação em quatérnios e as taxas no referencial do corpo, sem as aproximações de pequenas taxas e de guinada nula usadas na Fase 1.
+    \item \textbf{Arrasto aerodinâmico:} o modelo inclui a densidade e a viscosidade do ar, que geram forças de arrasto ausentes do modelo de projeto.
+    \item \textbf{Contato com o chão:} uma queda termina em colisão com o solo, em vez de prosseguir indefinidamente.
+\end{itemize}
+O referencial do MuJoCo é o mesmo deste documento ($x$ para a frente, $y$ para a esquerda, $z$ para cima), de modo que posição, velocidade e ângulos são lidos do simulador sem conversão; apenas as taxas do corpo $p$, $q$, $r$ são transformadas nas derivadas dos ângulos de Euler usadas pelo modelo.
+
+\paragraph{Ajustes do modelo.} Para coincidir com a Tabela \ref{tab:fisica}, a massa foi alterada de $27$ para $30\text{ g}$ (inércia escalada na mesma proporção) e o empuxo máximo, de $0{,}35$ para $0{,}58\text{ N}$; o próprio Menagerie informa que seus limites de atuação são arbitrários. Os torques passaram a ser aplicados diretamente em N$\cdot$m, limitados a $\pm 0{,}0094\text{ N}\cdot\text{m}$ em rolagem e arfagem (dois motores no máximo e dois desligados, a $d = 46/\sqrt{2}\text{ mm}$ do centro) e $\pm 0{,}004\text{ N}\cdot\text{m}$ em guinada.
+
+\paragraph{Conversão das entradas.} O controlador é o mesmo das seções anteriores: o ganho discreto $K_d$ a $500\text{ Hz}$, igual ao passo do MuJoCo ($2\text{ ms}$). Suas saídas são convertidas em empuxo e torques no corpo:
+\begin{equation}
+    F = m\,u_1, \qquad \tau = J \begin{bmatrix} u_2 \\ u_3 \\ u_4 \end{bmatrix} + \omega \times (J\,\omega),
+    \label{eq:mujoco_entradas}
+\end{equation}
+com $J = \text{diag}(J_{xx}, J_{yy}, J_{zz})$ e $\omega$ a velocidade angular do corpo; o segundo termo compensa o acoplamento giroscópico desprezado no modelo de projeto.
+
+\paragraph{Degrau na rotação dos motores (malha aberta).} Antes de fechar a malha, a planta é excitada diretamente pelo comando físico dos motores, sem controlador. A partir da rotação $\omega_i$ de cada rotor, o empuxo e os torques seguem a lei quadrática \eqref{eq:thrust_rad} e a alocação da configuração em X do Crazyflie, com a numeração do firmware (M1 à frente e à direita, M2 atrás e à direita, M3 atrás e à esquerda, M4 à frente e à esquerda; M2 e M4 giram no sentido horário) e $d = l/\sqrt{2} \approx 32{,}5\text{ mm}$ a distância de cada rotor aos eixos $x$ e $y$:
+\begin{equation}
+\begin{gathered}
+    F_i = k_F\,\omega_i^2, \qquad F = \sum_{i=1}^4 F_i, \\
+    \tau_\phi = d\,(F_3 + F_4 - F_1 - F_2), \qquad
+    \tau_\theta = d\,(F_2 + F_3 - F_1 - F_4), \qquad
+    \tau_\psi = \kappa\,(F_2 + F_4 - F_1 - F_3),
+\end{gathered}
+    \label{eq:alocacao}
+\end{equation}
+com $\kappa \approx 0{,}0070\text{ m}$, a razão entre torque de reação e empuxo usada no firmware. Os motores da esquerda produzem rolagem positiva (o lado direito desce), os de trás produzem arfagem positiva (o nariz desce) e os de sentido horário, guinada positiva. Dois tipos de degrau foram aplicados (Figura \ref{fig:degrau_motores}):
+\begin{itemize}
+    \item \textbf{Degrau coletivo:} com a aeronave pousada e os motores parados, os quatro rotores saltam para $\omega = s\,\omega_{\text{hover}}$. Pela Eq.~\eqref{eq:u1_omega}, o empuxo vale $s^2$ vezes o peso, e a aeronave só decola se $s > 1$, subindo com aceleração constante $a = g\,(s^2 - 1)$.
+    \item \textbf{Degrau diferencial:} com a aeronave parada no ar em \textit{hover}, os dois rotores da esquerda (M3 e M4) passam a $1{,}005\,\omega_{\text{hover}}$ e os dois da direita (M1 e M2) a $0{,}995\,\omega_{\text{hover}}$, o que mantém o empuxo total e cria um torque de rolagem $\tau_\phi \approx 0{,}096\text{ mN}\cdot\text{m}$, isto é, $\ddot{\phi} = \tau_\phi / J_{xx} \approx 3{,}60\text{ rad/s}^2$.
+\end{itemize}
+
+\begin{table}[htpb]
+\centering
+\caption{Degrau coletivo na rotação dos motores: subida após $2\text{ s}$.}
+\label{tab:degrau_motores}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+\textbf{$s = \omega/\omega_{\text{hover}}$} & \textbf{$\omega$ [rad/s]} & \textbf{$a = g(s^2 - 1)$} & \textbf{Subida (teoria)} & \textbf{Subida (MuJoCo)} \\ \midrule
+$0{,}95$ & $1\,770$ & --- & não decola & não decola \\
+$1{,}00$ & $1\,863$ & $0$ & não decola & não decola \\
+$1{,}05$ & $1\,956$ & $1{,}01\text{ m/s}^2$ & $2{,}01\text{ m}$ & $1{,}84\text{ m}$ \\
+$1{,}10$ & $2\,049$ & $2{,}06\text{ m/s}^2$ & $4{,}12\text{ m}$ & $3{,}48\text{ m}$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\linewidth]{figures/mujoco_degrau_motores.png}
+\caption{Degrau na rotação dos motores no MuJoCo, em malha aberta. Esquerda: rotação aplicada. Centro: subida, com a previsão $\tfrac{1}{2}g(s^2-1)t^2$ pontilhada. Direita: degrau diferencial de $\pm 0{,}5\,\%$, com a rolagem teórica $\tfrac{1}{2}\ddot{\phi}\,t^2$ pontilhada.}
+\label{fig:degrau_motores}
+\end{figure}
+
+O degrau coletivo confirma o limiar de decolagem em $\omega_{\text{hover}} \approx 1\,863\text{ rad/s}$: a $5\,\%$ abaixo ou exatamente nessa rotação, a aeronave permanece no chão. Acima dele, a subida segue a parábola prevista no início e fica $8\,\%$ ($s = 1{,}05$) e $16\,\%$ ($s = 1{,}10$) abaixo da teoria ao final, diferença causada pelo arrasto do ar, que cresce com a velocidade e não está no modelo de projeto. O degrau diferencial mostra a instabilidade em malha aberta no próprio comando dos motores: uma diferença de apenas $0{,}5\,\%$ entre dois rotores inclina a aeronave exatamente como previsto ($25{,}8^\circ$ após $0{,}5\text{ s}$ na teoria e $25{,}7^\circ$ no MuJoCo); a rolagem cresce com $t^2$, passa de $90^\circ$ pouco antes de $1\text{ s}$ e a aeronave, deslocando-se para a direita ($-y$), atinge o chão antes de $2\text{ s}$, a quase $2\text{ m}$ do ponto de partida. É o comportamento que torna obrigatória a realimentação.
+
+\paragraph{Resultados em malha fechada.} A Tabela \ref{tab:mujoco} compara os dois simuladores com o mesmo controlador.
+
+\begin{table}[htpb]
+\centering
+\caption{Mesmo controlador no MuJoCo 4 e no simulador do modelo de projeto (Python, sem arrasto).}
+\label{tab:mujoco}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Teste} & \textbf{Erro RMS} & \textbf{Erro RMS} & \textbf{Erro final} & \textbf{Inclinação} & \textbf{Altura} \\
+ & \textbf{MuJoCo} & \textbf{Python} & \textbf{MuJoCo} & \textbf{máx.} & \textbf{mín.} \\ \midrule
+Degrau de $20\text{ cm}$ & $8{,}99\text{ cm}$ & $8{,}98\text{ cm}$ & $0{,}00\text{ cm}$ & $7{,}2^\circ$ & $1{,}00\text{ m}$ \\
+Degrau de $3\text{ m}$ & --- & --- & \multicolumn{3}{c}{\textbf{capota e bate no chão}} \\
+Degrau de $3\text{ m}$, saturado ($0{,}5\text{ m}$) & --- & --- & $0{,}00\text{ cm}$ & $18{,}8^\circ$ & $0{,}99\text{ m}$ \\
+Círculo & $0{,}53\text{ cm}$ & $< 0{,}01\text{ cm}$ & $0{,}00\text{ cm}$ & $7{,}2^\circ$ & $1{,}00\text{ m}$ \\
+Oito & $0{,}34\text{ cm}$ & $< 0{,}01\text{ cm}$ & $0{,}00\text{ cm}$ & $7{,}6^\circ$ & $1{,}00\text{ m}$ \\
+\textit{Waypoints} & $0{,}40\text{ cm}$ & $< 0{,}01\text{ cm}$ & $0{,}00\text{ cm}$ & $7{,}5^\circ$ & $1{,}00\text{ m}$ \\
+Círculo, empuxo $-10\,\%$ & $2{,}29\text{ cm}$ & $2{,}23\text{ cm}$ & $2{,}25\text{ cm}$ & $7{,}2^\circ$ & $0{,}98\text{ m}$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Três conclusões se destacam. Primeiro, no degrau de regulação os dois simuladores concordam até o décimo de milímetro (degrau de $20\text{ cm}$: $8{,}99$ contra $8{,}98\text{ cm}$), o que valida a conversão das entradas virtuais em empuxo e torques. Segundo, no seguimento de trajetórias o erro deixa de ser nulo e passa a $0{,}3$--$0{,}5\text{ cm}$: é o efeito do arrasto, que a antecipação $u_{\text{ref}}$ não prevê e a realimentação corrige --- o mesmo papel observado na Seção \ref{sec:fase5} com empuxo reduzido e vento. Terceiro, o degrau de $3\text{ m}$, que no modelo de projeto ainda convergia após capotar, termina no chão no MuJoCo (Figura \ref{fig:mujoco}); com o erro de posição saturado em $0{,}5\text{ m}$, a aeronave percorre os $3\text{ m}$ com inclinação máxima de $18{,}8^\circ$, dentro do limite de $20^\circ$ do firmware.
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\linewidth]{figures/mujoco_quadros.png}
+\caption{Quadros do MuJoCo 4 no degrau de $3\text{ m}$. Em cima: sem saturação, a aeronave vira de cabeça para baixo e atinge o chão. Embaixo: com o erro saturado em $0{,}5\text{ m}$, ela viaja inclinada cerca de $19^\circ$ e para no alvo (esfera verde). Laranja: caminho percorrido; seta: direção do empuxo.}
+\label{fig:mujoco}
+\end{figure}

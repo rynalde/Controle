@@ -1,0 +1,98 @@
+\section{Fase 2 --- Representação em Espaço de Estados}
+\label{sec:fase2}
+
+\subsection{Variáveis de Estado}
+
+Cada uma das seis equações de \eqref{eq:edos} é de 2ª ordem e precisa de duas variáveis para ser descrita: o valor e a sua derivada. O estado tem, portanto, $6 \times 2 = 12$ componentes --- posição, velocidade, ângulos e taxas angulares:
+\begin{equation}
+    x = [x,\ y,\ z,\ \dot{x},\ \dot{y},\ \dot{z},\ \phi,\ \theta,\ \psi,\ \dot{\phi},\ \dot{\theta},\ \dot{\psi}]^T \in \mathbb{R}^{12} .
+    \label{eq:estado}
+\end{equation}
+O número de estados depende da escolha das entradas. Como $u_2, u_3, u_4$ são acelerações angulares, ângulos e taxas são ambos estados. Se as entradas fossem as taxas angulares (como as aceitas pela malha de taxa do firmware), as taxas deixariam o vetor e o modelo teria 9 estados; se fossem os ângulos, 6.
+
+\subsection{Sistema de 1ª Ordem e Não Linearidades}
+
+Reescrevendo \eqref{eq:edos} como um vetor de derivadas de 1ª ordem:
+\begin{equation}
+    \dot{x} = g(x, u) = \big[\, \dot{x},\ \dot{y},\ \dot{z},\ u_1 \cos\phi\sin\theta,\ -u_1\sin\phi,\ u_1\cos\phi\cos\theta - g,\ \dot{\phi},\ \dot{\theta},\ \dot{\psi},\ u_2,\ u_3,\ u_4 \,\big]^T,
+    \label{eq:gxu}
+\end{equation}
+com saída linear $y = Cx$, em que $C \in \mathbb{R}^{4\times12}$ seleciona $x$, $y$, $z$ e $\psi$. As linhas 4 a 6 contêm senos, cossenos e produtos entre entrada e estado; o modelo é não linear e precisa ser linearizado antes do projeto do controlador.
+
+\subsection{Fase 2.5 --- Linearização}
+
+\paragraph{Ponto de equilíbrio.} Impondo $g(x_e, u_e) = 0$, obtém-se o voo pairado (\textit{hover}): velocidades, ângulos e taxas nulos, com o empuxo igual ao peso,
+\begin{equation}
+    x_e = [\,x_e,\ y_e,\ z_e,\ 0, \dots, 0\,]^T, \qquad u_e = [\,g,\ 0,\ 0,\ 0\,]^T ,
+    \label{eq:eq}
+\end{equation}
+em que a posição de equilíbrio é livre, pois não aparece em $g(x,u)$.
+
+\paragraph{Matrizes Jacobianas.} Com os desvios $\delta x = x - x_e$ e $\delta u = u - u_e$, a expansão de Taylor de 1ª ordem dá $\delta\dot{x} = A\,\delta x + B\,\delta u$, com $A = \partial g/\partial x$ e $B = \partial g/\partial u$ avaliadas em $(x_e, u_e)$. Seguindo a notação de \citet{cowling2010} (Eq.~20 do artigo; aqui com os sinais do referencial do Bitcraze), as matrizes são escritas em blocos, agrupando linhas e colunas pelos blocos do estado --- posição $\xi$ (3), velocidade $\dot{\xi}$ (3), $\phi$, $\theta$ e $\psi$ (1 cada) e taxas $\dot{\Lambda}$ (3) ---, com $u_1$ mantido como símbolo:
+\begin{equation}
+{\setlength{\arraycolsep}{3pt}
+A(u_1) = \begin{bmatrix}
+0_{3\times3} & I_{3\times3} & 0_{3\times1} & 0_{3\times1} & 0_{3\times1} & 0_{3\times3} \\
+0_{1\times3} & 0_{1\times3} & 0_{1\times1} & u_1 & 0_{1\times1} & 0_{1\times3} \\
+0_{1\times3} & 0_{1\times3} & -u_1 & 0_{1\times1} & 0_{1\times1} & 0_{1\times3} \\
+0_{1\times3} & 0_{1\times3} & 0_{1\times1} & 0_{1\times1} & 0_{1\times1} & 0_{1\times3} \\
+0_{3\times3} & 0_{3\times3} & 0_{3\times1} & 0_{3\times1} & 0_{3\times1} & I_{3\times3} \\
+0_{3\times3} & 0_{3\times3} & 0_{3\times1} & 0_{3\times1} & 0_{3\times1} & 0_{3\times3}
+\end{bmatrix}, \qquad
+B = \begin{bmatrix}
+0_{3\times1} & 0_{3\times3} \\
+0_{1\times1} & 0_{1\times3} \\
+0_{1\times1} & 0_{1\times3} \\
+I_{1\times1} & 0_{1\times3} \\
+0_{3\times1} & 0_{3\times3} \\
+0_{3\times1} & I_{3\times3}
+\end{bmatrix} .}
+\label{eq:AB_blocos}
+\end{equation}
+No \textit{hover}, $u_1 = g$. Por extenso, com o nome de cada linha (a derivada calculada) e de cada coluna (o estado ou a entrada de que ela depende), faixas separando posição, velocidade, ângulos e taxas, zeros em cinza e, em vermelho, os três termos vindos das equações não lineares:
+\begin{equation}
+{\small\setlength{\arraycolsep}{4pt}\renewcommand{\arraystretch}{1.15}
+A = \begin{bNiceArray}{ccc|ccc|ccc|ccc}[first-row, first-col, margin, cell-space-limits=1pt]
+ & x & y & z & \dot{x} & \dot{y} & \dot{z} & \phi & \theta & \psi & \dot{\phi} & \dot{\theta} & \dot{\psi} \\
+\dot{x} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{y} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{z} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\hline
+\ddot{x} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{red!75!black}{\mathbf{g}} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{y} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{red!75!black}{\mathbf{-g}} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{z} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\hline
+\dot{\phi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{\theta} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} \\
+\dot{\psi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} \\
+\hline
+\ddot{\phi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{\theta} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{\psi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0}
+\end{bNiceArray}}
+\label{eq:A_rotulada}
+\end{equation}
+\begin{equation}
+{\small\setlength{\arraycolsep}{5pt}\renewcommand{\arraystretch}{1.15}
+B = \begin{bNiceArray}{c|ccc}[first-row, first-col, margin, cell-space-limits=1pt]
+ & \delta u_1 & u_2 & u_3 & u_4 \\
+\dot{x} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{y} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{z} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\hline
+\ddot{x} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{y} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{z} & \textcolor{red!75!black}{\mathbf{1}} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\hline
+\dot{\phi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{\theta} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\dot{\psi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\hline
+\ddot{\phi} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} \\
+\ddot{\theta} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1} & \textcolor{gray!45}{0} \\
+\ddot{\psi} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \textcolor{gray!45}{0} & \mathbf{1}
+\end{bNiceArray}}
+\label{eq:B_rotulada}
+\end{equation}
+Cada linha diz de onde vem uma derivada: a linha $\ddot{x}$ de $A$, por exemplo, tem um único elemento, $g$, na coluna $\theta$, isto é, $\delta\ddot{x} = g\,\delta\theta$; a linha $\dot{x}$ tem $\mathbf{1}$ na coluna $\dot{x}$, isto é, a posição integra a velocidade.
+Os mesmos valores resultam da substituição direta $\sin\alpha \approx \alpha$ e $\cos\alpha \approx 1$ em \eqref{eq:gxu}, desde que se descartem também os produtos de dois desvios, como $\delta u_1\,\delta\theta$. Ambos os caminhos foram conferidos numericamente contra os Jacobianos exatos.

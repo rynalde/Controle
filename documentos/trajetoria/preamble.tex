@@ -1,0 +1,42 @@
+% ---------------------------------------------------------------
+% Preâmbulo -- compilar com XeLaTeX (latexmk -xelatex main.tex)
+% ---------------------------------------------------------------
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\usepackage[portuguese, provide=*]{babel}
+
+% Usa Noto Sans (fonte do documento original) quando instalada;
+% caso contrário, cai para Latin Modern.
+\IfFontExistsTF{Noto Sans}{\setmainfont{Noto Sans}}{}
+
+\usepackage{enumitem}
+\setlist[itemize]{label=-}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{nicematrix}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usepackage{graphicx}
+\usepackage[authoryear, round]{natbib}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small, frame=single, columns=fullflexible, keepspaces=true, literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ã}{{\~a}}1 {õ}{{\~o}}1 {ç}{{\c{c}}}1 {ê}{{\^e}}1}
+\usepackage{hyperref}
+
+\setcounter{MaxMatrixCols}{12}
+
+\definecolor{ufmablue}{RGB}{20, 50, 100}
+\definecolor{lightgray}{RGB}{245, 247, 250}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=ufmablue,
+    citecolor=ufmablue,
+    urlcolor=ufmablue
+}
+
+% Marcador de trecho pendente (destacado no PDF)
+\newcommand{\todo}[1]{\par\medskip\noindent\colorbox{yellow!30}{\parbox{\dimexpr\linewidth-2\fboxsep}{\footnotesize\textbf{A fazer:} #1}}\par\medskip}

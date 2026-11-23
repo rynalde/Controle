@@ -4,7 +4,7 @@ __pycache__/
 .venv/
 .ipynb_checkpoints/
 
-# LaTeX build files (compile with -outdir outside the project)
+# LaTeX build files (latexmkrc compiles into /tmp; these catch a plain xelatex run)
 *.aux
 *.bbl
 *.blg
@@ -21,3 +21,6 @@ __pycache__/
 # Editors and OS
 .DS_Store
 *.swp
+
+# CrazySim: machine-specific Docker IDs
+crazysim/.env

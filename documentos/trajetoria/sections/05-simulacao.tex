@@ -1,0 +1,113 @@
+\section{Fase 5 --- Simulação e Validação}
+\label{sec:fase5}
+
+Todas as simulações integram a planta com Runge--Kutta de 4ª ordem, passo de $1\text{ ms}$, com o empuxo saturado no intervalo físico $0 \le u_1 \le u_{1,\max} \approx 19{,}4\text{ m/s}^2$ de \eqref{eq:hover_omega}. Nesta fase, o controlador é atualizado a cada passo ($1\text{ kHz}$); o efeito de taxas menores é tratado na Fase 6.
+
+\subsection{Malha Fechada Linear}
+
+Primeiro, verifica-se o projeto no próprio modelo linear, $\delta\dot{x} = (A - BK)\,\delta x$, a partir de um desvio inicial de $(0{,}3;\ -0{,}2;\ 0{,}2)\text{ m}$ em posição e $15^\circ$ em guinada (Figura \ref{fig:linear}). Todos os desvios convergem a zero, sem oscilação apreciável, e permanecem dentro de $2\,\%$ do valor inicial a partir de $1{,}07\text{ s}$ ($x$ e $y$), $0{,}83\text{ s}$ ($z$) e $0{,}39\text{ s}$ ($\psi$). Para produzir o deslocamento horizontal, a aeronave inclina-se no máximo $11^\circ$.
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\linewidth]{figures/fase5a_linear.png}
+\caption{Malha fechada linear a partir de um desvio inicial: posição (esquerda) e ângulos (direita).}
+\label{fig:linear}
+\end{figure}
+
+\subsection{Seguimento de Trajetória na Planta Não Linear}
+
+A lei \eqref{eq:lei} foi aplicada à planta não linear \eqref{eq:gxu} nas três trajetórias e nos três níveis de referência. A aeronave parte em repouso no início de cada trajetória. A Figura \ref{fig:trajetorias} mostra a vista de cima e o erro de posição $\|p(t) - p_r(t)\|$ ao longo do tempo; a Tabela \ref{tab:trajetorias} resume os resultados.
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\linewidth]{figures/fase5b_trajetorias.png}
+\caption{Seguimento das três trajetórias na planta não linear. Em cima: vista de cima, com a referência tracejada (sob a curva verde). Embaixo: erro de posição. Laranja: só posição; marrom: posição e velocidade; verde: planicidade completa.}
+\label{fig:trajetorias}
+\end{figure}
+
+\begin{table}[htpb]
+\centering
+\caption{Erro de seguimento na planta não linear (modelo nominal).}
+\label{tab:trajetorias}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Trajetória} & \textbf{Referência} & \textbf{Erro RMS} & \textbf{Erro máximo} & \textbf{Inclinação máx.} \\ \midrule
+Círculo   & só posição           & $34{,}7\text{ cm}$ & $40{,}4\text{ cm}$ & $6{,}8^\circ$ \\
+          & posição + velocidade & $12{,}5\text{ cm}$ & $14{,}6\text{ cm}$ & $10{,}1^\circ$ \\
+          & planicidade completa & $< 0{,}01\text{ cm}$ & $< 0{,}01\text{ cm}$ & $7{,}2^\circ$ \\ \midrule
+Oito      & só posição           & $27{,}8\text{ cm}$ & $45{,}4\text{ cm}$ & $6{,}9^\circ$ \\
+          & posição + velocidade & $10{,}5\text{ cm}$ & $15{,}8\text{ cm}$ & $10{,}5^\circ$ \\
+          & planicidade completa & $< 0{,}01\text{ cm}$ & $< 0{,}01\text{ cm}$ & $7{,}6^\circ$ \\ \midrule
+\textit{Waypoints} & só posição           & $24{,}4\text{ cm}$ & $45{,}3\text{ cm}$ & $6{,}0^\circ$ \\
+          & posição + velocidade & $7{,}8\text{ cm}$ & $13{,}1\text{ cm}$ & $10{,}7^\circ$ \\
+          & planicidade completa & $< 0{,}01\text{ cm}$ & $< 0{,}01\text{ cm}$ & $7{,}4^\circ$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Os resultados mostram por que cada parcela da referência importa. Com \textbf{só posição}, o controlador sempre chega atrasado: ele só reage depois que o erro aparece, e no círculo a aeronave percorre uma circunferência menor, defasada da referência ($35\text{ cm}$ de erro RMS). Informar a \textbf{velocidade} reduz o atraso, mas o controlador continua tentando manter os ângulos em zero, quando a curva exige inclinação permanente; o resultado é um círculo maior que o desejado. Com a \textbf{planicidade completa}, a antecipação $u_{\text{ref}}$ já fornece a inclinação e o empuxo necessários, e o erro cai a menos de $0{,}1\text{ mm}$. As inclinações máximas, abaixo de $11^\circ$ em todos os casos, confirmam que o ganho projetado no \textit{hover} opera dentro da região em que o modelo linear é válido.
+
+\subsection{Rotação dos Motores}
+
+Pela relação \eqref{eq:u1_omega}, o empuxo aplicado em cada instante corresponde a uma rotação média dos motores. A Figura \ref{fig:rotacao} mostra essa rotação durante as três trajetórias, com planicidade completa. No círculo e no oito, a altura é constante e a inclinação é pequena, de modo que a rotação varia apenas de $1\,863$ a cerca de $1\,870\text{ rad/s}$: o empuxo extra necessário para sustentar o peso com a aeronave inclinada é mínimo. Nos \textit{waypoints}, a subida e a descida exigem rotações de $1\,813$ a $1\,926\text{ rad/s}$. Em todos os casos, a rotação máxima fica abaixo de $74\,\%$ de $\omega_{\max}$, com folga de cerca de $700\text{ rad/s}$ até o limite dos motores.
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\linewidth]{figures/fase5_rotacao_motores.png}
+\caption{Rotação média dos motores, $\omega = \sqrt{m u_1/(4k_F)}$, durante as trajetórias, com a rotação de \textit{hover} (pontilhado) e a máxima (tracejado vermelho).}
+\label{fig:rotacao}
+\end{figure}
+
+\subsection{Robustez: Planta Diferente do Modelo}
+
+O erro nulo da planicidade completa vale apenas porque o modelo da simulação é idêntico ao usado para calcular $u_{\text{ref}}$. Para avaliar o papel da realimentação, o círculo foi repetido com duas diferenças entre o drone e o modelo: empuxo real $10\,\%$ menor que o comandado (bateria descarregada) e uma aceleração constante de $0{,}5\text{ m/s}^2$ em $x$ (vento). Em cada caso, compara-se a antecipação pura ($K = 0$) com a lei completa \eqref{eq:lei} (Figura \ref{fig:robustez}, Tabela \ref{tab:robustez}).
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\linewidth]{figures/fase5c_robustez.png}
+\caption{Círculo com planicidade completa: antecipação pura (laranja) e antecipação com realimentação (verde), no modelo nominal, com empuxo $10\,\%$ menor e com vento.}
+\label{fig:robustez}
+\end{figure}
+
+\begin{table}[htpb]
+\centering
+\caption{Erro de seguimento do círculo com e sem realimentação.}
+\label{tab:robustez}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Condição} & \textbf{Só $u_{\text{ref}}$ ($K = 0$)} & \textbf{$u_{\text{ref}} - K(x - x_{\text{ref}})$} \\ \midrule
+Modelo nominal           & $0{,}15\text{ cm}$ (RMS) & $< 0{,}01\text{ cm}$ \\
+Empuxo $10\,\%$ menor    & diverge ($\approx 50\text{ m}$ ao final) & $2{,}2\text{ cm}$ \\
+Vento de $0{,}5\text{ m/s}^2$ em $x$ & diverge ($\approx 42\text{ m}$ ao final) & $6{,}1\text{ cm}$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Sem realimentação, qualquer diferença entre modelo e drone acumula erro sem limite: com empuxo menor, a aeronave simplesmente cai. A realimentação mantém o erro limitado a poucos centímetros. Observa-se, porém, um \textbf{erro residual constante} ($2{,}2\text{ cm}$ e $6{,}1\text{ cm}$): o LQR é um controlador proporcional aos estados e precisa de um erro permanente para gerar a força que compensa a perturbação constante. A remoção desse erro exige ação integral (Seção \ref{sec:proximos}).
+
+\subsection{Sintonia dos Pesos}
+\label{sec:sintonia}
+
+Os pesos de Bryson definem o compromisso entre erro e esforço. A Figura \ref{fig:sintonia} e a Tabela \ref{tab:sintonia} comparam três sintonias no oito, sob empuxo $10\,\%$ menor e vento simultâneos, condição em que o erro deixa de ser nulo e os pesos fazem diferença.
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\linewidth]{figures/fase5d_sintonia.png}
+\caption{Sintonia no oito com empuxo reduzido e vento: erro de posição (esquerda) e esforço de arfagem $|u_3|$ (direita).}
+\label{fig:sintonia}
+\end{figure}
+
+\begin{table}[htpb]
+\centering
+\caption{Efeito dos pesos (oito, empuxo $10\,\%$ menor e vento de $0{,}5\text{ m/s}^2$).}
+\label{tab:sintonia}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Sintonia (máximos de Bryson)} & \textbf{Erro RMS} & \textbf{Pico $|u_2|, |u_3|$} & \textbf{Polo mais lento} \\ \midrule
+A: posição $10\text{ cm}$, ângulo $10^\circ$ (Fase 4) & $6{,}5\text{ cm}$ & $1{,}4\text{ rad/s}^2$ & $-3{,}41$ \\
+B: posição $2\text{ cm}$ (mais rígida)               & $2{,}1\text{ cm}$ & $3{,}4\text{ rad/s}^2$ & $-5{,}12$ \\
+C: posição $30\text{ cm}$, ângulo $5^\circ$ (econômica) & $22{,}8\text{ cm}$ & $1{,}2\text{ rad/s}^2$ & $-1{,}47$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Exigir menos erro de posição (sintonia B) torna o controlador mais rápido e reduz o erro residual a um terço, ao custo de mais que o dobro do esforço angular. A sintonia econômica (C) quase não gasta esforço extra, mas deixa a aeronave mais de $20\text{ cm}$ fora da trajetória. A sintonia A, adotada como referência, fica entre as duas.
+
+\input{sections/05b-mujoco}

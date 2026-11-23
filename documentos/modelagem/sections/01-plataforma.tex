@@ -1,0 +1,36 @@
+\section{Plataforma Experimental e Parâmetros}
+\label{sec:plataforma}
+
+A plataforma do Laboratório de Controle de Processos (LCP/UFMA) é o nano-quadricóptero \textbf{Crazyflie 2.X} (Bitcraze) com o \textit{Lighthouse Positioning Deck}, que fornece rastreamento óptico submilimétrico a partir das varreduras infravermelhas das estações base SteamVR. Os dados ópticos e inerciais são fundidos por um Filtro de Kalman Estendido (EKF) no microcontrolador STM32 embarcado, de modo que todos os estados do veículo ficam disponíveis para realimentação.
+
+O controle embarcado é hierárquico: uma malha interna (100--1000 Hz) estabiliza as taxas angulares e a atitude e distribui empuxo e torques aos quatro motores (\textit{motor mixer}), e uma malha externa (20--100 Hz) calcula os comandos de velocidade e atitude a partir da trajetória de referência.
+
+Os parâmetros físicos do conjunto estão na Tabela \ref{tab:fisica}. A massa de voo considera o Crazyflie 2.1 com bateria de $250\text{ mAh}$ ($27{,}0\text{ g}$) mais o \textit{Lighthouse Deck} ($2{,}7\text{ g}$). Os quatro motores CC sem núcleo de $7\times16\text{ mm}$, acionados por PWM de 16 bits, giram hélices bipás de $45\text{ mm}$ em pares de sentidos opostos. O empuxo de cada rotor é modelado como quadrático na velocidade angular $\omega_i$:
+\begin{equation}
+    F_i(\omega_i) = k_F \, \omega_i^2 \quad \Longrightarrow \quad F_{\text{total}}(\omega) = \sum_{i=1}^{4} F_i = 4 k_F \, \omega^2 .
+    \label{eq:thrust_rad}
+\end{equation}
+
+\begin{table}[htpb]
+\centering
+\caption{Especificações físicas e de propulsão do conjunto Crazyflie 2.X + Lighthouse Deck.}
+\label{tab:fisica}
+\begin{tabular}{@{}lp{6.6cm}ll@{}}
+\toprule
+\textbf{Parâmetro} & \textbf{Descrição Física} & \textbf{Valor} & \textbf{Unidade} \\ \midrule
+$m_{\text{base}}$ & Massa do Crazyflie 2.1 (sem decks de expansão) & $27,0$ ($0,027$) & $\text{g (kg)}$ \\
+$m_{\text{LH}}$ & Massa do \textit{Lighthouse Positioning Deck} & $2,7$ ($0,0027$) & $\text{g (kg)}$ \\
+$m$ & Massa total aproximada de voo (drone + Lighthouse) & $30,0$ ($0,030$) & $\text{g (kg)}$ \\
+$D_p$ & Diâmetro das hélices (passo de $35\text{ mm}$) & $45,0$ ($0,045$) & $\text{mm (m)}$ \\
+$l$ & Comprimento do braço (centro de massa ao rotor) & $46,0$ ($0,046$) & $\text{mm (m)}$ \\
+$k_F$ & Coeficiente de empuxo por rotor ($F_i = k_F \omega_i^2$) & $2,12 \times 10^{-8}$ & $\text{N}\cdot\text{s}^2/\text{rad}^2$ \\
+$\omega_{\max}$ & Velocidade angular máxima dos motores ($7\times 16\text{ mm}$) & $\approx 2\,618$ ($25\,000$) & $\text{rad/s (RPM)}$ \\
+$F_{\max}$ & Empuxo máximo combinado dos quatro rotores & $\approx 0,58$ ($59$) & $\text{N (gf)}$ \\
+$\omega_{\text{hover}}$ & Velocidade angular de equilíbrio em \textit{hover} ($F_{\text{total}} = mg$) & $\approx 1\,863$ ($17\,790$) & $\text{rad/s (RPM)}$ \\
+$g$ & Aceleração da gravidade local adotada & $9,81$ & $\text{m/s}^2$ \\
+$P = m g$ & Peso total da aeronave ($m = 30\text{ g}$) & $0,2943$ ($30,0$) & $\text{N (gf)}$ \\
+$\Delta F_{\max}$ & Empuxo excedente máximo ($F_{\max} - m g$) & $+0,2857$ & $\text{N}$ \\
+$\phi_{\max}, \theta_{\max}$ & Inclinação máxima comandada pelo firmware (\texttt{PID\_VEL\_ROLL/PITCH\_MAX}) & $\pm 20$ & graus \\
+$a_{h,\max}$ & Aceleração horizontal máxima a altura constante ($g\tan 20^\circ$) & $3,57$ & $\text{m/s}^2$ \\ \bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,186 @@
+\section{Fase 6 --- Discretização e Implementação Digital}
+\label{sec:fase6}
+
+\subsection{Modelo Discreto e LQR Discreto}
+
+No microcontrolador, o controle é calculado a cada período de amostragem $\Delta t$ e mantido constante até a amostra seguinte (segurador de ordem zero, ZOH). Para esse comportamento, a discretização exata do modelo linear é
+\begin{equation}
+    \delta x_{k+1} = A_d\,\delta x_k + B_d\,\delta u_k, \qquad
+    A_d = e^{A\Delta t}, \qquad
+    B_d = \int_0^{\Delta t} e^{A\tau}\,d\tau\; B ,
+    \label{eq:zoh}
+\end{equation}
+e o ganho discreto $K_d$ é obtido pelo LQR discreto (\texttt{control.dlqr}), com os pesos $Q_d = Q\,\Delta t$ e $R_d = R\,\Delta t$. Essa escala é a aproximação de 1ª ordem do custo contínuo amostrado; a equivalência exata inclui termos cruzados entre estado e entrada, desprezíveis a $500\text{ Hz}$ e progressivamente relevantes nas taxas baixas, de modo que a $10\text{ Hz}$ o controlador discreto é estável, mas não é mais o ótimo do custo contínuo original. A lei de controle embarcada é
+\begin{equation}
+    u_k = u_{\text{ref},k} - K_d\,\big(x_k - x_{\text{ref},k}\big).
+    \label{eq:lei_d}
+\end{equation}
+A malha fechada discreta é estável quando todos os autovalores de $A_d - B_dK_d$ estão dentro do círculo unitário, isto é, quando o raio espectral $\rho$ é menor que $1$.
+
+\subsection{Efeito da Taxa de Amostragem}
+
+O oito foi simulado com empuxo $10\,\%$ menor e vento, com o controlador digital a $500$, $50$ e $10\text{ Hz}$, usando o ganho discreto $K_d$ ou, para comparação, o ganho contínuo $K$ diretamente no controlador digital (Figura \ref{fig:discreto}, Tabela \ref{tab:discreto}).
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\linewidth]{figures/fase6_discreto.png}
+\caption{Oito com controlador digital, empuxo reduzido e vento: ganho projetado por \texttt{dlqr} (esquerda) e ganho contínuo aplicado no controlador digital (direita).}
+\label{fig:discreto}
+\end{figure}
+
+\begin{table}[htpb]
+\centering
+\caption{Controlador digital: diferença entre ganhos, estabilidade e erro de seguimento.}
+\label{tab:discreto}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Taxa} & \textbf{$\|K_d - K\|$} & \textbf{$\rho$ (\texttt{dlqr})} & \textbf{$\rho$ ($K$ contínuo)} & \textbf{Erro (\texttt{dlqr})} & \textbf{Erro ($K$ contínuo)} \\ \midrule
+$500\text{ Hz}$ & $2{,}0\,\%$  & $0{,}993$ & $0{,}993$ & $6{,}57\text{ cm}$ & $6{,}54\text{ cm}$ \\
+$50\text{ Hz}$  & $17{,}9\,\%$ & $0{,}934$ & $0{,}934$ & $6{,}92\text{ cm}$ & $6{,}54\text{ cm}$ \\
+$10\text{ Hz}$  & $59{,}7\,\%$ & $0{,}711$ & $1{,}669$ & $9{,}18\text{ cm}$ & instável \\ \bottomrule
+\end{tabular}
+\end{table}
+
+A coluna $\|K_d - K\|$ é a maior diferença entre elementos correspondentes dos dois ganhos, dividida pelo maior elemento de $K$ em módulo. A $500\text{ Hz}$, taxa da malha principal do firmware, $K_d$ difere de $K$ em apenas $2\,\%$, e os dois desempenham igualmente. À medida que a taxa cai, os ganhos se afastam: a $10\text{ Hz}$, o ganho contínuo leva o raio espectral a $1{,}67$ e a aeronave diverge, enquanto o ganho discreto, que leva em conta o intervalo entre amostras, permanece estável ($\rho = 0{,}71$), com erro apenas um pouco maior. O projeto direto em tempo discreto é, portanto, a escolha segura sempre que a taxa do laço não for muito maior que a dinâmica mais rápida da malha fechada (polos de até $\approx 10\text{ rad/s}$).
+
+\subsection{Implementação Embarcada}
+
+Com $\Delta t = 2\text{ ms}$ ($500\text{ Hz}$), cada ciclo do laço de controle executa:
+\begin{lstlisting}
+a cada 2 ms:
+    x     <- estado estimado pelo EKF (posicao, velocidade, angulos, taxas)
+    t     <- tempo desde o inicio da trajetoria
+    x_ref <- trajetoria polinomial e planicidade avaliadas em t
+    u_ref <- empuxo e aceleracoes angulares de referencia em t
+    u     <- u_ref - Kd * (x - x_ref)            # 4x12 vezes 12x1
+    u1    <- saturar(u1, 0, 19.4 m/s^2)
+    F     <- m * u1                              # empuxo total [N]
+    w     <- sqrt(m * u1 / (4 * kF))             # rotacao media [rad/s]
+    tau   <- diag(Ixx, Iyy, Izz) * (u2, u3, u4)  # torques [N.m]
+    w_i   <- alocacao (mixer) de (F, tau) em rotacoes por motor
+\end{lstlisting}
+Duas observações orientam a implementação no Crazyflie. Primeiro, as referências não precisam ser calculadas a cada ciclo a partir de derivadas numéricas: para trajetórias polinomiais, as derivadas são polinômios conhecidos e podem ser avaliadas analiticamente. Segundo, a conversão de $u_2, u_3, u_4$ em torques e destes em comandos de motor exige os momentos de inércia e a matriz de alocação \eqref{eq:alocacao}. Esse laço só pode ser executado \textbf{dentro} do firmware, como um controlador embarcado novo, porque o rádio não transporta acelerações angulares nem torques.
+
+\subsection{Implementação sobre o Firmware: o LQR em Cascata}
+\label{sec:firmware}
+
+Sem alterar o firmware, o computador de solo pode comandar pelo rádio (biblioteca \texttt{cflib}) apenas ângulos de rolagem e arfagem, taxa de guinada e empuxo; as malhas de atitude e de taxa do firmware, a $500\text{ Hz}$, encarregam-se de levar a aeronave a esses ângulos. O LQR de 12 estados encaixa-se nessa interface porque ele próprio já tem a estrutura de uma cascata. Tomando a linha de $u_3$ em \eqref{eq:lei}, com $e_x = x - x_r$ e $e_{\dot{x}} = \dot{x} - \dot{x}_r$:
+\begin{equation}
+\begin{aligned}
+    u_3 &= u_{3,\text{ref}} - K_x e_x - K_{\dot{x}} e_{\dot{x}} - K_\theta(\theta - \theta_{\text{ref}}) - K_{\dot{\theta}}(\dot{\theta} - \dot{\theta}_{\text{ref}}) \\
+        &= u_{3,\text{ref}} - K_\theta(\theta - \theta_{\text{cmd}}) - K_{\dot{\theta}}(\dot{\theta} - \dot{\theta}_{\text{ref}}),
+    \qquad \theta_{\text{cmd}} = \theta_{\text{ref}} - \frac{K_x e_x + K_{\dot{x}} e_{\dot{x}}}{K_\theta} .
+\end{aligned}
+\label{eq:cascata}
+\end{equation}
+A primeira parte é uma \textbf{malha externa}, que transforma erro de posição e de velocidade em um ângulo desejado $\theta_{\text{cmd}}$; a segunda é uma \textbf{malha interna}, que leva a aeronave a esse ângulo. Na implementação, a malha externa permanece a do LQR, calculada no computador a $50\text{ Hz}$, e a interna passa a ser a do firmware. O mesmo vale para $y$ e $\phi$, e a altura usa diretamente a linha de $\delta u_1$:
+\begin{equation}
+    \phi_{\text{cmd}} = \phi_{\text{ref}} - \frac{K_y e_y + K_{\dot{y}} e_{\dot{y}}}{K_\phi}, \qquad
+    u_1 = u_{1,\text{ref}} - K_z e_z - K_{\dot{z}} e_{\dot{z}} - k_I\!\int e_z\,dt .
+    \label{eq:externa}
+\end{equation}
+Com o ganho discreto a $50\text{ Hz}$, a malha externa vale $44{,}4^\circ$ por metro de erro e $24{,}4^\circ$ por m/s; o controlador de velocidade do próprio firmware usa $25^\circ$ por m/s, o que indica que a sintonia de Bryson adotada é da mesma ordem da de fábrica. Três acréscimos tornam a lei utilizável na prática: o erro horizontal é limitado a $0{,}4\text{ m}$ e os ângulos a $19^\circ$, para respeitar o limite de $20^\circ$; os ângulos comandados são girados pela guinada medida; e um integrador de altura ($k_I = 20$) absorve a diferença entre a massa e o empuxo reais e os do modelo.
+
+\paragraph{Conversão de variáveis.} O referencial é o mesmo, mas unidades e dois sinais diferem (Tabela \ref{tab:firmware}). Atenção ao pitch: o valor \textbf{registrado} pelo estimador tem o sinal invertido por legado, mas o valor \textbf{comandado} pelo \texttt{send\_setpoint} não tem (pitch positivo leva o nariz para baixo e a aeronave para a frente). A primeira versão do script invertia os dois, o que o firmware emulado não acusou, porque reproduzia a mesma hipótese; o primeiro voo no CrazySim revelou o erro em $2{,}5\text{ s}$ de \textit{hover}, com a aeronave acelerando para trás até o aborto automático. O empuxo é enviado como comando PWM, pelo mapa linear do firmware, $F = 7{,}32\times10^{-6}\,\text{PWM}$ newtons: com $m = 31{,}9\text{ g}$, o \textit{hover} corresponde a $\text{PWM} \approx 42\,700$ de $65\,535$.
+
+\begin{table}[htpb]
+\centering
+\caption{Variáveis do firmware e sua relação com as do modelo.}
+\label{tab:firmware}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Variável do firmware} & \textbf{Unidade} & \textbf{Relação com o modelo} \\ \midrule
+\texttt{stateEstimate.x, y, z} & m & $x$, $y$, $z$ (sem conversão) \\
+\texttt{stateEstimate.vx, vy, vz} & m/s & $\dot{x}$, $\dot{y}$, $\dot{z}$ (sem conversão) \\
+\texttt{stateEstimate.roll}, \texttt{yaw} & graus & $\phi$, $\psi$ em graus \\
+\texttt{stateEstimate.pitch} & graus & $-\theta$ em graus (sinal invertido, legado) \\
+\texttt{send\_setpoint}: \texttt{roll} & graus & $\phi_{\text{cmd}}$ \\
+\texttt{send\_setpoint}: \texttt{pitch} & graus & $+\theta_{\text{cmd}}$ (sem inversão) \\
+\texttt{send\_setpoint}: \texttt{yawrate} & graus/s & $-\dot{\psi}_{\text{cmd}}$ (aqui, zero) \\
+\texttt{send\_setpoint}: \texttt{thrust} & PWM, $0$ a $60\,000$ & $m\,u_1 / (7{,}32\times10^{-6})$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Verificação com o firmware emulado.} Antes do simulador oficial, a cascata foi testada em um corpo rígido com uma cópia das malhas de atitude e de taxa do firmware (PID com os ganhos de fábrica), do \textit{mixer} e do mapa PWM--empuxo (Tabela \ref{tab:emulado}, Figura \ref{fig:emulado}). O script \texttt{lqr\_trajetoria.py} contém o projeto inteiro, do modelo não linear a essa simulação, em um único arquivo.
+
+\begin{table}[htpb]
+\centering
+\caption{LQR em cascata a $50\text{ Hz}$ sobre as malhas internas do firmware (emuladas).}
+\label{tab:emulado}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Trajetória} & \textbf{Erro RMS} & \textbf{Erro máximo} & \textbf{Erro final} & \textbf{Inclinação máx.} \\ \midrule
+Círculo & $3{,}9\text{ cm}$ & $6{,}1\text{ cm}$ & $0{,}4\text{ cm}$ & $10{,}8^\circ$ \\
+Oito & $4{,}0\text{ cm}$ & $7{,}2\text{ cm}$ & $0{,}4\text{ cm}$ & $11{,}8^\circ$ \\
+\textit{Waypoints} & $3{,}8\text{ cm}$ & $7{,}0\text{ cm}$ & $0{,}1\text{ cm}$ & $10{,}9^\circ$ \\
+Degrau de $(30, 30, 20)\text{ cm}$ & --- & --- & $0{,}1\text{ cm}$ & $8{,}7^\circ$ \\
+\textit{Hover}, $+10\,\%$ de massa & $1{,}0\text{ cm}$ & $2{,}0\text{ cm}$ & $0{,}1\text{ cm}$ & $0{,}0^\circ$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\linewidth]{figures/lqr_oito.png}
+\caption{Oito no modelo de projeto com o LQR completo (verde) e com o LQR em cascata sobre o firmware emulado (roxo): vista de cima, erro de posição e altura.}
+\label{fig:emulado}
+\end{figure}
+
+O erro de seguimento sobe de zero para cerca de $4\text{ cm}$, e a causa é conhecida: a malha de atitude do firmware responde ao ângulo comandado com atraso e não recebe as antecipações $\dot{\theta}_{\text{ref}}$ e $u_{3,\text{ref}}$, que o LQR completo usa. É o preço de não alterar o firmware. O integrador de altura cumpre o seu papel: com a aeronave $10\,\%$ mais pesada do que o modelo supõe, a altura cede $2\text{ cm}$ e retorna.
+
+\paragraph{CrazySim.} O mesmo script voa no CrazySim, o simulador que executa o firmware real do Crazyflie (compilado para PC) sobre o MuJoCo, com ruído de sensores e efeito solo: decola com o \textit{high-level commander}, entrega o comando à malha externa \eqref{eq:externa} durante a trajetória e devolve-o para o pouso, abortando se o erro passar de $1\text{ m}$ ou a inclinação de $40^\circ$. Os testes foram feitos em dois ambientes, sem Docker, com as versões do repositório instaladas por \texttt{uv}: no computador do laboratório (Ubuntu 22.04), com o firmware sem nenhuma alteração, a física a $0{,}93$--$0{,}95$ vez o tempo real e o laço do firmware a $987\text{ Hz}$; e, antes, em um servidor na nuvem, onde o firmware só funcionou com uma alteração na espera pela calibração do giroscópio e a física rodou a $0{,}88$ vez o tempo real. Com a conversão de pitch corrigida, todos os testes foram concluídos sem aborto nos dois ambientes (Tabela \ref{tab:crazysim}, Figura \ref{fig:crazysim}).
+
+\begin{table}[htpb]
+\centering
+\caption{LQR em cascata a $50\text{ Hz}$ no CrazySim (firmware real, modelo \texttt{cf2x\_L250}). Erro da posição estimada pelo firmware em relação à referência; entre parênteses, o resultado na nuvem.}
+\label{tab:crazysim}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Teste} & \textbf{Erro RMS} & \textbf{Erro máximo} & \textbf{Erro final} & \textbf{Inclinação máx.} \\ \midrule
+\textit{Hover} & $1{,}2$ ($1{,}3$) cm & $1{,}6$ ($1{,}7$) cm & $1{,}6\text{ cm}$ & $0{,}4^\circ$ \\
+Degrau de $(30, 30, 20)\text{ cm}$ & --- & --- & $0{,}7$ ($1{,}7$) cm & $13{,}2^\circ$ \\
+Círculo & $5{,}5$ ($9{,}0$) cm & $8{,}2$ ($12{,}4$) cm & $1{,}5\text{ cm}$ & $9{,}9^\circ$ \\
+Oito & $4{,}5$ ($7{,}8$) cm & $7{,}9$ ($13{,}2$) cm & $2{,}8\text{ cm}$ & $10{,}8^\circ$ \\
+\textit{Waypoints} & $4{,}4$ ($6{,}0$) cm & $8{,}3$ ($13{,}7$) cm & $0{,}1\text{ cm}$ & $11{,}5^\circ$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\linewidth]{figures/crazysim_oito.png}
+\caption{Oito no modelo de projeto (verde), no firmware emulado (roxo) e no CrazySim com o firmware real, no computador do laboratório (laranja).}
+\label{fig:crazysim}
+\end{figure}
+
+No computador do laboratório, o erro nas trajetórias fica entre $4$ e $6\text{ cm}$, próximo dos $4\text{ cm}$ do firmware emulado; na nuvem, mais lenta, ficava entre $6$ e $9\text{ cm}$. O restante da diferença para o emulado vem de dois efeitos ausentes dele: os motores do modelo do CrazySim têm constante de tempo de $0{,}145\text{ s}$, e a posição usada no controle é a estimada pelo filtro de Kalman com sensores ruidosos, não a verdadeira. O script continua aceitando apenas endereços de simulador.
+
+\paragraph{Perturbações.} Com a aeronave parada a $1\text{ m}$, quatro perturbações foram aplicadas no CrazySim, $2\text{ s}$ depois que o LQR assume o comando, e uma quinta, turbulência, durante o oito (Tabela \ref{tab:perturbacoes}, Figura \ref{fig:perturbacoes}). Os desvios são medidos com a posição verdadeira do simulador, não com a estimada.
+
+\begin{table}[htpb]
+\centering
+\caption{Resposta do LQR em cascata a perturbações no CrazySim (posição verdadeira; computador do laboratório, com o resultado na nuvem entre parênteses).}
+\label{tab:perturbacoes}
+\small
+\begin{tabular}{@{}p{5.6cm}ccc@{}}
+\toprule
+\textbf{Perturbação} & \textbf{Desvio máx.} & \textbf{$< 3\text{ cm}$ após} & \textbf{Erro em regime} \\ \midrule
+Empurrão lateral: $0{,}06\text{ N}$ por $0{,}3\text{ s}$ ($\Delta v = 0{,}56\text{ m/s}$) & $17{,}1$ ($17{,}9$) cm & $1{,}4$ ($1{,}5$) s & $1{,}8\text{ cm}$ \\
+Empurrão para baixo: $0{,}15\text{ N}$ por $0{,}2\text{ s}$ ($\Delta v = 0{,}94\text{ m/s}$) & $16{,}6$ ($16{,}1$) cm & $0{,}8$ ($0{,}8$) s & $2{,}2\text{ cm}$ \\
+Vento constante de $2\text{ m/s}$ (degrau) & $22{,}7$ ($21{,}9$) cm & não volta & $22{,}7$ ($19{,}7$) cm \\
+Massa $10\,\%$ maior (todo o voo) & $2{,}6$ ($2{,}6$) cm & --- & $1{,}2\text{ cm}$ \\
+Turbulência moderada, no oito & $30{,}2$ ($34{,}8$) cm & --- & $19{,}8$ ($17{,}4$) cm RMS \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\linewidth]{figures/crazysim_perturbacoes.png}
+\caption{Resposta a perturbações no CrazySim, no computador do laboratório. Esquerda: desvio da posição verdadeira (laranja) e da estimada pelo filtro de Kalman (azul tracejado). Direita: comando da malha externa. Linha vermelha: início da perturbação.}
+\label{fig:perturbacoes}
+\end{figure}
+
+Os dois ambientes concordam a menos de $1\text{ cm}$ nos empurrões e na massa, o que mostra que a alteração feita no firmware da nuvem não afetou o controle. Os empurrões são rejeitados por completo: o LQR inclina a aeronave até $12^\circ$ contra o empurrão lateral e devolve-a ao ponto em $1{,}4\text{ s}$, com uma pequena oscilação para o outro lado. No empurrão para baixo, o empuxo pedido chega ao teto de $13{,}8\text{ m/s}^2$ (o limite de $60\,000$ PWM do comando por rádio) e fica saturado por cerca de $0{,}3\text{ s}$; a altura volta em $0{,}8\text{ s}$. Com a massa $10\,\%$ maior, o integrador de altura encontra sozinho o novo empuxo de equilíbrio: $u_1$ passa de $9{,}81$ para $10{,}8\text{ m/s}^2 = 1{,}1\,g$, e o erro de altura, que chega a $2{,}6\text{ cm}$ logo após a decolagem, desaparece.
+
+O vento é a perturbação que o controlador não rejeita. A aeronave precisa inclinar-se $5{,}4^\circ$ contra a força de arrasto, e a malha externa \eqref{eq:externa}, sem integrador horizontal, só produz essa inclinação se houver erro de posição. Com o ganho de $44{,}4^\circ/\text{m}$, a previsão seria $5{,}4/44{,}4 \approx 12\text{ cm}$. O erro medido é maior porque, no vento, o filtro de Kalman do firmware estima uma velocidade de cerca de $-0{,}15\text{ m/s}$ com a aeronave parada; com o ganho de velocidade de $24{,}4^\circ$ por m/s, essa velocidade fictícia desloca o equilíbrio para $(5{,}4 + 24{,}4 \cdot 0{,}15)/44{,}4 \approx 20\text{ cm}$, próximo dos $21\text{ cm}$ estimados e $23\text{ cm}$ reais. É o mesmo erro residual da Seção \ref{sec:fase5} com vento, agora no simulador do firmware, e é o principal argumento para a ação integral no plano horizontal.

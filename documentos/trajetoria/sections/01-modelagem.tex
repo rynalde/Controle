@@ -1,0 +1,132 @@
+\section{Fase 1 --- Modelagem Física e Matemática}
+\label{sec:fase1}
+
+\subsection{Entradas e Saídas}
+
+O quadricóptero é um sistema \textbf{MIMO}: quatro entradas e quatro saídas controladas. Seguindo \citet{cowling2010}, as entradas são o empuxo total normalizado pela massa e as acelerações angulares de Euler, e as saídas são a posição no referencial inercial e o ângulo de guinada:
+\begin{equation}
+    u = [u_1,\ u_2,\ u_3,\ u_4]^T = [\,\textstyle\sum_i F_i/m,\ \ddot{\phi},\ \ddot{\theta},\ \ddot{\psi}\,]^T, \qquad
+    y = [x,\ y,\ z,\ \psi]^T .
+    \label{eq:io}
+\end{equation}
+
+As entradas $u_2$, $u_3$ e $u_4$ são \textbf{entradas virtuais}: nenhum atuador do Crazyflie recebe uma aceleração angular. Elas são convertidas em torques e em comandos de motor (Seção \ref{sec:mujoco}) ou, no voo com o firmware, substituídas pelas malhas internas de atitude (Seção \ref{sec:firmware}).
+
+\subsection{Referencial}
+\label{sec:referencial}
+
+\citet{cowling2010} escrevem o modelo no referencial NED, com $z$ para baixo. O firmware do Crazyflie, o Lighthouse e os simuladores usam outro referencial, adotado neste documento: $x$ para a frente, $y$ para a esquerda e $z$ para cima, com $\phi$, $\theta$ e $\psi$ medidos em torno de $x$, $y$ e $z$ pela regra da mão direita. Os dois referenciais são dextrogiros e diferem por uma rotação de $180^\circ$ em torno de $x$: as grandezas ligadas a $y$ e a $z$ trocam de sinal e as ligadas a $x$ se mantêm (Tabela \ref{tab:referencial}). Trocar apenas o sinal de $z$ não serviria, pois produziria um referencial espelhado, em que a regra da mão direita deixa de valer.
+
+\begin{table}[htpb]
+\centering
+\caption{Passagem do referencial NED de \citet{cowling2010} para o do Bitcraze.}
+\label{tab:referencial}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Grandeza} & \textbf{NED (Cowling)} & \textbf{Bitcraze (este documento)} \\ \midrule
+Eixos & $x$ frente, $y$ direita, $z$ baixo & $x$ frente, $y$ esquerda, $z$ cima \\
+Posição e velocidade & $(x,\ y,\ z)$ & $(x,\ -y,\ -z)$ \\
+Ângulos e taxas & $(\phi,\ \theta,\ \psi)$ & $(\phi,\ -\theta,\ -\psi)$ \\
+Entradas & $(u_1,\ u_2,\ u_3,\ u_4)$ & $(u_1,\ u_2,\ -u_3,\ -u_4)$ \\
+$\theta > 0$ & eleva o nariz ($\ddot{x} < 0$) & abaixa o nariz ($\ddot{x} > 0$) \\
+$\phi > 0$ & abaixa o lado direito ($\ddot{y} > 0$) & abaixa o lado direito ($\ddot{y} < 0$) \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Como a troca é uma simetria do modelo, polos, postos, módulos dos ganhos e todos os erros de simulação são idênticos nos dois referenciais; mudam apenas sinais. A vantagem é prática: posição, velocidade e ângulos lidos do estimador do firmware entram no controlador sem conversão de eixos (as conversões de unidade que restam estão na Tabela \ref{tab:firmware}).
+
+\subsection{Propulsão e Empuxo}
+\label{sec:propulsao}
+
+Cada rotor é um motor CC sem núcleo ($7\times16\text{ mm}$) com hélice de $45\text{ mm}$. A força de empuxo do $i$-ésimo rotor é modelada como quadrática na sua velocidade angular $\omega_i$, em $\text{rad/s}$, por meio do coeficiente de empuxo $k_F$:
+\begin{equation}
+    F_i(\omega_i) = k_F\,\omega_i^2 \quad \Longrightarrow \quad F_{\text{total}} = \sum_{i=1}^{4} F_i = 4 k_F\,\omega^2 ,
+    \label{eq:thrust_rad}
+\end{equation}
+em que a segunda forma vale quando os quatro rotores giram à mesma velocidade $\omega$, situação próxima da real em voo pairado e em manobras suaves, nas quais os torques de controle exigem apenas pequenas diferenças entre os rotores. Os parâmetros estão na Tabela \ref{tab:fisica}.
+
+\begin{table}[htpb]
+\centering
+\caption{Especificações físicas e de propulsão do conjunto Crazyflie 2.X + Lighthouse Deck.}
+\label{tab:fisica}
+\begin{tabular}{@{}lp{6.6cm}ll@{}}
+\toprule
+\textbf{Parâmetro} & \textbf{Descrição Física} & \textbf{Valor} & \textbf{Unidade} \\ \midrule
+$m_{\text{base}}$ & Massa do Crazyflie 2.1 (sem decks de expansão) & $27,0$ ($0,027$) & $\text{g (kg)}$ \\
+$m_{\text{LH}}$ & Massa do \textit{Lighthouse Positioning Deck} & $2,7$ ($0,0027$) & $\text{g (kg)}$ \\
+$m$ & Massa total aproximada de voo (drone + Lighthouse) & $30,0$ ($0,030$) & $\text{g (kg)}$ \\
+$D_p$ & Diâmetro das hélices (passo de $35\text{ mm}$) & $45,0$ ($0,045$) & $\text{mm (m)}$ \\
+$l$ & Comprimento do braço (centro de massa ao rotor) & $46,0$ ($0,046$) & $\text{mm (m)}$ \\
+$k_F$ & Coeficiente de empuxo por rotor ($F_i = k_F \omega_i^2$) & $2,12 \times 10^{-8}$ & $\text{N}\cdot\text{s}^2/\text{rad}^2$ \\
+$\omega_{\max}$ & Velocidade angular máxima dos motores ($7\times 16\text{ mm}$) & $\approx 2\,618$ ($25\,000$) & $\text{rad/s (RPM)}$ \\
+$F_{\max}$ & Empuxo máximo combinado dos quatro rotores & $\approx 0,58$ ($59$) & $\text{N (gf)}$ \\
+$\omega_{\text{hover}}$ & Velocidade angular de equilíbrio em \textit{hover} ($F_{\text{total}} = mg$) & $\approx 1\,863$ ($17\,790$) & $\text{rad/s (RPM)}$ \\
+$g$ & Aceleração da gravidade local adotada & $9,81$ & $\text{m/s}^2$ \\
+$P = m g$ & Peso total da aeronave ($m = 30\text{ g}$) & $0,2943$ ($30,0$) & $\text{N (gf)}$ \\
+$\Delta F_{\max}$ & Empuxo excedente máximo ($F_{\max} - m g$) & $+0,2857$ & $\text{N}$ \\
+$\phi_{\max}, \theta_{\max}$ & Inclinação máxima comandada pelo firmware (\texttt{PID\_VEL\_ROLL/PITCH\_MAX}) & $\pm 20$ & graus \\
+$a_{h,\max}$ & Aceleração horizontal máxima a altura constante ($g\tan 20^\circ$) & $3,57$ & $\text{m/s}^2$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Origem e validade dos parâmetros.} A massa de $30\text{ g}$ é a soma nominal do drone e do \textit{deck}; $k_F$ e $\omega_{\max}$ são valores de literatura, ainda não medidos na aeronave do laboratório, e deles decorre o empuxo máximo de $0{,}58\text{ N}$. O firmware e o simulador CrazySim usam outros números: massa de $31{,}9\text{ g}$ e empuxo máximo de $0{,}48\text{ N}$ ($0{,}12\text{ N}$ por motor, linear no comando PWM). Os resultados das Fases 4 a 6 dependem pouco desses valores, porque o modelo é normalizado pela massa; eles importam na conversão de $u_1$ em comando de motor, e por isso a Seção \ref{sec:firmware} usa os números do firmware.
+
+\paragraph{Ligação com a entrada $u_1$.} A entrada de empuxo do modelo é a força total normalizada pela massa, $u_1 = F_{\text{total}}/m$. Combinando com \eqref{eq:thrust_rad}, cada valor de $u_1$ corresponde a uma rotação média dos rotores:
+\begin{equation}
+    u_1 = \frac{4 k_F\,\omega^2}{m} \qquad \Longleftrightarrow \qquad \omega = \sqrt{\frac{m\,u_1}{4 k_F}} .
+    \label{eq:u1_omega}
+\end{equation}
+Essa relação permite traduzir qualquer comando $u_1(t)$ do controlador em rotação dos motores, em $\text{rad/s}$, e verificar se ela está dentro do limite físico $\omega_{\max}$.
+
+\paragraph{Voo pairado e empuxo excedente.} Em \textit{hover}, o empuxo iguala o peso, $u_1 = g$. Define-se o \textbf{empuxo excedente} como a diferença entre o empuxo e o peso:
+\begin{equation}
+    \Delta F(\omega) = F_{\text{total}}(\omega) - m g = 4 k_F\,\omega^2 - m g .
+    \label{eq:excess_thrust}
+\end{equation}
+Para $\Delta F < 0$ a aeronave desce, em $\Delta F = 0$ ela paira e para $\Delta F > 0$ sobra empuxo para subir e manobrar. Com os valores da Tabela \ref{tab:fisica}:
+\begin{equation}
+    \omega_{\text{hover}} = \sqrt{\frac{m g}{4 k_F}} \approx 1\,863\text{ rad/s}\ (17\,790\text{ RPM}), \qquad
+    u_{1,\max} = \frac{4 k_F\,\omega_{\max}^2}{m} \approx 19{,}4\text{ m/s}^2 \approx 1{,}97\,g .
+    \label{eq:hover_omega}
+\end{equation}
+Isto é, os motores pairam a cerca de $71\,\%$ da rotação máxima, e o empuxo máximo é quase o dobro do peso. A Figura \ref{fig:hover_thrust} mostra as duas curvas.
+
+\begin{figure}[htpb]
+\centering
+    \input{figures/hover_thrust_tikz}
+\caption{Esquerda: empuxo total $F_{\text{total}}(\omega)$ em função da velocidade angular dos motores e linha do peso $P = mg$. Direita: empuxo excedente $\Delta F = F_{\text{total}} - mg$, que cruza o zero na rotação de \textit{hover}.}
+\label{fig:hover_thrust}
+\end{figure}
+
+\paragraph{Limite de inclinação do firmware.} Além do limite de empuxo, o controlador de posição do firmware do Crazyflie limita a inclinação comandada a $\phi_{\max} = \theta_{\max} = 20^\circ$ (parâmetros \texttt{PID\_VEL\_ROLL\_MAX} e \texttt{PID\_VEL\_PITCH\_MAX}). Esse limite define a maior aceleração horizontal disponível. Voando a altura constante, a componente vertical do empuxo sustenta o peso, $u_1\cos\theta = g$, e a componente horizontal vale $u_1\sin\theta$; dividindo uma pela outra,
+\begin{equation}
+    a_{h} = g\tan\theta \quad \Longrightarrow \quad a_{h,\max} = g\tan 20^\circ \approx 3{,}57\text{ m/s}^2 .
+    \label{eq:ah_max}
+\end{equation}
+Toda trajetória precisa respeitar esse valor; a Seção \ref{sec:viabilidade} mostra a consequência para o círculo.
+
+\subsection{Equações Diferenciais}
+
+Com guinada mantida em $\psi = 0$, as leis de Newton e Euler (deduzidas no documento de modelagem e passadas ao referencial do Bitcraze pela Tabela \ref{tab:referencial}) resultam em seis equações diferenciais de 2ª ordem:
+\begin{equation}
+\begin{aligned}
+    \ddot{x} &= u_1 \cos\phi \sin\theta, &\qquad \ddot{\phi} &= u_2, \\
+    \ddot{y} &= -u_1 \sin\phi, & \ddot{\theta} &= u_3, \\
+    \ddot{z} &= u_1 \cos\phi \cos\theta - g, & \ddot{\psi} &= u_4 .
+\end{aligned}
+\label{eq:edos}
+\end{equation}
+A rotação é formada por duplos integradores; toda a não linearidade está na translação, nos produtos de $u_1$ por senos e cossenos dos ângulos. Os estados de rotação são os ângulos de Euler e as suas derivadas, $\dot{\phi}$, $\dot{\theta}$, $\dot{\psi}$, que não são as taxas $p$, $q$, $r$ medidas pelo giroscópio no referencial do corpo. As duas coincidem no \textit{hover} e diferem pouco nas inclinações deste documento (abaixo de $20^\circ$), mas a distinção precisa ser respeitada ao ler os sensores e é tratada explicitamente nos simuladores de corpo rígido.
+
+\subsection{Funções de Transferência}
+
+A transformada de Laplace exige um modelo linear; por isso, as funções de transferência são obtidas do modelo linearizado em torno do voo pairado (Fase 2.5), com $\delta u_1 = u_1 - g$. Como os eixos ficam desacoplados, a matriz de transferência $G(s) = C(sI - A)^{-1}B$ é diagonal, com um termo por par entrada--saída:
+\begin{equation}
+    \frac{X(s)}{U_3(s)} = \frac{g}{s^4}, \qquad
+    \frac{Y(s)}{U_2(s)} = -\frac{g}{s^4}, \qquad
+    \frac{Z(s)}{\delta U_1(s)} = \frac{1}{s^2}, \qquad
+    \frac{\Psi(s)}{U_4(s)} = \frac{1}{s^2} .
+    \label{eq:tf}
+\end{equation}
+A leitura física é direta: a posição horizontal está a quatro integradores da sua entrada (aceleração angular $\to$ taxa $\to$ ângulo $\to$ aceleração linear $\to$ velocidade $\to$ posição, com o ganho $g$ na passagem do ângulo para a aceleração), enquanto altura e guinada estão a dois. O único sinal negativo vem da convenção: $\phi > 0$ abaixa o lado direito e acelera para a direita, que é o sentido de $-y$. As expressões foram conferidas com \texttt{control.ss2tf} seguido de \texttt{minreal}.

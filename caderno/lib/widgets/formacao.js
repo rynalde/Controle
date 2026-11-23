@@ -344,6 +344,49 @@ export function initFormacao(signal) {
     draw();
   }
 
+  /* ---------- §03a degrau de velocidade: contínuo, ZOH exato e Euler ---------- */
+  function initZOH() {
+    const tauEl = $('#z-tau'), tsEl = $('#z-ts'), svg = $('#z-plot');
+    const TMAX = 2, W = 640, H = 240, ml = 46, mr = 14, mt = 12, mb = 32, YMIN = -0.5, YMAX = 1.5;
+    const X = t => ml + (t / TMAX) * (W - ml - mr);
+    const Y = v => mt + (1 - (Math.min(YMAX, Math.max(YMIN, v)) - YMIN) / (YMAX - YMIN)) * (H - mt - mb);
+    const sg = (v, d) => (v < -5e-9 ? '−' : '') + fmt(Math.abs(v), d);
+    function draw() {
+      const tau = +tauEl.value, ts = +tsEl.value;
+      const a = Math.exp(-ts / tau), e = 1 - ts / tau;
+      let g = '';
+      for (let t = 0; t <= TMAX + 1e-9; t += 0.5) g += `<line x1="${X(t)}" y1="${mt}" x2="${X(t)}" y2="${H - mb}" class="s-grid"/><text x="${X(t)}" y="${H - 12}" class="s-s" text-anchor="middle">${fmt(t, 1)} s</text>`;
+      for (let v = -0.5; v <= 1.5001; v += 0.5) g += `<line x1="${ml}" y1="${Y(v)}" x2="${W - mr}" y2="${Y(v)}" class="s-grid"/><text x="${ml - 6}" y="${Y(v) + 4}" class="s-s" text-anchor="end">${sg(v, 1)}</text>`;
+      // comando: degrau unitário em t = 0, segurado em cada passo (escadinha)
+      g += `<path d="M${X(0)},${Y(0)} L${X(0)},${Y(1)} L${X(TMAX)},${Y(1)}" class="s-ln-mut"/>`;
+      let pc = '';
+      for (let i = 0; i <= 300; i++) {
+        const t = (i / 300) * TMAX;
+        pc += `${i ? 'L' : 'M'}${X(t).toFixed(1)},${Y(1 - Math.exp(-t / tau)).toFixed(1)}`;
+      }
+      g += `<path d="${pc}" class="s-ln-acc" style="stroke-width:2.2"/>`;
+      let vz = 0, ve = 0, err = 0, pe = '';
+      const n = Math.round(TMAX / ts);
+      for (let k = 0; k <= n; k++) {
+        const t = k * ts;
+        g += `<circle cx="${X(t).toFixed(1)}" cy="${Y(vz).toFixed(1)}" r="3.6" class="s-fill-acc"/>`;
+        pe += `${k ? 'L' : 'M'}${X(t).toFixed(1)},${Y(ve).toFixed(1)}`;
+        err = Math.max(err, Math.abs(ve - vz));
+        vz = a * vz + (1 - a);   // ZOH exato
+        ve = e * ve + ts / tau;  // Euler
+      }
+      g += `<path d="${pe}" class="s-ln" style="stroke:var(--d1);stroke-width:1.8;stroke-dasharray:5 3"/>`;
+      svg.innerHTML = g;
+      $('#z-tau-out').textContent = `${fmt(tau, 2)} s`;
+      $('#z-a').textContent = fmt(a, 4);
+      $('#z-e').textContent = `${sg(e, 4)}${Math.abs(e) >= 1 ? ' (instável)' : ''}`;
+      $('#z-err').textContent = Math.abs(e) >= 1 ? 'cresce a cada passo' : `${fmt(100 * err, 1)} % do degrau`;
+    }
+    on(tauEl, 'input', draw);
+    on(tsEl, 'change', draw);
+    draw();
+  }
+
   /* ---------- §07 explorador de grafos ---------- */
   function initGraph() {
     const svg = $('#g-svg');
@@ -677,8 +720,8 @@ export function initFormacao(signal) {
     if (!signal.aborted) requestAnimationFrame(loop);
   }
 
-  const inits = { initMSD, initSS, initPole1, initTilt, initResponse, initGraph, initPoles, initLab };
-  const need = { initMSD: '#msd-svg', initSS: '#ss-plot', initPole1: '#e-plot', initTilt: '#t-plot', initResponse: '#r-plot', initGraph: '#g-svg', initPoles: '#p-s', initLab: '#lab-canvas' };
+  const inits = { initMSD, initSS, initPole1, initTilt, initResponse, initZOH, initGraph, initPoles, initLab };
+  const need = { initMSD: '#msd-svg', initSS: '#ss-plot', initPole1: '#e-plot', initTilt: '#t-plot', initResponse: '#r-plot', initZOH: '#z-plot', initGraph: '#g-svg', initPoles: '#p-s', initLab: '#lab-canvas' };
   for (const [name, fn] of Object.entries(inits)) {
     if (!document.querySelector(need[name])) continue;
     try { fn(); } catch (err) { console.error(`[caderno] falha em ${name}`, err); }

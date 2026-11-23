@@ -1,0 +1,1 @@
+degrau             erro RMS    8.99 cm | erro final    0.00 cm | inclinação máx    7.2° | altura mín  1.00 m | Python (sem arrasto): RMS   8.98 cm
