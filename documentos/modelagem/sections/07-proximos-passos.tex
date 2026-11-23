@@ -1,8 +1,0 @@
-\section{Próximos Passos}
-\label{sec:proximos}
-
-\begin{itemize}
-    \item \textbf{Discretização:} definir a taxa do laço embarcado (por exemplo, $500\text{ Hz}$, $\Delta t = 2\text{ ms}$), discretizar o modelo por segurador de ordem zero (ZOH) e projetar o ganho diretamente pelo LQR discreto (\texttt{dlqr}), comparando-o com o ganho contínuo \eqref{eq:K_lqr}.
-    \item \textbf{Referência suave:} substituir os degraus por trajetórias que respeitem a região $\phi^2 + \theta^2 \le (48^\circ)^2$ de \citet{cowling2010}, evitando a saturação observada na Seção \ref{sec:simulacao}.
-    \item \textbf{Parâmetros:} unificar a massa de voo (30{,}0 g neste documento; 31{,}7 g nos scripts do repositório) antes de converter $u_1$ em rotação dos motores.
-\end{itemize}

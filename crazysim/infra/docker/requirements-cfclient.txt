@@ -1,4 +1,0 @@
-# cfclient lives in its own venv (/opt/cfclient) because it needs numpy>=2.2 and PyQt6.
-# Transitive versions are recorded by "make versions" in VERSIONS.md.
-cfclient==2026.8
-cflib==0.1.34

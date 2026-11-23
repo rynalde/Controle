@@ -1,7 +1,7 @@
 ---
 okf_version: "0.2"
 date: 2026-11-09
-last_updated: 2026-11-10T17:49:51Z
+last_updated: 2026-11-23T15:39:51Z
 ---
 
 # Knowledge

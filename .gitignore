@@ -22,5 +22,6 @@ __pycache__/
 .DS_Store
 *.swp
 
-# CrazySim: machine-specific Docker IDs
-crazysim/.env
+
+# Saídas do simulador (registros de voo, cache do cflib)
+out/

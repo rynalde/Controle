@@ -2,6 +2,8 @@
 
 Internship project (IFMA / LCP-UFMA). The workflow is **daily reports → article**.
 
+**The repository is governed by `documentos/trajetoria`** (trajectory control of the Crazyflie micro-UAV). Code that this document does not use does not stay in the repository. The exceptions are `relatorios/` and `caderno/`, which are kept whole.
+
 ## Scope
 
 - **Official work:** the signed internship plan. Cooperative formation control with Crazyflie 2.X and the Lighthouse system at LCP/UFMA, 2026-10-22 to 2026-12-18.
@@ -20,11 +22,11 @@ Internship project (IFMA / LCP-UFMA). The workflow is **daily reports → articl
 | `artigo/` | The LaTeX article. Written only from reports. Does not exist until the first report is `stable`. |
 | `caderno/` | Next.js study notebook. It has its own `caderno/AGENTS.md`; read it before touching code there. |
 | `PLANO_Q2_Levitador_Crazyflie.md`, `TODO_caderno.md` | Planning documents. Reference only. |
-| `documentos/` | The two LaTeX documents of the drone work, each with its compiled PDF: `modelagem/` (Cowling model, hover linearization, LQR; NED frame) and `trajetoria/` (trajectory tracking, discretization, MuJoCo, firmware and CrazySim; Bitcraze frame). |
-| `scripts/` | The scripts behind every number and figure of the documents: `modelagem_cowling.py` (document 1), `traj_comum.py` + `controle_trajetoria_cowling.py` (document 2), `mujoco_crazyflie.py` (MuJoCo tests). Outputs go to `dados/`. |
-| `modelos/` | MuJoCo model of the Crazyflie (Menagerie, adjusted to 30 g). |
-| `crazysim/` | Docker setup of the CrazySim simulator (real firmware + MuJoCo) and the LQR flight: `src/lqr_trajetoria.py`, `tools/sim_uv.sh`; see `crazysim/README.md`. |
+| `documentos/trajetoria/` | The governing LaTeX document, with its compiled PDF: trajectory tracking, discretization, MuJoCo, firmware and CrazySim (Bitcraze frame). |
+| `simulador/` | All the code of the document, as modules with a GUI (`uv run python -m simulador`): `modelo.py`, `analises.py` (phases 1 to 6), `planta_mujoco.py` (MuJoCo tests, Menagerie model in `modelos/`), `firmware.py` (outer loop, emulated firmware), `crazysim.py` (CrazySim used as a library, no patches), `app.py`. Document figures are saved straight to `documentos/trajetoria/figures/`; flight logs go to `out/` (ignored). |
 | `prompts/` | Specification for a coding agent (LQI, mixer, validation). |
+
+Files removed in the 2026-11-23 reorganization (levitator scripts and bench data, the old item 1 and 2 scripts, the original CrazySim logs) are on the `backup-antes-da-limpeza-2026-11-23` branch. A report source that points at one of them links to that branch on GitHub. The modelling document, its script, the CrazySim Docker setup and the loose scripts (`scripts/`, `crazysim/`, `dados/`), replaced by `simulador/`, were removed the same day; they are in commit `1482a06` on `master`.
 
 ## OKF bundle (`relatorios/`)
 
@@ -100,7 +102,7 @@ Rules:
 
 ## Numbers
 
-- A numerical value enters a report or the article only after it is recomputed with a script in `scripts/` (or one indexed in `relatorios/references/scripts/`).
+- A numerical value enters a report or the article only after it is recomputed with code in `simulador/` (or a script indexed in `relatorios/references/scripts/`).
 - A parameter that was not measured on the bench is labelled as a course example value, never as data. `K = 1` and `τ = 1 s` are example values.
 
 ## Do not

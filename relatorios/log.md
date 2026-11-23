@@ -1,32 +1,22 @@
 # Update log
 
+One entry per day, newest first. The day-by-day detail before 2026-11-23 is in the git history of this file.
+
+## 2026-11-23
+* **Update**: The code of the trajectory document is now the `simulador/` package with a graphical interface (test buttons, live MuJoCo scene, plots). CrazySim is used as a library instead of patched; the loose scripts and `dados/` were removed. The [scripts index](references/scripts/index.md) was updated.
+* **Update**: Repository reorganized. The scripts, levitator bench data and CrazySim logs that the reports cite moved to the `backup-antes-da-limpeza-2026-11-23` branch, and every report source that pointed at them now links to that branch on GitHub. The [scripts index](references/scripts/index.md) lists the current scripts and keeps the old ones in a separate section. The [bench runs index](references/datasets/index.md) now links to the backup branch. The [notebooks index](references/notebooks/index.md) gained section 11 (Bode). This log was compacted to one entry per day.
+* **Update**: The repository is now governed by documentos/trajetoria. Code that document does not use was removed: the modelling document and `scripts/modelagem_cowling.py` with their outputs, the CrazySim Docker setup, and an unused CrazySim patch. The [scripts index](references/scripts/index.md) was updated.
+
 ## 2026-11-12
-* **Update**: Notebook section 03b now gathers the whole nonlinear modelling in part 2 (hypotheses, variables, translation, firmware attitude and thrust loops, full model, list of nonlinearities, validation and validity range); [2026-11-12](/diario/2026-11-12.md) and the [notebooks index](/references/notebooks/index.md) were updated.
-* **Update**: [2026-11-12](/diario/2026-11-12.md) now lists the four plots of section 03b and the velocity-step comparison between the 8-state and the full model.
-* **Update**: Notebook section 03b gained four plots (velocity step, z-plane poles, tracking and control effort), written by the new `graficos` part of `scripts/controle_trajetoria_drone.py`; the [scripts index](/references/scripts/index.md) entry was updated.
-* **Creation**: Daily report [2026-11-12](/diario/2026-11-12.md): drone state-space model with velocity input and the DLQR/DLQT trajectory tracker, checked in simulation.
-* **Creation**: Notebook section [03b Modelo em espaço de estados e controlador de trajetória do quadricóptero](/references/notebooks/index.md), written in article form: 8-state model with the firmware velocity command as input, hover linearization, ZOH, flatness-based trajectory, DLQR and DLQT; the [scripts index](/references/scripts/index.md) now lists `scripts/controle_trajetoria_drone.py`, which recomputes its figures.
+* **Creation**: Daily report [2026-11-12](diario/2026-11-12.md) and notebook section 03b: 8-state drone model with the firmware velocity command as input, ZOH at 20 Hz, DLQR and DLQT trajectory tracking checked in simulation, with four plots from `scripts/controle_trajetoria_drone.py`.
 
 ## 2026-11-11
-* **Update**: `scripts/modelo_nao_linear_drone.py` now derives the equations, the hover linearization and the state-space matrices with SymPy (parts `deducao`, `linearizacao`, `espaco_estados`); the [scripts index](/references/scripts/index.md) entry was updated.
-* **Creation**: Notebook section [02a O modelo não linear do drone, passo a passo](/references/notebooks/index.md), a didactic version of sheet item 2 with figures; the nonlinear model script gained the reduced model (`reduzido`).
-* **Update**: The [scripts index](/references/scripts/index.md) now lists `scripts/modelo_nao_linear_drone.py`, the nonlinear Crazyflie model for sheet item 2.
+* **Creation**: Notebook section 02a (drone nonlinear model, step by step) and `scripts/modelo_nao_linear_drone.py`, which derives the model, the hover linearization and the state-space matrices with SymPy.
 
 ## 2026-11-10
-* **Creation**: Daily reports [2026-11-03](/diario/2026-11-03.md) and [2026-11-04](/diario/2026-11-04.md), converted to Portuguese from the CrazySim logs (`crazysim/relatory/`), which were copied into this repository with the rest of CrazySim.
-* **Update**: The [scripts index](/references/scripts/index.md) now lists `scripts/firmware_crazyflie.py` (firmware 2026.08 figures and the battery charge table used in the 2026-11-04 report).
-* **Creation**: Daily report [2026-11-10](/diario/2026-11-10.md): serial telemetry with error metrics for the levitator bench and three runs of the current PID as the baseline for sheet item 1.
-* **Creation**: New file type [Bench runs](/references/datasets/index.md), linked from the root and references indexes; first entry is the 2026-11-10 levitator runs.
-* **Update**: The [scripts index](/references/scripts/index.md) now lists `scripts/plot_levitador_serial.py`.
+* **Creation**: Daily report [2026-11-10](diario/2026-11-10.md) (levitator serial telemetry and the PID baseline), the new [bench runs](references/datasets/index.md) file type, and reports [2026-11-03](diario/2026-11-03.md) and [2026-11-04](diario/2026-11-04.md) converted from the CrazySim logs.
 
 ## 2026-11-09
-* **Creation**: Notebook section [03a Do modelo ao computador](/references/notebooks/index.md) (controllability, ZOH and T_s for the drone outer loop), added to the notebooks index; the scripts index now lists the item 1 drone script.
-* **Update**: Trimmed [2026-11-09](/diario/2026-11-09.md) and the notebook backlog to the internship scope (the supervisor's sheet); the next day now points to the drone nonlinear model.
-* **Update**: [2026-11-09](/diario/2026-11-09.md) now defines PDA as Programação Dinâmica Aproximada; only the "CM" in PDA-CM stays open.
-* **Update**: [2026-11-09](/diario/2026-11-09.md) now defines DLQR, DLQT and the meaning of "on-line"; the DLQT acronym left the open questions.
-* **Update**: Added `date` and `last_updated` to every file in the bundle.
-* **Creation**: Added one index per file type under [references](/references/): notebook sections, plans and scripts. Indexes are now in English.
-* **Creation**: First daily report, [2026-11-09](/diario/2026-11-09.md).
-* **Initialization**: Bundle created in Open Knowledge Format (OKF) v0.2.
+* **Initialization**: Bundle created in OKF v0.2, with the first daily report [2026-11-09](diario/2026-11-09.md), notebook section 03a, and one index per file type. The acronyms DLQR, DLQT and PDA were defined, and the scope was trimmed to the supervisor's sheet.
 
-_Created: 2026-11-09 · Last updated: 2026-11-12T14:38:44Z_
+_Created: 2026-11-09 · Last updated: 2026-11-23T15:39:51Z_

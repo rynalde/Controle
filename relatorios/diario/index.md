@@ -6,4 +6,4 @@
 * [2026-11-04](2026-11-04.md) - Digital systems class with Prof. João; Crazyflie 2.1 datasheet and firmware limits checked against the safety constants of basic_flight.py (converted from the CrazySim log)
 * [2026-11-03](2026-11-03.md) - E702 drift traced to swapped base stations in the Lighthouse geometry; fixed, hover and square flights work (converted from the CrazySim log)
 
-_Created: 2026-11-09 · Last updated: 2026-11-12T14:38:44Z_
+_Created: 2026-11-09 · Last updated: 2026-11-23T14:59:31Z_

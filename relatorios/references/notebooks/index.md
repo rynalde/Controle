@@ -11,6 +11,7 @@
 * [08 Phase 1: state space](../../../caderno/content/levitador/08-estados.html) - physical and controllable canonical forms, controllability, observability
 * [09 Phase 2: step and impulse responses](../../../caderno/content/levitador/09-degrau.html) - open-loop time responses
 * [10 Phase 2: poles, zeros and root locus](../../../caderno/content/levitador/10-lgr.html) - pole-zero map and root locus
+* [11 Phase 2: Bode and margins](../../../caderno/content/levitador/11-bode.html) - frequency response, gain and phase margins
 
 # Formation control notebook
 
@@ -38,4 +39,4 @@
 * [Formation 01a](../../../caderno/content/narracao/formacao-01a.md) - narration for the mass-spring lesson
 * [Formation 08](../../../caderno/content/narracao/formacao-08.md) - narration for the poles and stability lesson
 
-_Created: 2026-11-09 · Last updated: 2026-11-12T14:38:44Z_
+_Created: 2026-11-09 · Last updated: 2026-11-23T14:59:31Z_
