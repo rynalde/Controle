@@ -1,0 +1,119 @@
+diff --git a/simulator_files/mujoco/crazysim.py b/simulator_files/mujoco/crazysim.py
+index d4a7eb9..a651a67 100644
+--- a/simulator_files/mujoco/crazysim.py
++++ b/simulator_files/mujoco/crazysim.py
+@@ -1303,11 +1303,49 @@ class CrazySimMuJoCo:
+             t.join()
+ 
+         self._running = True
++        mujoco.mj_forward(self.model, self.data)  # LCP patch: ground-effect ray needs xmat before the 1st step
+         for agent in self.agents:
+             agent.start_threads()
+ 
++        _pose_path = os.environ.get('CRAZYSIM_POSE_LOG')  # gravação local (sandbox): pose a 60 Hz para vídeo
++        _pose_log = [] if _pose_path else None
++        # Perturbação local (sandbox): quando o arquivo CRAZYSIM_PERTURBACAO aparece, aplica-se
++        # {"tipo": "empurrao", "f": [fx, fy, fz] N, "dur": s}  (força externa no corpo)
++        # {"tipo": "vento", "v": [vx, vy, vz] m/s, "turbulencia": "none|light|moderate|severe"}
++        _pert_path = os.environ.get('CRAZYSIM_PERTURBACAO')
++        _pert = {'cfg': None, 't0': None, 'cont': 0}
++
++        def _perturbacao():
++            if _pert_path is None:
++                return
++            if _pert['cfg'] is None:
++                _pert['cont'] += 1
++                if _pert['cont'] % 20 or not os.path.exists(_pert_path):
++                    return
++                import json
++                try:
++                    _pert['cfg'] = json.load(open(_pert_path))
++                except ValueError:
++                    return
++                _pert['t0'] = self.data.time
++                cfg = _pert['cfg']
++                print(f"[crazysim] perturbação em t_sim = {self.data.time:.3f} s: {cfg}", flush=True)
++                for agent in self.agents:
++                    if cfg['tipo'] == 'vento':
++                        v = np.array(cfg['v'], float)
++                        agent._wind_model = WindModel(speed=float(np.linalg.norm(v[:2])),
++                                                      direction_deg=math.degrees(math.atan2(v[1], v[0])),
++                                                      turbulence=cfg.get('turbulencia', 'none'), dt=self.dt)
++            cfg = _pert['cfg']
++            if cfg['tipo'] == 'empurrao':
++                ativo = self.data.time - _pert['t0'] < cfg['dur']
++                for agent in self.agents:
++                    self.data.xfrc_applied[agent._body_id, :3] = cfg['f'] if ativo else 0.0
++
++
+         def _step_and_send():
+             """One physics step + CRTP packet dispatch for all agents."""
++            _perturbacao()
+             for agent in self.agents:
+                 agent.update_motors()
+                 agent.apply_aero_effects()
+@@ -1317,6 +1355,8 @@ class CrazySimMuJoCo:
+             mujoco.mj_step(self.model, self.data)
+             for agent in self.agents:
+                 agent.send_sensor_data()
++            if _pose_log is not None and self.data.time - _pose_log[-1][0] >= 1 / 60 if _pose_log else _pose_log is not None:
++                _pose_log.append((self.data.time, self.data.qpos.copy(), self.data.ctrl.copy()))
+ 
+         # Real-time factor tracking
+         _rtf_interval = 1.0  # seconds between RTF updates
+@@ -1342,6 +1382,7 @@ class CrazySimMuJoCo:
+                 # Force initial camera: look from behind drone toward +X.
+                 _cam_init_frames = 5
+                 _last_render = 0.0
++                _trail_prev = [None] * len(self.agents)  # LCP patch: last trail point per drone
+                 while v.is_running() and self._running:
+                     t0 = time.perf_counter()
+                     with v.lock():
+@@ -1361,6 +1402,24 @@ class CrazySimMuJoCo:
+                             f'RTF: {_rtf_value:.2f}x',
+                             f't={self.data.time:.1f}s',
+                         ))
++                        with v.lock():  # LCP patch: draw each drone's path, one segment per cm moved
++                            scn = v.user_scn
++                            for i, agent in enumerate(self.agents):
++                                p = self.data.xpos[agent._body_id].copy()
++                                prev = _trail_prev[i]
++                                if prev is None:
++                                    _trail_prev[i] = p
++                                    continue
++                                if np.linalg.norm(p - prev) < 0.01:
++                                    continue
++                                if scn.ngeom >= scn.maxgeom:  # shortcut: the trail clears when full; use a ring buffer for long flights
++                                    scn.ngeom = 0
++                                g = scn.geoms[scn.ngeom]
++                                mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_CAPSULE, np.zeros(3), np.zeros(3),
++                                                    np.zeros(9), np.array([1.0, 0.3, 0.0, 1.0], np.float32))
++                                mujoco.mjv_connector(g, mujoco.mjtGeom.mjGEOM_CAPSULE, 0.005, prev, p)
++                                scn.ngeom += 1
++                                _trail_prev[i] = p
+                         v.sync()
+                         _last_render = t0
+                     elapsed = time.perf_counter() - t0
+@@ -1381,6 +1440,11 @@ class CrazySimMuJoCo:
+             except KeyboardInterrupt:
+                 pass
+ 
++        if _pose_log:
++            np.savez(_pose_path, t_pert=np.array(-1.0 if _pert['t0'] is None else _pert['t0']),
++                     t=np.array([r[0] for r in _pose_log]),
++                     qpos=np.array([r[1] for r in _pose_log]), ctrl=np.array([r[2] for r in _pose_log]))
++            print(f'[crazysim] poses gravadas em {_pose_path}')
+         self._running = False
+         for agent in self.agents:
+             agent.stop()
+@@ -1427,6 +1491,10 @@ def _parse_spawn_positions(agents_args: list[str] | None,
+ 
+ 
+ def main():
++    import signal  # gravação local: SIGINT/SIGTERM encerram o laço e salvam as poses
++    def _parar(*_):
++        raise KeyboardInterrupt
++    signal.signal(signal.SIGINT, _parar); signal.signal(signal.SIGTERM, _parar)
+     p = argparse.ArgumentParser(
+         description='CrazySim MuJoCo SITL (multi-agent)',
+         formatter_class=argparse.RawDescriptionHelpFormatter,

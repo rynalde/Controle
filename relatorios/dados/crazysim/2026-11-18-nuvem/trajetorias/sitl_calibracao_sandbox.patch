@@ -1,0 +1,13 @@
+diff --git a/src/modules/src/stabilizer.c b/src/modules/src/stabilizer.c
+index 23a38a8..f871b89 100644
+--- a/src/modules/src/stabilizer.c
++++ b/src/modules/src/stabilizer.c
+@@ -286,7 +286,7 @@ static void stabilizerTask(void* param)
+   // Wait for sensors to be calibrated
+   lastWakeTime = xTaskGetTickCount();
+   while(!sensorsAreCalibrated()) {
+-    vTaskDelayUntil(&lastWakeTime, F2T(RATE_MAIN_LOOP));
++    vTaskDelay(M2T(10));  /* teste local (sandbox): ver se a espera de calibracao estava travando o escalonador */
+   }
+   // Initialize stabilizerStep to something else than 0
+   stabilizerStep = 1;

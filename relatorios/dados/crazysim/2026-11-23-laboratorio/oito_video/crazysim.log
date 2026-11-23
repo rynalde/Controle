@@ -1,0 +1,20 @@
+[sensor] acc  bias: [-0.0423, +0.0224, +0.0877] m/s²
+[sensor] gyro bias: [-0.1023, +0.1577, -0.8271] °/s
+[sensor] gyro scale: [1.0078, 0.9972, 0.9917]
+[crazysim] Model type  : cf2x_L250
+[crazysim] Num agents  : 1
+[crazysim] rpm2thrust  : (0.0, -5.382196214637237e-07, 2.4582929831265485e-10)
+[crazysim] rpm2torque  : (0.0, 1.410454111996297e-09, 1.4592584373980652e-12)
+[crazysim] tau_up/down : 0.1452 / 0.1452 s
+[crazysim] max_rpm     : 23216
+[crazysim] mass       : 0.0319 kg
+[crazysim] diaginertia: (1.68e-05, 1.68e-05, 2.98e-05)
+[crazysim] features   : sensor-noise, ground-effect
+[sensor] acc  bias: [+0.1621, -0.1421, +0.1185] m/s²
+[sensor] gyro bias: [+0.8446, -0.7762, -0.2206] °/s
+[sensor] gyro scale: [0.9968, 1.0030, 0.9958]
+[crazysim] Agent 0: fw_port=19950  cflib_port=19850
+[crazysim] Agent 0: waiting for firmware on port 19950 ...
+[crazysim] Agent 0: firmware connected from ('127.0.0.1', 45696)
+[crazysim] poses gravadas em /sessions/rcw-01nuad8opcjnjtcr3ejxmfvt/mnt/Controle/crazysim/out/local_uv/oito_video/poses.npz
+[crazysim] Done.

@@ -13,6 +13,7 @@ All the code of the trajectory document lives in the `simulador/` package, run w
 
 ## Removed
 
+* [CrazySim flight analysis](https://github.com/rynalde/Controle/blob/1482a06/crazysim/tools/analisar_voos.py) - error table against the true simulator pose, aligning the flight and simulator clocks; recomputes the lab metrics of 2026-11-23 cited in the reports
 * [Loose scripts before the simulador package](https://github.com/rynalde/Controle/tree/1482a06/scripts) - traj_comum.py, controle_trajetoria_cowling.py, mujoco_crazyflie.py and crazysim/src/lqr_trajetoria.py, merged into simulador/ on 2026-11-23 with identical numerical results
 * [Cowling model, modelling document](https://github.com/rynalde/Controle/blob/1482a06/scripts/modelagem_cowling.py) - NED-frame Cowling model and LQR of the former documentos/modelagem; removed on 2026-11-23 because the trajectory document does not use it
 
@@ -27,4 +28,4 @@ These scripts are cited by reports up to 2026-11-12 and are kept on the `backup-
 * [Crazyflie nonlinear model, sheet item 2](https://github.com/rynalde/Controle/blob/backup-antes-da-limpeza-2026-11-23/scripts/modelo_nao_linear_drone.py) - nonlinear model with the firmware PID cascade, the reduced model, and the SymPy derivation behind notebook section 02a
 * [Drone velocity-input model and trajectory tracker, sheet items 1 to 3](https://github.com/rynalde/Controle/blob/backup-antes-da-limpeza-2026-11-23/scripts/controle_trajetoria_drone.py) - 8-state model, ZOH at 20 Hz, DLQR and finite-horizon DLQT behind notebook section 03b
 
-_Created: 2026-11-09 · Last updated: 2026-11-23T15:39:51Z_
+_Created: 2026-11-09 · Last updated: 2026-11-23T15:55:39Z_

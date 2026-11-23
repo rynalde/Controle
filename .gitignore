@@ -25,3 +25,6 @@ __pycache__/
 
 # Saídas do simulador (registros de voo, cache do cflib)
 out/
+
+# Registros de voo guardados nos relatórios (os .log também são dados)
+!relatorios/dados/**/*.log

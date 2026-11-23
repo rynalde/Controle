@@ -1,0 +1,20 @@
+[sensor] acc  bias: [-0.1375, -0.0542, +0.0442] m/s²
+[sensor] gyro bias: [-0.9625, +0.5263, -0.2475] °/s
+[sensor] gyro scale: [1.0073, 0.9918, 1.0039]
+[crazysim] Model type  : cf2x_L250
+[crazysim] Num agents  : 1
+[crazysim] rpm2thrust  : (0.0, -5.382196214637237e-07, 2.4582929831265485e-10)
+[crazysim] rpm2torque  : (0.0, 1.410454111996297e-09, 1.4592584373980652e-12)
+[crazysim] tau_up/down : 0.1452 / 0.1452 s
+[crazysim] max_rpm     : 23216
+[crazysim] mass       : 0.0319 kg
+[crazysim] diaginertia: (1.68e-05, 1.68e-05, 2.98e-05)
+[crazysim] features   : sensor-noise, ground-effect
+[sensor] acc  bias: [-0.1483, -0.0940, +0.1319] m/s²
+[sensor] gyro bias: [-0.1089, -0.0733, -0.6364] °/s
+[sensor] gyro scale: [1.0087, 0.9935, 0.9936]
+[crazysim] Agent 0: fw_port=19950  cflib_port=19850
+[crazysim] Agent 0: waiting for firmware on port 19950 ...
+[crazysim] Agent 0: firmware connected from ('127.0.0.1', 35981)
+[crazysim] poses gravadas em /workspace/out/sim_uv/waypoints/poses.npz
+[crazysim] Done.

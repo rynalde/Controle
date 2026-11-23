@@ -1,0 +1,39 @@
+{
+ "empurrao_y": {
+  "rms": 4.58,
+  "max": 17.91,
+  "regime": 1.01,
+  "t_pico": 0.72,
+  "t_rec": 1.46,
+  "recuperou": true
+ },
+ "empurrao_z": {
+  "rms": 3.24,
+  "max": 16.06,
+  "regime": 1.19,
+  "t_pico": 0.46,
+  "t_rec": 0.8,
+  "recuperou": true
+ },
+ "vento_x": {
+  "rms": 17.8,
+  "max": 21.87,
+  "regime": 19.69,
+  "t_pico": 1.71,
+  "t_rec": 9.89,
+  "recuperou": false
+ },
+ "massa_10": {
+  "rms": 1.04,
+  "max": 2.63,
+  "regime": 0.99
+ },
+ "turbulencia_oito": {
+  "rms": 17.43,
+  "max": 34.75,
+  "regime": 7.77,
+  "t_pico": 7.0,
+  "t_rec": 14.96,
+  "recuperou": false
+ }
+}

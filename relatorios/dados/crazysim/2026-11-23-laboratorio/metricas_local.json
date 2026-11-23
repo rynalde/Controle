@@ -1,0 +1,74 @@
+{
+ "hover": {
+  "rms": 1.21,
+  "max": 1.64,
+  "regime": 1.51,
+  "escala": 0.95
+ },
+ "degrau": {
+  "rms": 13.29,
+  "max": 47.04,
+  "regime": 0.75,
+  "escala": 0.94
+ },
+ "circulo": {
+  "rms": 4.39,
+  "max": 7.72,
+  "regime": 2.67,
+  "escala": 0.94
+ },
+ "oito": {
+  "rms": 4.14,
+  "max": 7.03,
+  "regime": 3.29,
+  "escala": 0.94
+ },
+ "waypoints": {
+  "rms": 5.83,
+  "max": 13.28,
+  "regime": 1.15,
+  "escala": 0.93
+ },
+ "empurrao_y": {
+  "rms": 4.3,
+  "max": 17.11,
+  "regime": 1.83,
+  "t_pico": 0.7,
+  "t_rec": 1.36,
+  "recuperou": true,
+  "escala": 0.92
+ },
+ "empurrao_z": {
+  "rms": 3.58,
+  "max": 16.59,
+  "regime": 2.24,
+  "t_pico": 0.44,
+  "t_rec": 0.76,
+  "recuperou": true,
+  "escala": 0.95
+ },
+ "vento_x": {
+  "rms": 19.56,
+  "max": 22.72,
+  "regime": 22.68,
+  "t_pico": 7.81,
+  "t_rec": 9.87,
+  "recuperou": false,
+  "escala": 0.93
+ },
+ "massa_10": {
+  "rms": 1.23,
+  "max": 2.57,
+  "regime": 1.16,
+  "escala": 0.93
+ },
+ "turbulencia_oito": {
+  "rms": 19.79,
+  "max": 30.15,
+  "regime": 16.27,
+  "t_pico": 7.76,
+  "t_rec": 14.92,
+  "recuperou": false,
+  "escala": 0.94
+ }
+}
