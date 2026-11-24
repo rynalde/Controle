@@ -4,8 +4,30 @@
     {
       "name": "caderno",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "caderno", "run", "dev", "--", "--port", "3210"],
+      "runtimeArgs": [
+        "--prefix",
+        "caderno",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "3210"
+      ],
       "port": 3210
+    },
+    {
+      "name": "calibracao-web",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "VOO_WEB_CODIGO=teste",
+        "uv",
+        "run",
+        "python",
+        "-m",
+        "voo",
+        "web"
+      ],
+      "port": 8765
     }
   ]
 }

@@ -1,0 +1,700 @@
+\documentclass[10pt, a4paper]{article}
+
+% ---------------------------------------------------------------
+% Preâmbulo — compilar com XeLaTeX (latexmk -xelatex main.tex)
+% ---------------------------------------------------------------
+\usepackage[a4paper, margin=2.1cm, headheight=14pt]{geometry}
+\usepackage{fontspec}
+\usepackage[portuguese, provide=*]{babel}
+\IfFontExistsTF{Noto Sans}{\setmainfont{Noto Sans}}{}
+
+\usepackage{amsmath, amssymb}
+\usepackage{nicematrix}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, calc}
+\usepackage{enumitem}
+\setlist[itemize]{label=--, topsep=2pt, itemsep=1.5pt}
+\setlist[enumerate]{topsep=2pt, itemsep=1.5pt}
+\usepackage{caption}
+\captionsetup{font=small, labelfont=bf, skip=5pt}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\setcounter{tocdepth}{1}
+\setlength{\cftbeforesecskip}{3.5pt}
+\renewcommand{\cftsecfont}{\small\bfseries\color{ufmablue}}
+\renewcommand{\cftsecpagefont}{\small\bfseries\color{ufmablue}}
+\usepackage[authoryear, round]{natbib}
+\setlength{\bibsep}{3pt}
+\usepackage{hyperref}
+
+\setcounter{MaxMatrixCols}{12}
+\graphicspath{{../trajetoria/figures/}}
+
+\definecolor{ufmablue}{RGB}{20, 50, 100}
+\definecolor{ufmalight}{RGB}{236, 242, 250}
+\definecolor{accentgreen}{RGB}{29, 158, 117}
+\definecolor{accentorange}{RGB}{216, 90, 48}
+\definecolor{accentpurple}{RGB}{127, 119, 221}
+\definecolor{notebg}{RGB}{245, 247, 250}
+\definecolor{noteborder}{RGB}{20, 50, 100}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=ufmablue,
+    citecolor=ufmablue,
+    urlcolor=ufmablue,
+    pdftitle={Relatório Técnico — Resultados em Teoria de Controle},
+    pdfauthor={Rynalde Gabriel Silva Serejo — LCP/UFMA}
+}
+
+\titleformat{\section}{\large\bfseries\color{ufmablue}}{\thesection}{0.8em}{}[\vspace{2pt}\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{ufmablue!85!black}}{\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{gray}Relatório Técnico --- Teoria de Controle (LCP/UFMA)}
+\fancyhead[R]{\footnotesize\color{gray}Crazyflie 2.1 \& Levitador Pneumático}
+\fancyfoot[C]{\footnotesize\color{gray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Caixa de destaque técnica
+\newcommand{\caixanota}[2]{%
+  \par\medskip\noindent
+  \begin{tikzpicture}
+    \node[fill=notebg, draw=noteborder!40, rounded corners=2pt, inner sep=8pt,
+          text width=\dimexpr\linewidth-18pt\relax] (box) {%
+      \small\textbf{\color{ufmablue}#1}\par\smallskip #2%
+    };
+    \fill[ufmablue] (box.north west) rectangle ([xshift=3pt]box.south west);
+  \end{tikzpicture}
+  \par\medskip
+}
+
+\begin{document}
+
+% ---------------------------------------------------------------
+% Cabeçalho
+% ---------------------------------------------------------------
+\begin{center}
+    {\footnotesize\scshape\color{gray} Instituto Federal do Maranhão (IFMA) $\cdot$ Laboratório de Controle de Processos (LCP/UFMA)}\\[6pt]
+    {\LARGE\bfseries\color{ufmablue} Relatório Técnico de Teoria de Controle}\\[4pt]
+    {\large Modelagem, Análise Estrutural, Controle Ótimo Discreto, Validação Não Linear e Ensaios de Bancada}\\[10pt]
+    {\normalsize Rynalde Gabriel Silva Serejo \quad$\cdot$\quad Supervisão: Prof.\ Dr.\ João Viana da Fonseca Neto}\\[2pt]
+    {\small\color{gray} Consolidado em 23 de novembro de 2026}
+\end{center}
+\vspace{4pt}
+\hrule height 0.8pt
+\vspace{10pt}
+
+\begin{abstract}
+\noindent Este relatório reúne exclusivamente o desenvolvimento teórico e os dados quantitativos pertinentes à área de \textbf{Teoria de Controle} produzidos até 23/11/2026 no projeto do micro-VANT quadricóptero \textbf{Crazyflie 2.1} (planta MIMO de 12 estados e modelo reduzido de 8 estados) e na bancada SISO do \textbf{Levitador Pneumático} (3ª ordem com integrador). São apresentados os modelos não lineares, a linearização em torno do equilíbrio, a análise estrutural em malha aberta (funções de transferência, polos, controlabilidade, observabilidade e restrições de atuação), a síntese de controladores em espaço de estados (LQR contínuo, DLQR via discretização exata ZOH, planicidade diferencial, arquitetura em cascata, DLQT de horizonte finito e alocação de polos), a validação progressiva em corpo rígido (MuJoCo 4), malha interna emulada e simulador de firmware com estimador EKF (CrazySim), a análise de rejeição de perturbações e os ensaios experimentais de referência da bancada SISO. Por fim, documentam-se a formulação teórica de controle cooperativo de formações e as lacunas de controle evidenciadas pelos dados.
+\end{abstract}
+
+\caixanota{Rastreabilidade numérica e natureza dos parâmetros}{%
+  \begin{itemize}
+      \item Todos os dados numéricos das Seções~\ref{sec:modelagem} a \ref{sec:validacao} (modelo de 12 estados, LQR/DLQR, discretização ZOH, MuJoCo 4, cascata emulada e registros do CrazySim com posição verdadeira) foram \textbf{recomputados diretamente} a partir dos módulos do pacote \texttt{simulador/} e dos arquivos CSV armazenados no pacote de relatórios.
+      \item Os dados da Seção~\ref{sec:modelo8} (modelo de 8 estados e DLQT) e da Seção~\ref{sec:levitador} (levitador pneumático) provêm dos scripts de verificação indexados em \texttt{relatorios/references/scripts/}.
+      \item \textbf{Distinção rigorosa:} parâmetros não medidos experimentalmente em bancada --- valores nominais de catálogo, literatura ou exemplos de disciplina ($m$, $k_F$, $\omega_{\max}$, $J$ do Crazyflie; $K = 1$ e $\tau = 1\text{ s}$ do levitador) --- são explicitamente rotulados como tais e nunca como dados medidos. Os ensaios de 18/11 em servidor remoto foram omitidos por não conterem o registro da posição verdadeira para recomputação.
+  \end{itemize}
+}
+
+\tableofcontents
+\clearpage
+
+% ===============================================================
+\section{Modelagem Dinâmica e Linearização --- Crazyflie 2.1 (12 Estados)}
+\label{sec:modelagem}
+% ===============================================================
+
+\subsection{Sistema Não Linear e Referencial}
+
+Adota-se o referencial inercial dextrogiro ENU/Bitcraze ($x$ para a frente, $y$ para a esquerda, $z$ para cima), com ângulos de Euler ZYX $(\phi, \theta, \psi)$ pela regra da mão direita ($\theta > 0$ abaixa o nariz e acelera em $+x$; $\phi > 0$ abaixa o lado direito e acelera em $-y$). A conversão a partir da formulação NED de \citet{cowling2010} corresponde a uma rotação de $180^\circ$ em torno do eixo $x$, que preserva a orientação dextrogira e mantém invariantes polos, postos e módulos dos ganhos.
+
+O quadricóptero é modelado como um sistema MIMO com $4$ entradas (empuxo normalizado pela massa e acelerações angulares virtuais) e $4$ saídas controladas:
+\begin{gather}
+    x = [x,\ y,\ z,\ \dot{x},\ \dot{y},\ \dot{z},\ \phi,\ \theta,\ \psi,\ \dot{\phi},\ \dot{\theta},\ \dot{\psi}]^T \in \mathbb{R}^{12}, \nonumber \\
+    u = \left[\frac{\sum_{i=1}^4 F_i}{m},\ \ddot{\phi},\ \ddot{\theta},\ \ddot{\psi}\right]^T \in \mathbb{R}^4, \qquad
+    y = [x,\ y,\ z,\ \psi]^T \in \mathbb{R}^4.
+    \label{eq:estado_io}
+\end{gather}
+Com guinada mantida em $\psi = 0$ na translação, o sistema de 1ª ordem $\dot{x} = g(x, u)$ resume-se a seis EDOs de 2ª ordem:
+\begin{equation}
+    \begin{aligned}
+        \ddot{x} &= u_1 \cos\phi\sin\theta, & \ddot{\phi} &= u_2, \\
+        \ddot{y} &= -u_1 \sin\phi, & \ddot{\theta} &= u_3, \\
+        \ddot{z} &= u_1 \cos\phi\cos\theta - g, & \ddot{\psi} &= u_4.
+    \end{aligned}
+    \label{eq:nl12}
+\end{equation}
+
+Para a validação independente em corpo rígido completo \citep{mahony2012, menagerie}, integra-se o modelo de Newton--Euler com orientação em quatérnios, acoplamento giroscópico $J\dot{\omega} = \tau - \omega \times (J\omega)$, transformação cinemática das taxas do corpo $(p, q, r)$ para $(\dot{\phi}, \dot{\theta}, \dot{\psi})$ e a matriz de alocação (\textit{mixer}) em configuração X (braço $l = 0{,}046\text{ m}$, projeção $d = l/\sqrt{2} = 0{,}03253\text{ m}$, razão torque/empuxo $\kappa = 0{,}0069929\text{ m}$):
+\begin{equation}
+    \begin{bmatrix} F \\ \tau_\phi \\ \tau_\theta \\ \tau_\psi \end{bmatrix}
+    = \begin{bmatrix}
+        1 & 1 & 1 & 1 \\
+        -d & -d & d & d \\
+        -d & d & d & -d \\
+        -\kappa & \kappa & -\kappa & \kappa
+    \end{bmatrix}
+    \begin{bmatrix} F_1 \\ F_2 \\ F_3 \\ F_4 \end{bmatrix},
+    \qquad F_i = k_F\,\omega_i^2.
+    \label{eq:mixer}
+\end{equation}
+
+\subsection{Parâmetros Adotados}
+
+A Tabela~\ref{tab:params_cf} registra os parâmetros empregados nos modelos de projeto e de corpo rígido/firmware. Nenhum desses valores foi medido na aeronave física do laboratório até esta data.
+
+\begin{table}[htpb]
+\centering
+\caption{Parâmetros físicos e de atuação adotados para o Crazyflie 2.1 com \textit{Lighthouse Deck}.}
+\label{tab:params_cf}
+\small
+\begin{tabularx}{\linewidth}{@{}lXXl@{}}
+\toprule
+\textbf{Parâmetro} & \textbf{Modelo de projeto (12 estados)} & \textbf{Corpo rígido / CrazySim (\texttt{cf2x\_L250})} & \textbf{Natureza} \\ \midrule
+Massa $m$ & $0{,}030\text{ kg}$ & $0{,}0319\text{ kg}$ & Nominal / simulador \\
+Inércia $J$ & Menagerie escalado para $30\text{ g}$ & $\mathrm{diag}(16{,}57;\ 16{,}66;\ 29{,}26)\times 10^{-6}\text{ kg}\cdot\text{m}^2$ & Literatura \citep{forster2015} \\
+Braço $l$ / $d = l/\sqrt{2}$ & $0{,}046\text{ m}$ / $0{,}03253\text{ m}$ & $0{,}046\text{ m}$ / $0{,}03253\text{ m}$ & Catálogo \citep{bitcraze} \\
+Propulsão & $k_F = 2{,}12\times 10^{-8}\text{ N}\cdot\text{s}^2/\text{rad}^2$, $\omega_{\max} = 2\,618\text{ rad/s}$ & Mapa linear $7{,}324\times 10^{-6}\text{ N/PWM}$ ($F_{\max} = 0{,}48\text{ N}$) & Literatura / firmware \\
+Empuxo máx.\ $u_{1,\max}$ & $19{,}37\text{ m/s}^2$ ($1{,}97\,g$; $F_{\max} = 0{,}581\text{ N}$) & $13{,}78\text{ m/s}^2$ (teto $60\,000\text{ PWM}$ via rádio) & Derivado \\
+Equilíbrio (\textit{hover}) & $\omega_{\text{hover}} = 1\,863\text{ rad/s}$ ($17\,790\text{ RPM}$, $71{,}2\%$ $\omega_{\max}$) & $\text{PWM} \approx 42\,700$ & Derivado \\
+Dinâmica de motor $\tau_m$ & Desprezada & $0{,}145\text{ s}$ (CrazySim) & Simulador \\
+Limite de inclinação & $\pm 20^\circ \Rightarrow a_{h,\max} = g\tan 20^\circ = 3{,}57\text{ m/s}^2$ & $\pm 20^\circ$ (malha externa limitada a $\pm 19^\circ$) & Firmware \citep{bitcraze} \\ \bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Equilíbrio de \textit{Hover} e Linearização}
+
+Impondo $g(x_e, u_e) = 0$ em \eqref{eq:nl12}, obtém-se a variedade de equilíbrios de voo pairado $x_e = [x_e, y_e, z_e, 0, \dots, 0]^T$ e $u_e = [g, 0, 0, 0]^T$ (posição livre). Em variáveis de desvio $\delta x = x - x_e$ e $\delta u = u - u_e$, o sistema linearizado $\delta\dot{x} = A\,\delta x + B\,\delta u$ avaliado via Jacobianas no equilíbrio resulta em quatro subsistemas desacoplados:
+\begin{equation}
+    \delta\ddot{x} = g\,\delta\theta, \qquad
+    \delta\ddot{y} = -g\,\delta\phi, \qquad
+    \delta\ddot{z} = \delta u_1, \qquad
+    \delta\ddot{\phi} = u_2, \qquad
+    \delta\ddot{\theta} = u_3, \qquad
+    \delta\ddot{\psi} = u_4,
+    \label{eq:lin12}
+\end{equation}
+com matrizes em forma de blocos (estados agrupados em posição, velocidade, ângulos e taxas):
+\begin{equation}
+    A = \begin{bmatrix}
+        0_{3\times 3} & I_{3\times 3} & 0_{3\times 3} & 0_{3\times 3} \\
+        0_{3\times 3} & 0_{3\times 3} & G_{\text{ang}} & 0_{3\times 3} \\
+        0_{3\times 3} & 0_{3\times 3} & 0_{3\times 3} & I_{3\times 3} \\
+        0_{3\times 3} & 0_{3\times 3} & 0_{3\times 3} & 0_{3\times 3}
+    \end{bmatrix}, \quad
+    G_{\text{ang}} = \begin{bmatrix} 0 & g & 0 \\ -g & 0 & 0 \\ 0 & 0 & 0 \end{bmatrix}, \quad
+    B = \begin{bmatrix}
+        0_{3\times 1} & 0_{3\times 3} \\
+        e_3 & 0_{3\times 3} \\
+        0_{3\times 1} & 0_{3\times 3} \\
+        0_{3\times 1} & I_{3\times 3}
+    \end{bmatrix}, \quad
+    e_3 = \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}.
+    \label{eq:AB}
+\end{equation}
+
+% ===============================================================
+\section{Análise Estrutural em Malha Aberta e Restrições de Atuação}
+\label{sec:analise}
+% ===============================================================
+
+\subsection{Funções de Transferência, Polos, Controlabilidade e Observabilidade}
+
+A análise numérica do par $(A, B)$ e da matriz de saída $C \in \mathbb{R}^{4\times 12}$ (medindo apenas $x, y, z, \psi$) fornece:
+\begin{itemize}
+    \item \textbf{Matriz de transferência $G(s) = C(sI-A)^{-1}B$:} diagonal, composta por cadeias puras de integradores:
+    \begin{equation}
+        \frac{X(s)}{U_3(s)} = \frac{+9{,}81}{s^4}, \qquad
+        \frac{Y(s)}{U_2(s)} = \frac{-9{,}81}{s^4}, \qquad
+        \frac{Z(s)}{\delta U_1(s)} = \frac{1}{s^2}, \qquad
+        \frac{\Psi(s)}{U_4(s)} = \frac{1}{s^2}.
+        \label{eq:tfs}
+    \end{equation}
+    \item \textbf{Estabilidade em malha aberta:} $\det(\lambda I - A) = \lambda^{12}$ (12 autovalores em $s = 0$ em blocos de Jordan). A planta é \textbf{instável em malha aberta}: perturbações constantes causam divergência proporcional a $t^2$ em altitude/guinada e a $t^4$ no plano horizontal.
+    \item \textbf{Controlabilidade:} $\mathrm{posto}(\mathcal{C}(A, B)) = \mathbf{12/12}$ (sistema completamente controlável).
+    \item \textbf{Observabilidade:} $\mathrm{posto}(\mathcal{O}(A, C)) = \mathbf{12/12}$ mesmo medindo apenas $(x, y, z, \psi)$ (assim como posto $12/12$ para estado completo $C = I_{12}$). Velocidades, ângulos e taxas são reconstruíveis dinamicamente a partir das derivadas da posição via o acoplamento $\pm g$.
+\end{itemize}
+
+\subsection{Verificação da Dinâmica em Malha Aberta no Corpo Rígido (MuJoCo 4)}
+
+Antes do fechamento de malha, a planta de corpo rígido completo (com arrasto aerodinâmico e contato com o solo) foi excitada diretamente pelas rotações $\omega_i$ dos motores via \eqref{eq:mixer}:
+\begin{enumerate}
+    \item \textbf{Degrau coletivo ($\omega = s\,\omega_{\text{hover}}$ por $2\text{ s}$, partindo do solo):} confirma o limiar de decolagem em $\omega_{\text{hover}} = 1\,863\text{ rad/s}$ e quantifica a perda causada pelo arrasto ausente no modelo de projeto (Tabela~\ref{tab:degrau_ma}).
+    \item \textbf{Degrau diferencial ($\pm 0{,}5\%$ entre motores da esquerda e direita, em \textit{hover}):} produz $\tau_\phi = 0{,}096\text{ mN}\cdot\text{m}$ ($\ddot{\phi}_{\text{teo}} = 3{,}60\text{ rad/s}^2$). Em $0{,}5\text{ s}$, $\phi_{\text{teo}} = 25{,}8^\circ$ contra $\phi_{\text{MuJoCo}} = 25{,}7^\circ$; em $2\text{ s}$, a aeronave capota ($\phi = 180{,}0^\circ$), deriva a $y = -1{,}98\text{ m}$ e atinge o solo ($\Delta z = -0{,}98\text{ m}$), confirmando a instabilidade em malha aberta (Figura~\ref{fig:degrau_ma}).
+\end{enumerate}
+
+\begin{table}[htpb]
+\centering
+\caption{Degrau coletivo nos quatro motores em malha aberta (MuJoCo 4, duração $2\text{ s}$).}
+\label{tab:degrau_ma}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$s = \omega/\omega_{\text{hover}}$ & $\omega$ [rad/s] & $a_{\text{teo}} = g(s^2-1)$ [m/s$^2$] & Subida teórica [m] & Subida MuJoCo [m] & Desvio (arrasto) \\ \midrule
+$0{,}95$ & $1\,770$ & $0{,}00$ & $0{,}00$ & $0{,}00$ & --- \\
+$1{,}00$ & $1\,863$ & $0{,}00$ & $0{,}00$ & $0{,}00$ & --- \\
+$1{,}05$ & $1\,956$ & $1{,}01$ & $2{,}01$ & $1{,}84$ & $-8{,}5\,\%$ \\
+$1{,}10$ & $2\,049$ & $2{,}06$ & $4{,}12$ & $3{,}48$ & $-15{,}5\,\%$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=0.98\linewidth]{mujoco_degrau_motores.png}
+\caption{Resposta em malha aberta no MuJoCo 4 a degraus coletivos e diferencial ($\pm 0{,}5\%$) na rotação dos motores.}
+\label{fig:degrau_ma}
+\end{figure}
+
+\subsection{Fronteira de Viabilidade Dinâmica sob Saturação de Inclinação}
+
+Em voo nivelado sob a restrição $|\phi|, |\theta| \le 20^\circ$, a aceleração horizontal é limitada por $a_{h,\max} = g\tan 20^\circ = 3{,}57\text{ m/s}^2$. Para uma trajetória circular de raio $r = 0{,}5\text{ m}$, a condição centrípeta impõe:
+\begin{equation}
+    \frac{v^2}{r} \le g\tan 20^\circ \implies v_{\max} = \sqrt{r\,g\tan 20^\circ} = 1{,}34\text{ m/s}, \qquad T_{\min} = \frac{2\pi r}{v_{\max}} = 2{,}35\text{ s}.
+    \label{eq:viab}
+\end{equation}
+A varredura numérica na Figura~\ref{fig:limite_ang} confirma o limiar exato: com período $T = 2{,}5\text{ s}$ ($v = 1{,}26\text{ m/s}$), a inclinação exigida é $17{,}8^\circ$ (viável); com $T = 2{,}2\text{ s}$ ($v = 1{,}43\text{ m/s}$), atinge $22{,}6^\circ$ (inviável sob o limite do firmware).
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=0.80\linewidth]{fase4_limite_angulo.png}
+\caption{Inclinação máxima exigida pela trajetória circular ($r = 0{,}5\text{ m}$) em função da velocidade tangencial versus o limite de $\pm 20^\circ$.}
+\label{fig:limite_ang}
+\end{figure}
+
+% ===============================================================
+\section{Síntese de Controladores --- LQR, Planicidade, Discretização e Cascata}
+\label{sec:sintese}
+% ===============================================================
+
+\subsection{LQR Contínuo (Regra de Bryson) e Malha Fechada Linear}
+
+Minimizando o funcional quadrático $J = \int_0^\infty (\delta x^T Q\,\delta x + \delta u^T R\,\delta u)\,dt$ com matrizes diagonais definidas pela regra de Bryson --- máximos admissíveis de $0{,}1\text{ m}$ (posição), $0{,}5\text{ m/s}$ (velocidade), $10^\circ$ (ângulos), $2\text{ rad/s}$ (taxas), $0{,}5\,g$ ($\delta u_1$) e $20\text{ rad/s}^2$ ($u_2, u_3, u_4$) --- a solução da equação algébrica de Riccati contínua (CARE) resulta em:
+{\footnotesize
+\begin{equation}
+\setlength{\arraycolsep}{2.4pt}
+K = \begin{bNiceArray}{cccccccccccc}[first-row, first-col]
+ & x & y & z & \dot{x} & \dot{y} & \dot{z} & \phi & \theta & \psi & \dot{\phi} & \dot{\theta} & \dot{\psi} \\
+\delta u_1 & 0 & 0 & 49{,}05 & 0 & 0 & 13{,}94 & 0 & 0 & 0 & 0 & 0 & 0 \\
+u_2 & 0 & -200{,}00 & 0 & 0 & -107{,}95 & 0 & 246{,}55 & 0 & 0 & 24{,}35 & 0 & 0 \\
+u_3 & 200{,}00 & 0 & 0 & 107{,}95 & 0 & 0 & 0 & 246{,}55 & 0 & 0 & 24{,}35 & 0 \\
+u_4 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 114{,}59 & 0 & 0 & 18{,}14
+\end{bNiceArray}.
+\label{eq:K_lqr}
+\end{equation}}
+
+Os autovalores de malha fechada $\lambda(A - BK)$ alocam-se integralmente no semiplano esquerdo aberto, com parte real em $[-9{,}07;\ -3{,}41]$:
+\begin{itemize}
+    \item \textbf{Altitude ($z$):} $-6{,}970 \pm 0{,}683j$; \qquad \textbf{Guinada ($\psi$):} $-9{,}072 \pm 5{,}683j$;
+    \item \textbf{Longitudinal ($x,\theta$) e lateral ($y,\phi$):} $-8{,}765 \pm 5{,}665j$ e $-3{,}412 \pm 2{,}525j$ (cada par com multiplicidade 2).
+\end{itemize}
+Na simulação da malha fechada linear $\delta\dot{x} = (A - BK)\delta x$ a partir de um desvio inicial $[+0{,}30;\ -0{,}20;\ +0{,}20]\text{ m}$ e $\psi_0 = 15^\circ$, todos os estados convergem assintoticamente a zero com tempos de acomodação ($2\%$) de $1{,}07\text{ s}$ ($x, y$), $0{,}83\text{ s}$ ($z$) e $0{,}39\text{ s}$ ($\psi$).
+
+\subsection{Seguimento de Trajetória por Planicidade Diferencial}
+
+Para rastreamento de trajetórias variantes no tempo $p_r(t)$, adota-se a lei composta por antecipação nominal (\textit{feedforward}) e realimentação de estados \citep{cowling2010}:
+\begin{equation}
+    u(t) = u_{\text{ref}}(t) - K\,\big(x(t) - x_{\text{ref}}(t)\big).
+    \label{eq:lei_seg}
+\end{equation}
+Explorando a propriedade de planicidade diferencial do quadricóptero \citep{mellinger2011} (com $\psi = 0$), todo o estado $x_{\text{ref}}(t)$ e a entrada $u_{\text{ref}}(t)$ são obtidos algebricamente a partir de $p_r(t)$ e suas derivadas até a 4ª ordem (\textit{snap}):
+\begin{equation}
+    u_{1,\text{ref}} = \sqrt{\ddot{x}_r^2 + \ddot{y}_r^2 + (g + \ddot{z}_r)^2}, \qquad
+    \phi_{\text{ref}} = \arcsin\!\left(\frac{-\ddot{y}_r}{u_{1,\text{ref}}}\right), \qquad
+    \theta_{\text{ref}} = \operatorname{atan2}\!\left(\ddot{x}_r,\ g + \ddot{z}_r\right),
+    \label{eq:flat}
+\end{equation}
+com $u_{2,\text{ref}} = \ddot{\phi}_{\text{ref}}$ e $u_{3,\text{ref}} = \ddot{\theta}_{\text{ref}}$. As trajetórias de teste (círculo, oito e \textit{waypoints}) utilizam o polinômio de 7ª ordem $S(s) = 35s^4 - 84s^5 + 70s^6 - 20s^7$, garantindo velocidade, aceleração e \textit{jerk} nulos nas extremidades. A Tabela~\ref{tab:ablacao} e a Figura~\ref{fig:traj} quantificam o efeito de cada nível de informação na planta não linear \eqref{eq:nl12} (RK4 a $1\text{ kHz}$).
+
+\begin{table}[htpb]
+\centering
+\caption{Ablação dos níveis de referência no seguimento de trajetória na planta não linear (modelo nominal, $1\text{ kHz}$).}
+\label{tab:ablacao}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Trajetória} & \textbf{Nível de referência} & \textbf{Erro RMS} & \textbf{Erro máx.} & \textbf{Incl.\ máx.} & \textbf{Rotação $\omega$ (planic.)} \\ \midrule
+\multirow{3}{*}{\shortstack[l]{Círculo\\[-1pt]{\scriptsize($r=0{,}5\text{ m},\ T=4\text{ s}$)}}}
+ & Só posição & $34{,}70\text{ cm}$ & $40{,}43\text{ cm}$ & $6{,}8^\circ$ & --- \\
+ & Posição + velocidade & $12{,}51\text{ cm}$ & $14{,}56\text{ cm}$ & $10{,}1^\circ$ & --- \\
+ & \textbf{Planicidade completa} & $\mathbf{0{,}00\text{ cm}}$ & $\mathbf{0{,}00\text{ cm}}$ & $7{,}2^\circ$ & $1\,863\text{--}1\,870\text{ rad/s}$ ($71{,}4\%$ $\omega_{\max}$) \\ \midrule
+\multirow{3}{*}{\shortstack[l]{Oito\\[-1pt]{\scriptsize($a=0{,}6\text{ m},\ T=6\text{ s}$)}}}
+ & Só posição & $27{,}79\text{ cm}$ & $45{,}42\text{ cm}$ & $6{,}9^\circ$ & --- \\
+ & Posição + velocidade & $10{,}54\text{ cm}$ & $15{,}79\text{ cm}$ & $10{,}5^\circ$ & --- \\
+ & \textbf{Planicidade completa} & $\mathbf{0{,}00\text{ cm}}$ & $\mathbf{0{,}00\text{ cm}}$ & $7{,}6^\circ$ & $1\,863\text{--}1\,872\text{ rad/s}$ ($71{,}5\%$ $\omega_{\max}$) \\ \midrule
+\multirow{3}{*}{\shortstack[l]{\textit{Waypoints}\\[-1pt]{\scriptsize($1\text{ m},\ \Delta z = 0{,}5\text{ m}$)}}}
+ & Só posição & $24{,}41\text{ cm}$ & $45{,}31\text{ cm}$ & $6{,}0^\circ$ & --- \\
+ & Posição + velocidade & $7{,}82\text{ cm}$ & $13{,}12\text{ cm}$ & $10{,}7^\circ$ & --- \\
+ & \textbf{Planicidade completa} & $\mathbf{0{,}00\text{ cm}}$ & $\mathbf{0{,}00\text{ cm}}$ & $7{,}4^\circ$ & $1\,813\text{--}1\,926\text{ rad/s}$ ($73{,}5\%$ $\omega_{\max}$) \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=0.98\linewidth]{fase5b_trajetorias.png}
+\caption{Seguimento na planta não linear nos três níveis de referência: vista superior (em cima) e norma do erro de posição (embaixo).}
+\label{fig:traj}
+\end{figure}
+
+\subsection{Robustez Paramétrica e Compromisso Erro \texorpdfstring{$\times$}{x} Esforço \texorpdfstring{$(Q, R)$}{(Q, R)}}
+
+A Tabela~\ref{tab:rob_sint} sintetiza dois estudos complementares: (a) a comparação entre antecipação pura ($K = 0$) e malha fechada \eqref{eq:lei_seg} no círculo sob incerteza multiplicativa de empuxo ($-10\%$) e perturbação aditiva constante (vento de $0{,}5\text{ m/s}^2$ em $+x$); e (b) o compromisso entre erro de rastreamento, esforço angular e velocidade dos polos para três escolhas de $(Q, R)$ no oito sob as duas perturbações simultâneas (Figuras~\ref{fig:rob} e \ref{fig:sint}).
+
+\begin{table}[htpb]
+\centering
+\caption{Robustez à incerteza de planta (círculo) e análise de sintonia dos pesos $Q, R$ (oito sob empuxo $-10\%$ + vento $0{,}5\text{ m/s}^2$).}
+\label{tab:rob_sint}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\multicolumn{3}{c}{\textbf{(a) Antecipação pura ($K=0$) vs.\ Realimentação (círculo, planicidade completa)}} \\ \midrule
+\textbf{Condição na planta} & \textbf{Só $u_{\text{ref}}$ ($K=0$) --- RMS / Final} & \textbf{$u_{\text{ref}} - K(x-x_{\text{ref}})$ --- RMS / Final} \\ \midrule
+Modelo nominal perfeito & $0{,}15\text{ cm}$ / $0{,}39\text{ cm}$ & $0{,}00\text{ cm}$ / $0{,}00\text{ cm}$ \\
+Empuxo $-10\,\%$ & Diverge ($2\,235{,}63\text{ cm}$ / $49{,}99\text{ m}$) & $2{,}20\text{ cm}$ / $2{,}22\text{ cm}$ \\
+Vento constante $0{,}5\text{ m/s}^2$ em $+x$ & Diverge ($1\,889{,}15\text{ cm}$ / $42{,}24\text{ m}$) & $6{,}10\text{ cm}$ / $6{,}28\text{ cm}$ \\ \bottomrule
+\end{tabular}
+
+\vspace{8pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\multicolumn{4}{c}{\textbf{(b) Compromisso erro $\times$ esforço via regra de Bryson (oito, empuxo $-10\%$ + vento)}} \\ \midrule
+\textbf{Sintonia (máximos de Bryson)} & \textbf{Erro RMS} & \textbf{Pico $|u_2|, |u_3|$} & \textbf{Polo mais lento} \\ \midrule
+A (referência): posição $10\text{ cm}$, ângulo $10^\circ$ & $6{,}5\text{ cm}$ & $1{,}4\text{ rad/s}^2$ & $-3{,}41$ \\
+B (rígida): posição $2\text{ cm}$, ângulo $10^\circ$ & $2{,}1\text{ cm}$ & $3{,}4\text{ rad/s}^2$ & $-5{,}12$ \\
+C (econômica): posição $30\text{ cm}$, ângulo $5^\circ$ & $22{,}8\text{ cm}$ & $1{,}2\text{ rad/s}^2$ & $-1{,}47$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Sem realimentação, qualquer erro de modelagem leva à divergência; com o LQR, o erro permanece limitado, porém não nulo em regime permanente ($2{,}22\text{ cm}$ e $6{,}28\text{ cm}$) devido à ausência de ação integral na lei estática.
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=0.98\linewidth]{fase5c_robustez.png}
+\caption{Papel da realimentação sob incerteza de empuxo ($-10\%$) e perturbação constante (vento de $0{,}5\text{ m/s}^2$).}
+\label{fig:rob}
+\end{figure}
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=0.92\linewidth]{fase5d_sintonia.png}
+\caption{Efeito da escolha de $Q$ e $R$ sobre o erro de seguimento e o esforço de controle angular $|u_3|$ no oito sob perturbações.}
+\label{fig:sint}
+\end{figure}
+
+\subsection{Discretização Exata (ZOH) e Controle Ótimo Discreto (DLQR)}
+
+Para execução digital com segurador de ordem zero (ZOH), o modelo linear é discretizado exatamente por $A_d = e^{A\Delta t}$ e $B_d = \int_0^{\Delta t} e^{A\tau}\,d\tau\,B$, obtendo-se o ganho $K_d$ via solução da equação algébrica de Riccati discreta (DARE) com aproximação de 1ª ordem $Q_d = Q\Delta t$ e $R_d = R\Delta t$. A Tabela~\ref{tab:discreto} e a Figura~\ref{fig:discreto} contrastam o projeto direto discreto (DLQR) contra a emulação do ganho contínuo $K$ no oito sob empuxo $-10\%$ e vento.
+
+\begin{table}[htpb]
+\centering
+\caption{Efeito da taxa de amostragem sobre os ganhos, raio espectral e desempenho digital (oito, empuxo $-10\%$ + vento).}
+\label{tab:discreto}
+\small
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+\textbf{Taxa ($1/\Delta t$)} & $\dfrac{\|K_d - K\|_\infty}{\|K\|_\infty}$ & \textbf{Resíduo rel.\ DARE} & $\rho(A_d - B_d K_d)$ & $\rho(A_d - B_d K)$ & \textbf{RMS (\texttt{dlqr})} & \textbf{RMS ($K$ cont.)} \\ \midrule
+$500\text{ Hz}$ ($2\text{ ms}$) & $2{,}0\,\%$ & $2{,}32\times 10^{-14}$ & $0{,}993$ & $0{,}993$ & $6{,}57\text{ cm}$ & $6{,}54\text{ cm}$ \\
+$50\text{ Hz}$ ($20\text{ ms}$) & $17{,}9\,\%$ & $1{,}39\times 10^{-14}$ & $0{,}934$ & $0{,}934$ & $6{,}92\text{ cm}$ & $6{,}54\text{ cm}$ \\
+$10\text{ Hz}$ ($100\text{ ms}$) & $59{,}7\,\%$ & $3{,}78\times 10^{-15}$ & $\mathbf{0{,}711}$ & $\mathbf{1{,}669}$ (inst.) & $\mathbf{9{,}18\text{ cm}}$ & $\infty$ (diverge) \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=0.92\linewidth]{fase6_discreto.png}
+\caption{Comparação entre ganho projetado em tempo discreto (\texttt{dlqr}, esquerda) e ganho contínuo emulado (direita) a $500$, $50$ e $10\text{ Hz}$.}
+\label{fig:discreto}
+\end{figure}
+
+Quando o período de amostragem deixa de ser desprezível frente aos polos mais rápidos ($\approx 10\text{ rad/s}$), a emulação direta do ganho contínuo viola o círculo unitário ($\rho = 1{,}669 > 1$ a $10\text{ Hz}$), enquanto o DLQR preserva estabilidade assintótica ($\rho = 0{,}711 < 1$).
+
+\subsection{Arquitetura em Cascata (Decomposição Estrutural do DLQR)}
+
+Reescrevendo a linha de $u_3$ (e analogamente $u_2$) da lei DLQR a $50\text{ Hz}$, observa-se que o controlador de 12 estados já possui estrutura intrínseca de cascata:
+\begin{gather}
+    \theta_{\text{cmd}} = \theta_{\text{ref}} - \frac{K_x e_x + K_{\dot{x}} e_{\dot{x}}}{K_\theta}, \qquad
+    \phi_{\text{cmd}} = \phi_{\text{ref}} - \frac{K_y e_y + K_{\dot{y}} e_{\dot{y}}}{K_\phi}, \nonumber \\
+    u_1 = u_{1,\text{ref}} - K_z e_z - K_{\dot{z}} e_{\dot{z}} - k_I \int e_z\,dt.
+    \label{eq:cascata}
+\end{gather}
+A malha externa opera a $50\text{ Hz}$ com ganhos horizontais equivalentes $K_x/K_\theta = 44{,}40^\circ/\text{m}$ e $K_{\dot{x}}/K_\theta = 24{,}44^\circ/(\text{m/s})$, ganhos verticais $K_z = 42{,}68\text{ s}^{-2}$ e $K_{\dot{z}} = 12{,}58\text{ s}^{-1}$, e integrador vertical $k_I = 20\text{ (m/s}^2)/(\text{m}\cdot\text{s})$ com \textit{anti-windup} condicional e \textit{clamping} em $\pm 0{,}15\text{ m}\cdot\text{s}$. Para respeitar a região de validade linear, aplicam-se saturação da norma do erro horizontal em $0{,}40\text{ m}$, rotação dos comandos angulares pela guinada medida $R_z(\psi)$ e limitação dos ângulos comandados a $\pm 19^\circ$. A malha interna utiliza a cascata PID de atitude e taxa angular do firmware a $500\text{ Hz}$ (Figura~\ref{fig:diagrama_cascata}).
+
+\begin{figure}[htpb]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.95cm and 1.15cm,
+    blk/.style={draw=ufmablue, fill=ufmalight, rounded corners=2pt, minimum height=1.1cm, align=center, font=\footnotesize, inner sep=5pt},
+    arr/.style={-{Stealth[length=5pt]}, thick, draw=ufmablue!85!black}
+]
+    \node[blk, text width=2.95cm] (ext) {\textbf{Malha Externa}\\[-1pt]DLQR $50\text{ Hz}$ + $k_I$ ($z$)\\Saturação + $R_z(\psi)$};
+    \node[blk, right=1.35cm of ext, text width=2.45cm] (int) {\textbf{Malha Interna}\\[-1pt]PID Atitude/Taxa\\$500\text{ Hz}$};
+    \node[blk, right=1.05cm of int, text width=1.85cm] (mix) {\textbf{Alocação}\\[-1pt]Mixer X\\PWM$\to F_i$};
+    \node[blk, right=1.05cm of mix, text width=2.45cm, fill=accentgreen!12, draw=accentgreen!80!black] (planta) {\textbf{Planta 6-DOF}\\[-1pt]Newton--Euler\\Motores + Aero.};
+    \node[blk, below=0.95cm of mix, text width=3.0cm, fill=accentpurple!12, draw=accentpurple!80!black] (ekf) {\textbf{Estimador EKF}\\[-1pt](IMU + Posição)};
+
+    \draw[arr] ([xshift=-1.45cm]ext.west) -- node[above, font=\scriptsize, align=center]{$x_{\text{ref}}, u_{\text{ref}}$} (ext.west);
+    \draw[arr] (ext.east) -- node[above, font=\scriptsize]{$\phi_c, \theta_c, u_1$} (int.west);
+    \draw[arr] (int.east) -- node[above, font=\scriptsize]{PWM} (mix.west);
+    \draw[arr] (mix.east) -- node[above, font=\scriptsize]{$F, \tau$} (planta.west);
+    \draw[arr] (planta.east) -- ([xshift=0.7cm]planta.east) node[right, font=\scriptsize]{$y$};
+
+    \coordinate (tap) at ($(planta.east)+(0.35cm,0)$);
+    \draw[arr] (tap) |- (ekf.east);
+    \draw[arr] (ekf.west) -| node[pos=0.18, below, font=\scriptsize]{$\hat{p}, \hat{v}, \hat{\phi}, \hat{\theta}, \hat{\psi}$} (ext.south);
+    \draw[arr] (ekf.north) -| node[pos=0.72, right, font=\scriptsize]{$\hat{\phi}, \hat{\theta}, \hat{\psi}, \hat{\omega}$} (int.south);
+\end{tikzpicture}}
+\caption{Diagrama de blocos da arquitetura de controle em cascata validada no firmware emulado e no CrazySim.}
+\label{fig:diagrama_cascata}
+\end{figure}
+
+% ===============================================================
+\section{Validação em Plantas de Fidelidade Crescente e Perturbações}
+\label{sec:validacao}
+% ===============================================================
+
+\subsection{Corpo Rígido Completo com Arrasto e Contato (MuJoCo 4, \texorpdfstring{$500\text{ Hz}$}{500 Hz})}
+
+Os comandos $(u_1, \dots, u_4)$ do DLQR a $500\text{ Hz}$ foram convertidos em força e torques com compensação giroscópica $\tau = J[u_2, u_3, u_4]^T + \omega \times (J\omega)$ (Tabela~\ref{tab:mujoco}). Os ensaios destacam três fenômenos fundamentais de sistemas não lineares:
+\begin{enumerate}
+    \item \textbf{Consistência nominal:} no degrau de $20\text{ cm}$, o MuJoCo ($8{,}99\text{ cm}$ RMS) coincide com o modelo de projeto ($8{,}98\text{ cm}$).
+    \item \textbf{Efeito de dinâmica não modelada (arrasto):} nas trajetórias em movimento, o erro deixa de ser nulo e passa para $0{,}34\text{--}0{,}53\text{ cm}$ RMS, corrigido pela realimentação.
+    \item \textbf{Região de atração e saturação:} um degrau de $3\text{ m}$ sem limitação de erro leva à inversão de atitude e colisão com o solo ($180^\circ$); a saturação da norma do erro em $0{,}5\text{ m}$ limita a inclinação a $18{,}8^\circ$ e garante convergência com erro final nulo.
+\end{enumerate}
+
+\begin{table}[htpb]
+\centering
+\caption{Validação em malha fechada (DLQR a $500\text{ Hz}$): MuJoCo 4 versus modelo de projeto (Python, sem arrasto).}
+\label{tab:mujoco}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Ensaio} & \textbf{RMS MuJoCo} & \textbf{RMS Python} & \textbf{Final MuJoCo} & \textbf{Incl.\ máx.} & \textbf{Altura mín.} \\ \midrule
+Degrau de $20\text{ cm}$ ($x,y,z$) & $8{,}99\text{ cm}$ & $8{,}98\text{ cm}$ & $0{,}00\text{ cm}$ & $7{,}2^\circ$ & $1{,}00\text{ m}$ \\
+Degrau de $3\text{ m}$ (sem saturação) & $238{,}21\text{ cm}$ & $87{,}94\text{ cm}$ & \textbf{Capota/colide} & $180{,}0^\circ$ & $0{,}01\text{ m}$ \\
+Degrau de $3\text{ m}$ (erro sat.\ $0{,}5\text{ m}$) & $122{,}26\text{ cm}$ & --- & $\mathbf{0{,}00\text{ cm}}$ & $\mathbf{18{,}8^\circ}$ & $0{,}99\text{ m}$ \\
+Círculo & $0{,}53\text{ cm}$ & $0{,}00\text{ cm}$ & $0{,}00\text{ cm}$ & $7{,}2^\circ$ & $1{,}00\text{ m}$ \\
+Oito & $0{,}34\text{ cm}$ & $0{,}00\text{ cm}$ & $0{,}00\text{ cm}$ & $7{,}6^\circ$ & $1{,}00\text{ m}$ \\
+\textit{Waypoints} & $0{,}40\text{ cm}$ & $0{,}00\text{ cm}$ & $0{,}00\text{ cm}$ & $7{,}5^\circ$ & $1{,}00\text{ m}$ \\
+Círculo, empuxo $-10\,\%$ & $2{,}29\text{ cm}$ & $2{,}23\text{ cm}$ & $2{,}25\text{ cm}$ & $7{,}2^\circ$ & $0{,}98\text{ m}$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Degradação Progressiva: Projeto \texorpdfstring{$\to$}{->} Cascata Emulada \texorpdfstring{$\to$}{->} CrazySim (EKF + Motores)}
+
+A Tabela~\ref{tab:prog} e a Figura~\ref{fig:crazysim_oito} comparam o mesmo projeto DLQR em três níveis crescentes de fidelidade. No CrazySim, reporta-se o erro medido contra a \textbf{posição verdadeira} da simulação (e, entre colchetes, contra a estimada pelo EKF).
+
+\begin{table}[htpb]
+\centering
+\caption{Degradação progressiva do erro de seguimento: modelo de projeto ($500\text{ Hz}$), cascata emulada ($50\text{ Hz}$) e CrazySim (conjuntos de 23/11 com pose verdadeira; todos os valores em cm).}
+\label{tab:prog}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Trajetória} & \textbf{Projeto ($500\text{ Hz}$)} & \textbf{Emulado ($50\text{ Hz}$)} & \textbf{CrazySim Lab (23/11)} & \textbf{CrazySim \texttt{simulador} (23/11)} \\
+ & RMS & RMS / Máx / Final & RMS Verd.\ [Est.] / Máx / Reg. & RMS Verd.\ / Máx / Reg. \\ \midrule
+\textit{Hover} & $0{,}00$ & $0{,}00$ / $0{,}00$ / $0{,}00$ & $1{,}21$ [$1{,}19$] / $1{,}64$ / $1{,}51$ & $0{,}33\text{--}1{,}04$ / $0{,}46\text{--}1{,}37$ / $0{,}42\text{--}1{,}30$ \\
+\textit{Hover} $+10\%$ massa & --- & $0{,}99$ / $2{,}03$ / $0{,}12$ & $1{,}23$ / $2{,}57$ / $1{,}16$ & --- \\
+Degrau $(30,30,20)\text{ cm}$ & $11{,}63$ & $12{,}00$ / $46{,}90$ / $0{,}10$ & $13{,}29$ [$13{,}19$] / $47{,}04$ / $0{,}75$ & --- \\
+Círculo & $0{,}00$ & $3{,}90$ / $6{,}06$ / $0{,}42$ & $4{,}39$ [$5{,}55$] / $7{,}72$ / $2{,}67$ & $5{,}96$ / $8{,}98$ / $2{,}54$ \\
+Oito & $0{,}00$ & $3{,}96$ / $7{,}19$ / $0{,}43$ & $4{,}14$ [$4{,}50$] / $7{,}03$ / $3{,}29$ & $4{,}99$ / $7{,}27$ / $2{,}11$ \\
+\textit{Waypoints} & $0{,}00$ & $3{,}82$ / $6{,}98$ / $0{,}09$ & $5{,}83$ [$4{,}38$] / $13{,}28$ / $1{,}15$ & --- \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=0.98\linewidth]{crazysim_oito.png}
+\caption{Trajetória em oito: modelo de projeto (verde), firmware emulado (roxo) e CrazySim com firmware real e EKF (laranja).}
+\label{fig:crazysim_oito}
+\end{figure}
+
+\noindent\textbf{Decomposição das causas da degradação:}
+\begin{itemize}
+    \item De $0\text{ cm}$ para $\approx 4\text{ cm}$ RMS (projeto $\to$ emulado): atraso de fase da malha interna PID de atitude somado à supressão das antecipações de taxa ($\dot{\phi}_{\text{ref}}, \dot{\theta}_{\text{ref}}$) e aceleração angular ($u_{2,\text{ref}}, u_{3,\text{ref}}$).
+    \item De $\approx 4\text{ cm}$ para $4{,}1\text{--}6{,}0\text{ cm}$ RMS (emulado $\to$ CrazySim): constante de tempo dos motores ($\tau_m = 0{,}145\text{ s}$), efeito solo e ruído de estimação do EKF.
+\end{itemize}
+
+\subsection{Rejeição de Perturbações no CrazySim (Pose Verdadeira)}
+
+A Tabela~\ref{tab:pert} e a Figura~\ref{fig:pert} reúnem os cinco ensaios de perturbação realizados sobre o firmware real com EKF (conjunto de 23/11).
+
+\begin{table}[htpb]
+\centering
+\caption{Rejeição de perturbações pela cascata DLQR no CrazySim (erros em relação à posição verdadeira).}
+\label{tab:pert}
+\small
+\begin{tabular}{@{}p{5.5cm}cccc@{}}
+\toprule
+\textbf{Perturbação aplicada} & \textbf{RMS} & \textbf{Desvio máx.} & \textbf{Regime} & \textbf{Volta a $< 3\text{ cm}$} \\ \midrule
+Empurrão lateral ($0{,}06\text{ N}$ em $+y$, $0{,}3\text{ s}$) & $4{,}30\text{ cm}$ ($4{,}18^*$) & $17{,}11\text{ cm}$ ($17{,}61^*$) & $1{,}83\text{ cm}$ ($0{,}33^*$) & $\mathbf{1{,}36\text{ s}}$ ($1{,}32^*$) \\
+Empurrão vertical ($-0{,}15\text{ N}$ em $z$, $0{,}2\text{ s}$) & $3{,}58\text{ cm}$ & $16{,}59\text{ cm}$ & $2{,}24\text{ cm}$ & $\mathbf{0{,}76\text{ s}}$ \\
+Massa $+10\,\%$ (todo o voo) & $1{,}23\text{ cm}$ & $2{,}57\text{ cm}$ & $1{,}16\text{ cm}$ & --- (absorvido) \\
+Vento constante ($2\text{ m/s}$ em $+x$, degrau) & $19{,}56\text{ cm}$ & $22{,}72\text{ cm}$ & $\mathbf{22{,}68\text{ cm}}$ & \textbf{Não volta} \\
+Turbulência moderada (Dryden, no oito) & $19{,}79\text{ cm}$ & $30{,}15\text{ cm}$ & $16{,}27\text{ cm}$ & \textbf{Não volta} \\ \bottomrule
+\multicolumn{5}{@{}l}{\scriptsize $^*$ Validação cruzada no conjunto \texttt{2026-11-23-simulador} (leitura síncrona da pose verdadeira).}
+\end{tabular}
+\end{table}
+
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=0.98\linewidth]{crazysim_perturbacoes.png}
+\caption{Resposta a perturbações no CrazySim: posição verdadeira (laranja) vs.\ estimada pelo EKF (azul tracejado), e esforço comandado pela malha externa (direita). Linha vermelha: início da perturbação.}
+\label{fig:pert}
+\end{figure}
+
+Os impulsos de força são totalmente rejeitados (no empurrão vertical, $u_1$ satura em $13{,}8\text{ m/s}^2$ por $\approx 0{,}3\text{ s}$ e recupera em $0{,}76\text{ s}$), e o erro paramétrico de $+10\%$ na massa é absorvido integralmente pelo integrador vertical ($u_1 \to 1{,}1\,g$).
+
+\caixanota{Mecanismo analítico do erro em regime no vento constante ($22{,}7\text{ cm}$)}{%
+  Para equilibrar o arrasto aerodinâmico de um vento de $2\text{ m/s}$, o quadricóptero precisa manter $\theta \approx 5{,}4^\circ$. Sem ação integral horizontal, o ganho estático $K_x/K_\theta = 44{,}40^\circ/\text{m}$ explicaria um erro permanente de $5{,}4/44{,}4 \approx 12{,}2\text{ cm}$. O erro adicional decorre do acoplamento com o observador: sob vento estacionário, o EKF estima um viés de velocidade $\hat{v}_x \approx -0{,}15\text{ m/s}$ com o veículo parado. Multiplicado pelo ganho derivativo $K_{\dot{x}}/K_\theta = 24{,}44^\circ/(\text{m/s})$, esse viés desloca o ponto de equilíbrio em malha fechada para $(5{,}4 + 24{,}44 \cdot 0{,}15)/44{,}40 \approx \mathbf{20{,}4\text{ cm}}$, consistente com os $22{,}7\text{ cm}$ reais observados.
+}
+
+% ===============================================================
+\section{Modelo Reduzido de 8 Estados e DLQT de Horizonte Finito}
+\label{sec:modelo8}
+% ===============================================================
+
+Em estudo complementar (relatório de 12/11/2026, parâmetros de catálogo do firmware 2026.08, $m = 31{,}7\text{ g}$, não medidos), modelou-se o Crazyflie tomando diretamente o comando de velocidade aceito pelo firmware (\texttt{velocityWorld}, $\dot{\psi} = 0$) como entrada $u \in \mathbb{R}^3$. O modelo não linear reduzido possui $8$ estados (posição, velocidade, rolagem e arfagem), incorporando a dinâmica fechada das malhas internas de atitude e empuxo.
+
+\subsection{Linearização, Propriedades e Validação}
+
+Linearizado em \textit{hover} e discretizado por ZOH com $T_s = 0{,}05\text{ s}$ ($20\text{ Hz}$), com $k_v = 0{,}4363\text{ rad/(m/s)}$, $k_a = 6\text{ s}^{-1}$ e $a_z = k_{pz}/m = 5{,}776\text{ s}^{-1}$, o modelo decompõe-se em três eixos independentes (Tabela~\ref{tab:mod8}). O par $(A, B)$ e o par $(A, C)$ têm posto completo $\mathbf{8/8}$ tanto no domínio contínuo quanto no discreto. Validado contra o modelo completo de 12 estados + cascata PID a $1\text{ kHz}$ em degrau de $0{,}2\text{ m/s}$, a diferença máxima é de $16\text{ mm/s}$ em $x$ e $17\text{ mm/s}$ em $z$ ($8\%$ do degrau); a faixa linear mantém-se até $\approx 0{,}8\text{ m/s}$ ($t_{90\%} = 0{,}41\text{--}0{,}42\text{ s}$), degradando-se a $1{,}5\text{ m/s}$ ($0{,}55\text{ s}$) pela saturação de $20^\circ$.
+
+\begin{table}[htpb]
+\centering
+\caption{Dinâmica linearizada do modelo reduzido de 8 estados (entrada: velocidade comandada).}
+\label{tab:mod8}
+\footnotesize
+\renewcommand{\arraystretch}{1.35}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+\textbf{Eixo} & \textbf{Estados} & \textbf{Função de transferência} & \textbf{Polos contínuos} & \textbf{Polos discretos ($T_s=0{,}05\text{ s}$)} \\ \midrule
+$x, y$ & $[p, v, \text{âng.}]$ & $\dfrac{\omega_n^2}{s(s^2+k_a s+\omega_n^2)}$ \ {\scriptsize($\omega_n=5{,}068\text{ rad/s}$, $\zeta=0{,}592$)} & $0;\ -3 \pm 4{,}084j$ & $1;\ 0{,}8428 \pm 0{,}1746j$ \\
+$z$ & $[z, v_z]$ & $\dfrac{1}{s(\tau_z s + 1)}$ \ {\scriptsize($\tau_z = 0{,}173\text{ s}$)} & $0;\ -5{,}776$ & $1;\ 0{,}7492$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparação: DLQR + Entrada Nominal vs.\ DLQT de Horizonte Finito vs.\ Proporcional}
+
+Com pesos de exemplo ($Q_y = 400\,I_3$, $R = 11{,}1\,I_3$, $S = Q_y$), o DLQR apresenta resíduo relativo da DARE de $3{,}5\times 10^{-15}$ e $\max|\lambda_{\text{MF}}| = 0{,}858$. O rastreador DLQT de horizonte finito \citep{lewis2012}, que utiliza apenas a referência de posição futura $r_k$, gera recursivamente ganhos que convergem ao ganho DLQR longe do horizonte final (diferença de $7\times 10^{-14}$). A Tabela~\ref{tab:dlqt} compara as três leis no rastreamento de um polinômio de 5º grau de $(0;\ 0;\ 0{,}5)\text{ m}$ a $(1;\ 0{,}5;\ 1)\text{ m}$ em $10\text{ s}$ ($+2\text{ s}$ parado, $|u| \le 0{,}3\text{ m/s}$).
+
+\begin{table}[htpb]
+\centering
+\caption{Rastreamento polinomial (modelo de 8 estados e validação no modelo completo de 12 estados + PID).}
+\label{tab:dlqt}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Caso} & \textbf{Lei de controle} & \textbf{RMS (8 est.)} & \textbf{RMS (12 est.\ + PID)} & \textbf{Máx.\ (12 est.\ + PID)} \\ \midrule
+\multirow{3}{*}{Sem erro inicial}
+ & DLQR + entrada nominal & $0{,}02\text{ cm}$ & $0{,}05\text{ cm}$ & $0{,}08\text{ cm}$ \\
+ & DLQT (horizonte finito) & $0{,}13\text{ cm}$ & $0{,}16\text{ cm}$ & $0{,}26\text{ cm}$ \\
+ & Proporcional ($k = 1\text{ s}^{-1}$) & $12{,}98\text{ cm}$ & $12{,}86\text{ cm}$ & $21{,}82\text{ cm}$ \\ \midrule
+\multirow{3}{*}{Erro inicial $15\text{ cm}$}
+ & DLQR + entrada nominal & $2{,}83\text{ cm}$ & $2{,}81\text{ cm}$ & $15{,}00\text{ cm}$ (inicial) \\
+ & DLQT (horizonte finito) & $2{,}83\text{ cm}$ & $2{,}81\text{ cm}$ & $15{,}00\text{ cm}$ (inicial) \\
+ & Proporcional ($k = 1\text{ s}^{-1}$) & $13{,}39\text{ cm}$ & $13{,}26\text{ cm}$ & $21{,}80\text{ cm}$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+O DLQT atinge erro RMS de $0{,}16\text{ cm}$ sem requerer derivadas da trajetória (o desvio de $0{,}13\text{ cm}$ no modelo nominal decorre apenas do compromisso de custo $Q_y/R$), reduzindo o erro em quase duas ordens de grandeza frente à lei proporcional sem antecipação.
+
+% ===============================================================
+\section{Bancada SISO de Estudo --- Levitador Pneumático}
+\label{sec:levitador}
+% ===============================================================
+
+A bancada SISO de 3ª ordem serve como planta de validação metodológica dos projetos em espaço de estados \citep{ogata2010, khalil2002}.
+
+\subsection{Modelagem em Variáveis de Desvio e Verificações Numéricas (Valores de Exemplo)}
+
+O modelo não linear acopla o escoamento quadrático na esfera ao atuador de 1ª ordem: $\ddot{z} = g[((V_w - \dot{z})/V_{eq})^2 - 1]$ e $\tau\dot{V}_w + V_w = K v_a$, com $V_{eq} = 4{,}051\text{ m/s}$ e $\beta = 2g/V_{eq} = 4{,}843\text{ s}^{-1}$. A revisão estrutural da modelagem corrigiu o caráter afim da equação de estado original ao explicitar as \textbf{variáveis de desvio} $x = [\delta z,\ \delta\dot{z},\ \delta V_w]^T$ e $u = v_a - V_{eq}/K$:
+\begin{equation}
+    A = \begin{bmatrix} 0 & 1 & 0 \\ 0 & -\beta & \beta \\ 0 & 0 & -1/\tau \end{bmatrix}, \qquad
+    B = \begin{bmatrix} 0 \\ 0 \\ K/\tau \end{bmatrix}, \qquad
+    C = \begin{bmatrix} 1 & 0 & 0 \end{bmatrix}, \qquad
+    G(s) = \frac{\beta K}{s(s+\beta)(\tau s + 1)}.
+    \label{eq:lev_ss}
+\end{equation}
+
+Com os \textbf{parâmetros de exemplo da disciplina} ($K = 1$ e $\tau = 1\text{ s}$, \textbf{não medidos na bancada}), obtiveram-se as seguintes verificações:
+\begin{itemize}
+    \item \textbf{Propriedades em malha aberta:} polos $\{0,\ -1,\ -4{,}842\}$; margem de ganho $15{,}33\text{ dB}$ ($K_u = 5{,}842$, $P_u = 2{,}855\text{ s}$); controlabilidade e observabilidade plenas (posto $3/3$, $\det\mathcal{C} = -K^3\beta^2/\tau^3 = -23{,}46$).
+    \item \textbf{Crítica ao compensador clássico ($C_{\text{PID}}(s)D_c(s)$ com $D_c(s) = s/(s+b)$):} o zero em $s = 0$ de $D_c$ cancela o integrador do PID, suprimindo a ação integral do controlador; o erro nulo ao degrau de referência advém unicamente do integrador da planta (tipo 1), deixando erro estacionário frente a perturbações constantes na entrada. Além disso, os zeros de malha fechada ($s \approx -1{,}34$ e $-4{,}83$) induzem $5\%$ de sobressinal mesmo com polos exclusivamente reais.
+    \item \textbf{Alocação de polos (Ackermann):} para $\{-2,\ -2{,}5,\ -6\}$, $K = [6{,}194;\ 0{,}950;\ 4{,}657]$ e pré-ganho $N = 6{,}194$; no sistema aumentado com integrador (posto $4/4$) para $\{-2,\ -2{,}5,\ -5,\ -6\}$, $K = [39{,}23;\ 6{,}790;\ 9{,}657]$ e $K_I = -30{,}97$.
+    \item \textbf{Discretização ZOH vs.\ Euler ($T_s = 0{,}02\text{ s}$):} ZOH preserva exatamente o mapeamento $z = e^{sT_s}$ com autovalores $\{1;\ 0{,}9077;\ 0{,}9802\}$, enquanto Euler direto zera $A_d(1,3)$ e desloca $A_d(2,2)$ para $0{,}9031$.
+    \item \textbf{LQI discreto de verificação} ($T_s = 0{,}02\text{ s}$, $Q = \mathrm{diag}(100,1,0{,}1,50)$, $R = 1$): obtém-se $K = [13{,}98;\allowbreak\ 2{,}470;\allowbreak\ 3{,}999;\allowbreak\ -6{,}788]$ com $\max|\lambda_{\text{MF}}| = 0{,}986 < 1$.
+\end{itemize}
+
+\subsection{Dados Experimentais Medidos na Bancada (Linha de Base PID Discreto)}
+
+Em 10/11/2026 foram coletados três ensaios reais ao degrau ($0 \to 20\text{ cm}$) sob o controlador PID discreto embarcado (integral por Tustin, \textit{anti-windup} por \textit{back-calculation}, derivada filtrada sobre a medida; $K_p = 4{,}4577$, $K_i = 3{,}4633$, $K_d = 1{,}4344$), estabelecendo a linha de base experimental contra a qual serão comparados os controladores em espaço de estados (Tabela~\ref{tab:lev_exp}).
+
+\begin{table}[htpb]
+\centering
+\caption{Desempenho experimental medido na bancada do levitador (degrau $0 \to 20\text{ cm}$, linha de base PID discreto).}
+\label{tab:lev_exp}
+\small
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+\textbf{Ensaio} & \textbf{Duração} & $M_p$ & $t_p$ & $t_s$ ($\pm 1\text{ cm}$) & \textbf{Erro médio reg.} & \textbf{RMS reg.} & $|e|_{\max}$ \textbf{reg.} \\ \midrule
+1 & $64{,}07\text{ s}$ & $17{,}6\,\%$ & $2{,}12\text{ s}$ & $5{,}43\text{ s}$ & $-0{,}093\text{ cm}$ & $0{,}568\text{ cm}$ & $1{,}580\text{ cm}$ \\
+2 & $13{,}95\text{ s}$ & $18{,}0\,\%$ & $1{,}99\text{ s}$ & $3{,}46\text{ s}$ & $+0{,}031\text{ cm}$ & $0{,}578\text{ cm}$ & $1{,}730\text{ cm}$ \\
+3 & $19{,}82\text{ s}$ & $14{,}3\,\%$ & $1{,}79\text{ s}$ & $6{,}42\text{ s}$ & $+0{,}009\text{ cm}$ & $0{,}548\text{ cm}$ & $1{,}630\text{ cm}$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Os ensaios revelaram: (i) eliminação do erro médio em regime ($< 0{,}1\text{ cm}$) pela ação integral, restando oscilação de $\approx 0{,}55\text{ cm}$ RMS amplificada pelo termo derivativo sobre o ruído do sensor; e (ii) período de amostragem efetivo medido de $\mathbf{T_s = 25{,}5\text{ ms}}$ (acima dos $20\text{ ms}$ nominais), parâmetro determinante para a discretização ZOH dos projetos futuros.
+
+% ===============================================================
+\section{Formulação Teórica de Controle Cooperativo de Formação}
+\label{sec:formacao}
+% ===============================================================
+
+Para a etapa multiagente do projeto (estruturada teoricamente, ainda sem validação quantitativa acoplada à dinâmica 6-DOF), definiram-se três leis de controle cinemáticas para $N$ agentes de posições $p_i \in \mathbb{R}^3$ e deslocamentos geométricos $d_i$ em torno de um centro $c(t)$ com orientação $\theta(t)$:
+\begin{enumerate}
+    \item \textbf{Estrutura virtual:} $u_i = k\,\big(c + R_z(\theta)d_i - p_i\big)$ (descentralizada em relação à referência global).
+    \item \textbf{Líder--seguidor:} o líder $L$ rastreia $c + R_z(\theta)d_L$ e os seguidores regulam o deslocamento relativo à posição medida do líder, $u_i = k\,\big(p_L + R_z(\theta)(d_i - d_L) - p_i\big)$.
+    \item \textbf{Consenso baseado em deslocamento (grafos):} sendo $A_g = [a_{ij}]$ a matriz de adjacência e $L = D - A_g$ a matriz Laplaciana do grafo de comunicação,
+    \begin{equation}
+        u_i = -k \sum_{j=1}^N a_{ij}\big((p_i - d_i) - (p_j - d_j)\big) + k_{\text{ref}}\big(c - (p_i - d_i)\big),
+        \label{eq:consenso}
+    \end{equation}
+    cuja velocidade de convergência de forma é governada pela conectividade algébrica $\lambda_2(L)$ e cuja estabilidade em tempo discreto exige $k\,T_s\,\lambda_{\max}(L) < 2$.
+\end{enumerate}
+
+% ===============================================================
+\section{Síntese das Lacunas Evidenciadas pelos Dados}
+\label{sec:lacunas}
+% ===============================================================
+
+À luz dos resultados obtidos, cinco problemas de Teoria de Controle permanecem abertos e diretamente motivados pelas evidências experimentais e simuladas:
+\begin{enumerate}
+    \item \textbf{Ação integral horizontal (LQI):} o erro estacionário sob vento constante ($6{,}1\text{ cm}$ no modelo não linear e $22{,}7\text{ cm}$ no CrazySim) demonstra a necessidade de aumentar o vetor de estados com a integral do erro de posição $\dot{x}_I = p - p_{\text{ref}}$ e projetar o LQI discreto com \textit{anti-windup} condicional e saturação de erro calibrada ao ganho.
+    \item \textbf{Redução do atraso de fase da cascata:} o aumento de $0\text{ cm}$ para $\approx 4\text{ cm}$ RMS na arquitetura em cascata indica a necessidade de antecipação de taxa angular ($\dot{\phi}_{\text{ref}}, \dot{\theta}_{\text{ref}}$) ou de implementação embarcada do DLQR/LQI completo a $500\text{ Hz}$.
+    \item \textbf{Guinada arbitrária ($\psi \neq 0$) e região de atração:} validar a rotação dos erros horizontais por $R_z(-\psi)$ na planta não linear completa e calibrar o limite de saturação $e_{\max}$ para evitar capotamento em grandes erros iniciais.
+    \item \textbf{Identificação paramétrica experimental:} identificar em bancada $m$, $k_F$ e $\omega_{\max}$ no Crazyflie real e $K$, $\tau$ no levitador pneumático, substituindo os valores nominais e de exemplo.
+    \item \textbf{Controle cooperativo com anticolisão e DLQT on-line:} acoplar as leis de estrutura virtual, líder--seguidor e consenso à dinâmica multiagente com prevenção de colisões (campos potenciais ou funções barreira de controle --- CBF) e selecionar/implementar o mecanismo de DLQT on-line (\textit{Q-learning}/PDA conforme \citet{kiumarsi2014}, Riccati recursivo com RLS ou horizonte retrocedente).
+\end{enumerate}
+
+% ===============================================================
+{\footnotesize\setlength{\bibsep}{2pt}
+\bibliographystyle{plainnat}
+\bibliography{refs}
+}
+
+\end{document}
