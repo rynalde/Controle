@@ -18,12 +18,20 @@ pub struct Planta {
     escrita: File,
 }
 
-/// portas de Arduino: Uno original = ttyACM*, clones CH340 = ttyUSB*
+/// portas de Arduino: Linux = ttyACM*/ttyUSB*, macOS = cu.usbmodem*/cu.usbserial*/cu.wchusbserial*
 pub fn portas() -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir("/dev")
         .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path().display().to_string()).collect())
         .unwrap_or_default();
-    v.retain(|p| p.starts_with("/dev/ttyACM") || p.starts_with("/dev/ttyUSB"));
+    if cfg!(target_os = "macos") {
+        v.retain(|p| {
+            p.starts_with("/dev/cu.usbmodem")
+                || p.starts_with("/dev/cu.usbserial")
+                || p.starts_with("/dev/cu.wchusbserial")
+        });
+    } else {
+        v.retain(|p| p.starts_with("/dev/ttyACM") || p.starts_with("/dev/ttyUSB"));
+    }
     v.sort();
     v
 }
@@ -36,8 +44,9 @@ pub fn ler_linha(l: &str) -> Option<[f64; 4]> {
 
 impl Planta {
     pub fn conectar(porta: &str) -> Result<Self, String> {
+        let stty_flag = if cfg!(target_os = "macos") { "-f" } else { "-F" };
         let ok = Command::new("stty")
-            .args(["-F", porta, "9600", "raw", "-echo"])
+            .args([stty_flag, porta, "9600", "raw", "-echo"])
             .status()
             .map_err(|e| format!("stty: {e}"))?;
         if !ok.success() {

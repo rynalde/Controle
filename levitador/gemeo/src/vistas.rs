@@ -26,21 +26,62 @@ impl Levitador {
             fase_helice: self.fase_helice as f32,
             t: self.g.t as f32,
         };
+        let tema = self.tema();
+        let cor_vivo = cor(tema.vivo, 1.0);
+        let cor_ref = cor(tema.referencia, 1.0);
+        let cor_sim = cor(tema.simulado, 1.0);
+        let cor_real = cor(tema.ambar, 1.0);
         let leitura = if !arduino {
-            format!(
-                "t {:.1} s · referência {:.1} cm · altura {h:.1} cm · pwm {}{}",
-                self.g.t,
-                self.r_livre,
-                self.g.pwm,
-                if self.pausado && self.planta.is_none() { " · pausado" } else { "" }
-            )
+            let mut row = div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(item_leitura("t", format!("{:.1}", self.g.t), "s", 60., cor_vivo, tema))
+                .child(sep_leitura(tema))
+                .child(item_leitura("referência", format!("{:.1}", self.r_livre), "cm", 44., cor_ref, tema))
+                .child(sep_leitura(tema))
+                .child(item_leitura("altura", format!("{h:.1}"), "cm", 44., cor_sim, tema))
+                .child(sep_leitura(tema))
+                .child(item_leitura("pwm", format!("{}", self.g.pwm), "", 34., cor_real, tema));
+            if self.pausado && self.planta.is_none() {
+                row = row
+                    .child(sep_leitura(tema))
+                    .child(div().text_size(px(15.)).font_weight(FontWeight::BOLD).text_color(cor_ref).child("pausado"));
+            }
+            row.into_any_element()
         } else {
             let pwmb = self.hist.back().and_then(|a| a.pwmb).unwrap_or(0.0);
             let rv = real.unwrap_or(f64::NAN);
             if sim {
-                format!("t {:.1} s · referência {:.1} cm · altura real {rv:.1} cm · simulada {h:.1} cm · pwm real {pwmb:.0} · simulado {}", self.g.t, self.r_livre, self.g.pwm)
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(item_leitura("t", format!("{:.1}", self.g.t), "s", 56., cor_vivo, tema))
+                    .child(sep_leitura(tema))
+                    .child(item_leitura("ref", format!("{:.1}", self.r_livre), "cm", 44., cor_ref, tema))
+                    .child(sep_leitura(tema))
+                    .child(item_leitura("real", format!("{rv:.1}"), "cm", 44., cor_real, tema))
+                    .child(sep_leitura(tema))
+                    .child(item_leitura("sim", format!("{h:.1}"), "cm", 44., cor_sim, tema))
+                    .child(sep_leitura(tema))
+                    .child(item_leitura("pwm", format!("{pwmb:.0}"), "", 34., cor_real, tema))
+                    .child(div().text_size(px(15.)).text_color(cor(tema.linha, 1.0)).child("/"))
+                    .child(div().w(px(34.)).flex().justify_end().text_size(px(15.)).font_weight(FontWeight::BOLD).text_color(cor_sim).child(format!("{}", self.g.pwm)))
+                    .into_any_element()
             } else {
-                format!("t {:.1} s · referência {:.1} cm · altura {rv:.1} cm · pwm {pwmb:.0}", self.g.t, self.r_livre)
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(item_leitura("t", format!("{:.1}", self.g.t), "s", 60., cor_vivo, tema))
+                    .child(sep_leitura(tema))
+                    .child(item_leitura("referência", format!("{:.1}", self.r_livre), "cm", 44., cor_ref, tema))
+                    .child(sep_leitura(tema))
+                    .child(item_leitura("altura", format!("{rv:.1}"), "cm", 44., cor_real, tema))
+                    .child(sep_leitura(tema))
+                    .child(item_leitura("pwm", format!("{pwmb:.0}"), "", 34., cor_real, tema))
+                    .into_any_element()
             }
         };
         let t1 = self.hist.back().map_or(0.0, |a| a.t).max(JANELA_S);
@@ -51,21 +92,27 @@ impl Levitador {
             .flex()
             .gap_4()
             .p_4()
-            .child(prancha(cena, leitura))
+            .child(prancha(cena, leitura, tema))
             .child(if arduino {
-                painel(None, graficos(&am, (t1 - JANELA_S, t1), None, sim, true).into_any_element())
+                painel(None, graficos(&am, (t1 - JANELA_S, t1), None, sim, true, tema).into_any_element(), tema)
             } else {
                 let corpo = match self.aba {
-                    Aba::Graficos => graficos(&am, (t1 - JANELA_S, t1), None, true, false).into_any_element(),
+                    Aba::Graficos => graficos(&am, (t1 - JANELA_S, t1), None, true, false, tema).into_any_element(),
                     Aba::Parametros => self.parametros(cx),
                 };
-                painel(Some(self.abas(cx)), corpo)
+                painel(Some(self.abas(cx)), corpo, tema)
             })
             .into_any_element()
     }
 
     /// vista Arduino sem conexão: portas encontradas para conectar
     pub(crate) fn sem_arduino(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let tema = self.tema();
+        let dica = if cfg!(target_os = "macos") {
+            "nenhuma porta /dev/cu.usb*: ligue o cabo USB"
+        } else {
+            "nenhuma porta /dev/ttyACM* ou /dev/ttyUSB*: ligue o cabo USB"
+        };
         let mut col = div()
             .flex_1()
             .flex()
@@ -73,14 +120,14 @@ impl Levitador {
             .items_center()
             .justify_center()
             .gap_3()
-            .child(icone("unplug", cor(LINHA, 1.0)))
-            .child(legenda("Nenhum Arduino conectado"));
+            .child(icone("unplug", cor(tema.linha, 1.0)))
+            .child(legenda("Nenhum Arduino conectado", tema).font_weight(FontWeight::SEMIBOLD).text_color(cor(tema.vivo, 1.0)));
         let ps = planta::portas();
         if ps.is_empty() {
-            col = col.child(legenda("nenhuma porta /dev/ttyACM* ou /dev/ttyUSB*: ligue o cabo USB").text_color(cor(LINHA, 0.7)));
+            col = col.child(legenda(dica, tema).text_color(cor(tema.linha, 0.85)));
         }
         for (i, p) in ps.into_iter().enumerate() {
-            col = col.child(botao(format!("porta{i}"), "plug", &format!("Conectar {p}"), false, Acao::Conectar(p), cx));
+            col = col.child(botao(format!("porta{i}"), "plug", &format!("Conectar {p}"), false, Acao::Conectar(p), tema, cx));
         }
         col.into_any_element()
     }
@@ -104,21 +151,41 @@ impl Levitador {
             fase_helice: self.fase_helice as f32,
             t: r.cursor as f32,
         };
+        let (cursor, tocando, vel) = (r.cursor, r.tocando, r.vel);
+        let tema = self.tema();
+        let cor_ref = cor(tema.referencia, 1.0);
+        let cor_sim = cor(tema.simulado, 1.0);
+        let cor_real = cor(tema.ambar, 1.0);
         // tempo já está na timeline
         let leitura = if sim {
-            format!(
-                "referência {:.1} cm · altura real {real:.1} cm · simulada {:.1} cm · pwm real {:.0} · simulado {:.0}",
-                a.r,
-                a.h,
-                a.pwmb.unwrap_or(f64::NAN),
-                a.pwm
-            )
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(item_leitura("ref", format!("{:.1}", a.r), "cm", 44., cor_ref, tema))
+                .child(sep_leitura(tema))
+                .child(item_leitura("real", format!("{real:.1}"), "cm", 44., cor_real, tema))
+                .child(sep_leitura(tema))
+                .child(item_leitura("sim", format!("{:.1}", a.h), "cm", 44., cor_sim, tema))
+                .child(sep_leitura(tema))
+                .child(item_leitura("pwm", format!("{:.0}", a.pwmb.unwrap_or(f64::NAN)), "", 34., cor_real, tema))
+                .child(div().text_size(px(15.)).text_color(cor(tema.linha, 1.0)).child("/"))
+                .child(div().w(px(34.)).flex().justify_end().text_size(px(15.)).font_weight(FontWeight::BOLD).text_color(cor_sim).child(format!("{:.0}", a.pwm)))
+                .into_any_element()
         } else {
-            format!("referência {:.1} cm · altura {real:.1} cm · pwm {:.0}", a.r, a.pwmb.unwrap_or(f64::NAN))
+            div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(item_leitura("referência", format!("{:.1}", a.r), "cm", 44., cor_ref, tema))
+                .child(sep_leitura(tema))
+                .child(item_leitura("altura", format!("{real:.1}"), "cm", 44., cor_real, tema))
+                .child(sep_leitura(tema))
+                .child(item_leitura("pwm", format!("{:.0}", a.pwmb.unwrap_or(f64::NAN)), "", 34., cor_real, tema))
+                .into_any_element()
         };
-        let (cursor, tocando, vel) = (r.cursor, r.tocando, r.vel);
 
-        // timeline: altura real (âmbar) e, se comparando, a simulada (branco) ao longo do ensaio, cursor arrastável
+        // timeline: altura real (âmbar) e, se comparando, a simulada (vivo) ao longo do ensaio, cursor arrastável
         let pts_log: Vec<(f64, f64)> = r.amostras.iter().map(|a| (a.t, a.hb.unwrap_or(0.0))).collect();
         let pts_gem: Vec<(f64, f64)> = if sim { r.amostras.iter().map(|a| (a.t, a.h)).collect() } else { vec![] };
         let celula = self.trilha.clone();
@@ -129,31 +196,33 @@ impl Levitador {
                 let (lw, lh) = (b.size.width / px(1.), b.size.height / px(1.));
                 let map = |t: f64, v: f64| point(px(x + (t / dur) as f32 * lw), px(y + lh - 4.0 - (v / ALTURA_MAX) as f32 * (lh - 8.0)));
                 let xc = x + (cursor / dur) as f32 * lw;
-                poligono(w, &[point(px(x), px(y)), point(px(xc), px(y)), point(px(xc), px(y + lh)), point(px(x), px(y + lh))], Some(cor(AMBAR, 0.06)), None);
-                linha(w, &pts_gem.iter().map(|&(t, v)| map(t, v)).collect::<Vec<_>>(), cor(VIVO, 0.5), false);
-                linha(w, &pts_log.iter().map(|&(t, v)| map(t, v)).collect::<Vec<_>>(), cor(AMBAR, 0.8), false);
+                poligono(w, &[point(px(x), px(y)), point(px(xc), px(y)), point(px(xc), px(y + lh)), point(px(x), px(y + lh))], Some(cor(tema.ambar, if tema.claro { 0.12 } else { 0.06 })), None);
+                let esp_curva = if tema.claro { 2.4 } else { 1.6 };
+                linha_esp(w, &pts_gem.iter().map(|&(t, v)| map(t, v)).collect::<Vec<_>>(), cor(tema.simulado, if tema.claro { 0.9 } else { 0.8 }), false, esp_curva);
+                linha_esp(w, &pts_log.iter().map(|&(t, v)| map(t, v)).collect::<Vec<_>>(), cor(tema.ambar, if tema.claro { 1.0 } else { 0.9 }), false, esp_curva);
                 for s in 0..=(dur as i32) {
                     let xs = x + (s as f64 / dur) as f32 * lw;
                     let alto = if s % 5 == 0 { 6.0 } else { 3.0 };
-                    linha(w, &[point(px(xs), px(y + lh)), point(px(xs), px(y + lh - alto))], cor(LINHA, 0.6), false);
+                    linha(w, &[point(px(xs), px(y + lh)), point(px(xs), px(y + lh - alto))], cor(tema.linha, if tema.claro { 0.75 } else { 0.6 }), false);
                 }
-                linha(w, &[point(px(xc), px(y)), point(px(xc), px(y + lh))], cor(VIVO, 1.0), false);
-                poligono(w, &[point(px(xc - 5.0), px(y)), point(px(xc + 5.0), px(y)), point(px(xc), px(y + 6.0))], Some(cor(VIVO, 1.0)), None);
+                linha_esp(w, &[point(px(xc), px(y)), point(px(xc), px(y + lh))], cor(tema.vivo, 1.0), false, if tema.claro { 2.2 } else { 1.4 });
+                poligono(w, &[point(px(xc - 5.0), px(y)), point(px(xc + 5.0), px(y)), point(px(xc), px(y + 6.0))], Some(cor(tema.vivo, 1.0)), None);
             },
         )
         .size_full();
 
         let timeline = div()
             .border_t_1()
-            .border_color(cor(DETALHE, 1.0))
-            .h(px(76.))
+            .border_color(cor(tema.detalhe, 1.0))
+            .bg(cor(tema.painel, 1.0))
+            .h(px(82.))
             .flex()
             .items_center()
             .gap_3()
             .px_4()
-            .child(botao("ini", "skip-back", "", false, Acao::Inicio, cx))
-            .child(botao("play", if tocando { "pause" } else { "play" }, "", tocando, Acao::Pausa, cx))
-            .child(legenda(format!("{cursor:6.2} / {dur:.2} s")).w(px(120.)))
+            .child(botao("ini", "skip-back", "", false, Acao::Inicio, tema, cx))
+            .child(botao("play", if tocando { "pause" } else { "play" }, "", tocando, Acao::Pausa, tema, cx))
+            .child(legenda(format!("{cursor:6.2} / {dur:.2} s"), tema).font_weight(FontWeight::SEMIBOLD).text_color(cor(tema.vivo, 1.0)).w(px(156.)))
             .child(
                 div()
                     .id("trilha")
@@ -176,7 +245,7 @@ impl Levitador {
                         }
                     })),
             )
-            .child(botao("vel", "", &format!("{vel}×"), false, Acao::Vel, cx));
+            .child(botao("vel", "", &format!("{vel}×"), false, Acao::Vel, tema, cx));
 
         let am = &self.replay.as_ref().unwrap().amostras;
         div()
@@ -191,8 +260,8 @@ impl Levitador {
                     .flex()
                     .gap_4()
                     .p_4()
-                    .child(prancha(cena, leitura))
-                    .child(painel(None, graficos(am, (0.0, dur), Some(cursor), self.comparar, true))),
+                    .child(prancha(cena, leitura, tema))
+                    .child(painel(None, graficos(am, (0.0, dur), Some(cursor), self.comparar, true, tema), tema)),
             )
             .child(timeline)
             .into_any_element()

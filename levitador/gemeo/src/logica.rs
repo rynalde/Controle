@@ -28,6 +28,7 @@ impl Levitador {
             aba: Aba::Graficos,
             editando: None,
             comparar: false,
+            claro: true,
             trilha: Rc::new(Cell::new(None)),
             arrastando: false,
             aviso: None,
@@ -363,6 +364,7 @@ impl Levitador {
                 }
             }
             Acao::AlternarSim => self.comparar = !self.comparar,
+            Acao::AlternarTema => self.claro = !self.claro,
             Acao::Vel => {
                 // um botão só: 0,25× → 0,5× → 1× → 2× → 4× → 0,25×
                 if let Some(r) = self.replay.as_mut() {
@@ -434,6 +436,7 @@ impl Levitador {
             (_, "right") if replay => Acao::Pular(1.0),
             (_, "home") if replay => Acao::Inicio,
             (_, "c") if self.vista != Vista::Simulacao => Acao::AlternarSim,
+            (_, "t") => Acao::AlternarTema,
             _ => return,
         };
         self.acao(a, cx);

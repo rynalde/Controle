@@ -3,26 +3,28 @@
 use super::*;
 
 // ---------------------------------------------------------------------------- peças da interface
-pub(crate) fn legenda(texto: impl Into<SharedString>) -> gpui::Div {
-    div().text_size(px(11.)).text_color(cor(LINHA, 1.0)).child(texto.into())
+pub(crate) fn legenda(texto: impl Into<SharedString>, tema: Tema) -> gpui::Div {
+    div().text_size(px(14.)).text_color(cor(tema.linha, 1.0)).child(texto.into())
 }
 
-pub(crate) fn botao(id: impl Into<SharedString>, ic: &str, texto: &str, ativo: bool, a: Acao, cx: &mut Context<Levitador>) -> impl IntoElement {
-    let c = cor(if ativo { AMBAR } else { LINHA }, 1.0);
+pub(crate) fn botao(id: impl Into<SharedString>, ic: &str, texto: &str, ativo: bool, a: Acao, tema: Tema, cx: &mut Context<Levitador>) -> impl IntoElement {
+    let c = cor(if ativo { tema.ambar } else { tema.vivo }, 1.0);
     div()
         .id(id.into())
         .flex()
         .items_center()
-        .gap_1()
-        .px_2()
+        .gap_2()
+        .px_3()
         .py_1()
         .border_1()
         .rounded_sm()
-        .border_color(cor(if ativo { AMBAR } else { DETALHE }, 1.0))
+        .bg(cor(if ativo { tema.ambar } else { tema.painel }, if ativo { if tema.claro { 0.1 } else { 0.14 } } else { 1.0 }))
+        .border_color(cor(if ativo { tema.ambar } else { tema.detalhe }, 1.0))
         .text_color(c)
-        .text_size(px(11.))
+        .text_size(px(14.))
+        .when(ativo, |d| d.font_weight(FontWeight::SEMIBOLD))
         .cursor_pointer()
-        .hover(|s| s.border_color(cor(VIVO, 1.0)))
+        .hover(|s| s.border_color(cor(tema.vivo, 1.0)))
         .when(!ic.is_empty(), |d| d.child(icone(ic, c)))
         .when(!texto.is_empty(), |d| d.child(texto.to_string()))
         .on_click(cx.listener(move |this, _, _, cx| this.acao(a.clone(), cx)))
@@ -34,13 +36,13 @@ pub(crate) enum Item {
     Separador,
 }
 
-pub(crate) fn item_menu(i: usize, it: Item, cx: &mut Context<Levitador>) -> AnyElement {
+pub(crate) fn item_menu(i: usize, it: Item, tema: Tema, cx: &mut Context<Levitador>) -> AnyElement {
     match it {
-        Item::Separador => div().h(px(1.)).my_1().bg(cor(DETALHE, 1.0)).into_any_element(),
-        Item::Titulo(t) => div().px_3().pt_1().text_size(px(10.)).text_color(cor(DETALHE, 1.0).blend(cor(LINHA, 0.5))).child(t.to_uppercase()).into_any_element(),
+        Item::Separador => div().h(px(1.)).my_1().bg(cor(tema.detalhe, 1.0)).into_any_element(),
+        Item::Titulo(t) => div().px_3().pt_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(cor(tema.linha, 0.85)).child(t.to_uppercase()).into_any_element(),
         Item::Acao(ic, rot, atalho, acao) => {
             let ativo = acao.is_some();
-            let c = cor(if ativo { VIVO } else { LINHA }, if ativo { 0.9 } else { 0.6 });
+            let c = cor(if ativo { tema.vivo } else { tema.linha }, if ativo { 1.0 } else { 0.65 });
             let mut d = div()
                 .id(("item", i))
                 .flex()
@@ -49,15 +51,15 @@ pub(crate) fn item_menu(i: usize, it: Item, cx: &mut Context<Levitador>) -> AnyE
                 .px_3()
                 .py_1()
                 .rounded_sm()
-                .text_size(px(12.))
+                .text_size(px(14.))
                 .text_color(c)
-                .child(div().w(px(13.)).child(if ic.is_empty() { div().into_any_element() } else { icone(ic, c).into_any_element() }))
+                .child(div().w(px(16.)).child(if ic.is_empty() { div().into_any_element() } else { icone(ic, c).into_any_element() }))
                 .child(div().flex_1().child(rot))
-                .child(div().text_size(px(10.)).text_color(cor(LINHA, 0.8)).child(atalho));
+                .child(div().text_size(px(12.)).text_color(cor(tema.linha, 0.85)).child(atalho));
             if let Some(a) = acao {
                 d = d
                     .cursor_pointer()
-                    .hover(|s| s.bg(cor(AMBAR, 0.12)))
+                    .hover(|s| s.bg(cor(tema.ambar, if tema.claro { 0.14 } else { 0.12 })))
                     .on_click(cx.listener(move |this, _, _, cx| this.acao(a.clone(), cx)));
             }
             d.into_any_element()
@@ -87,7 +89,12 @@ impl Levitador {
                 let mut v = vec![Item::Titulo("porta serial · 9600 baud".into())];
                 let ps = planta::portas();
                 if ps.is_empty() {
-                    v.push(Item::Acao("plug", "nenhum Arduino em /dev/ttyACM* ou ttyUSB*".into(), "", None));
+                    let dica = if cfg!(target_os = "macos") {
+                        "nenhum Arduino em /dev/cu.usb*"
+                    } else {
+                        "nenhum Arduino em /dev/ttyACM* ou ttyUSB*"
+                    };
+                    v.push(Item::Acao("plug", dica.into(), "", None));
                 }
                 for p in ps {
                     let ligada = self.planta.as_ref().is_some_and(|x| x.porta == p);
@@ -111,12 +118,15 @@ impl Levitador {
                 Item::Acao("file-text", "Arquivo".into(), "Ctrl+3", self.replay.is_some().then_some(Acao::Vista(Vista::Replay))),
                 Item::Acao(if self.comparar { "check" } else { "" }, "Sobrepor a simulação (Arduino e Arquivo)".into(), "C", Some(Acao::AlternarSim)),
                 Item::Separador,
+                Item::Acao(if self.claro { "check" } else { "" }, "Tema claro (projetor)".into(), "T", Some(Acao::AlternarTema)),
+                Item::Separador,
                 Item::Acao(if self.pausado { "play" } else { "pause" }, if self.pausado { "Continuar simulação" } else { "Pausar simulação" }.into(), "Espaço", (!self.planta.is_some()).then_some(Acao::Pausa)),
             ],
         }
     }
 
     pub(crate) fn barra_menus(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let tema = self.tema();
         let mut menus = div().flex_1().flex().items_center().gap_1();
         for (m, nome) in [(Menu::Arquivo, "Arquivo"), (Menu::Planta, "Levitador"), (Menu::Gemeo, "Simulação"), (Menu::Exibir, "Exibir")] {
             let aberto = self.menu == Some(m);
@@ -126,10 +136,11 @@ impl Levitador {
                 .px_2()
                 .py_1()
                 .rounded_sm()
-                .text_size(px(12.))
-                .text_color(cor(if aberto { AMBAR } else { LINHA }, 1.0))
+                .text_size(px(15.))
+                .when(aberto, |d| d.font_weight(FontWeight::SEMIBOLD))
+                .text_color(cor(if aberto { tema.ambar } else { tema.vivo }, if aberto { 1.0 } else { 0.9 }))
                 .cursor_pointer()
-                .hover(|s| s.text_color(cor(VIVO, 1.0)))
+                .hover(|s| s.text_color(cor(tema.vivo, 1.0)).bg(cor(tema.selecao, 0.5)))
                 .child(nome)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.menu = if this.menu == Some(m) { None } else { Some(m) };
@@ -139,48 +150,48 @@ impl Levitador {
                 let mut caixa = div()
                     .id("menu")
                     .absolute()
-                    .top(px(26.))
+                    .top(px(36.))
                     .left_0()
-                    .min_w(px(280.))
+                    .min_w(px(340.))
                     .p_1()
                     .flex()
                     .flex_col()
                     .rounded_md()
                     .border_1()
-                    .border_color(cor(DETALHE, 1.0))
-                    .bg(cor(PAINEL, 1.0))
+                    .border_color(cor(tema.detalhe, 1.0))
+                    .bg(cor(tema.painel, 1.0))
                     .shadow_lg()
                     .occlude();
                 for (i, it) in self.itens(m).into_iter().enumerate() {
-                    caixa = caixa.child(item_menu(i, it, cx));
+                    caixa = caixa.child(item_menu(i, it, tema, cx));
                 }
                 t = t.child(deferred(caixa).with_priority(1));
             }
             menus = menus.child(t);
         }
-        // controle segmentado: um trilho com dois segmentos, o ativo em relevo
+        // controle segmentado: um trilho com três segmentos, o ativo em relevo
         let seg = |v: Vista, ic: &'static str, nome: &'static str, cx: &mut Context<Self>| {
             let sel = self.vista == v;
             let livre = v != Vista::Replay || self.replay.is_some(); // Arquivo só com log aberto
-            let c = cor(if sel { VIVO } else { LINHA }, if sel { 1.0 } else if livre { 0.8 } else { 0.35 });
+            let c = cor(if sel { tema.vivo } else { tema.linha }, if sel { 1.0 } else if livre { 0.9 } else { 0.4 });
             let d = div()
                 .id(SharedString::from(format!("seg-{nome}"))) // não colidir com o menu "Simulação"/"Arquivo"
                 .flex()
                 .items_center()
-                .gap_1()
+                .gap_2()
                 .px_3()
-                .py(px(2.))
+                .py(px(3.))
                 .rounded_sm()
-                .text_size(px(11.))
+                .text_size(px(14.))
+                .when(sel, |d| d.font_weight(FontWeight::SEMIBOLD).bg(cor(tema.selecao, 1.0)))
                 .text_color(c)
-                .when(sel, |d| d.bg(cor(DETALHE, 0.7)))
                 .child(icone(ic, c))
                 .child(nome);
             if sel || !livre {
                 d
             } else {
                 d.cursor_pointer()
-                    .hover(|s| s.text_color(cor(VIVO, 1.0)))
+                    .hover(|s| s.text_color(cor(tema.vivo, 1.0)))
                     .on_click(cx.listener(move |this, _, _, cx| this.acao(Acao::Vista(v), cx)))
             }
         };
@@ -190,8 +201,8 @@ impl Levitador {
             .gap(px(2.))
             .rounded_md()
             .border_1()
-            .border_color(cor(DETALHE, 1.0))
-            .bg(cor(PAGINA, 1.0))
+            .border_color(cor(tema.detalhe, 1.0))
+            .bg(cor(tema.pagina, 1.0))
             .child(seg(Vista::Simulacao, "cpu", "Simulação", cx))
             .child(seg(Vista::Arduino, "usb", "Arduino", cx))
             .child(seg(Vista::Replay, "file-text", "Arquivo", cx));
@@ -204,20 +215,42 @@ impl Levitador {
             format!("{} · {:.0} s", dt.unwrap_or_else(|| n.to_string()), r.e.duracao())
         });
         let fonte = match &self.planta {
-            Some(p) => div().flex().items_center().gap_1().text_color(cor(AMBAR, 1.0)).child(icone("plug", cor(AMBAR, 1.0))).child(format!("levitador em {}", p.porta)),
+            Some(p) => div()
+                .flex()
+                .items_center()
+                .gap_1()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(cor(tema.ambar, 1.0))
+                .child(icone("plug", cor(tema.ambar, 1.0)))
+                .child(format!("levitador em {}", p.porta)),
             None => div(), // desconectada: nada a mostrar
         };
         // aviso some sozinho após 6 s; texto longo é cortado com reticências
         let aviso = self.aviso.as_ref().filter(|(_, t)| t.elapsed().as_secs() < 6).map(|(a, _)| a.clone());
+        let btn_tema = div()
+            .id("btn-tema")
+            .px_3()
+            .py(px(3.))
+            .rounded_sm()
+            .border_1()
+            .border_color(cor(tema.detalhe, 1.0))
+            .bg(cor(tema.pagina, 1.0))
+            .text_size(px(13.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(cor(tema.vivo, 0.95))
+            .cursor_pointer()
+            .hover(|s| s.border_color(cor(tema.vivo, 1.0)))
+            .child(if self.claro { "Claro" } else { "Escuro" })
+            .on_click(cx.listener(|this, _, _, cx| this.acao(Acao::AlternarTema, cx)));
         div()
             .flex()
             .items_center()
             .gap_3()
-            .px_2()
-            .h(px(30.))
+            .px_3()
+            .h(px(42.))
             .border_b_1()
-            .border_color(cor(DETALHE, 1.0))
-            .bg(cor(PAINEL, 1.0))
+            .border_color(cor(tema.detalhe, 1.0))
+            .bg(cor(tema.painel, 1.0))
             .child(menus)
             .child(segmentos)
             .child(
@@ -228,23 +261,50 @@ impl Levitador {
                     .items_center()
                     .justify_end()
                     .gap_3()
-                    .when_some(aviso, |d, a| d.child(legenda(a).text_color(cor(AMBAR, 1.0)).min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis()))
-                    .when_some(arquivo, |d, a| d.child(div().flex().flex_none().items_center().gap_1().child(icone("file-text", cor(LINHA, 1.0))).child(legenda(a))))
-                    .child(fonte.flex_none().text_size(px(11.))),
+                    .when_some(aviso, |d, a| d.child(legenda(a, tema).font_weight(FontWeight::SEMIBOLD).text_color(cor(tema.ambar, 1.0)).min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis()))
+                    .when_some(arquivo, |d, a| d.child(div().flex().flex_none().items_center().gap_1().child(icone("file-text", cor(tema.linha, 1.0))).child(legenda(a, tema))))
+                    .child(fonte.flex_none().text_size(px(13.)))
+                    .child(btn_tema.flex_none()),
             )
     }
 }
 
 /// desenho isométrico solto na página, só com a leitura atual embaixo
-pub(crate) fn prancha(cena: Cena, leitura: String) -> impl IntoElement {
+pub(crate) fn prancha(cena: Cena, leitura: AnyElement, tema: Tema) -> impl IntoElement {
     div()
         .flex_1()
         .min_w_0()
         .h_full()
         .flex()
         .flex_col()
-        .child(canvas(|_, _, _| {}, move |b, _, w, _| desenhar_cena(w, b, cena)).flex_1().w_full())
-        .child(div().flex().justify_center().child(legenda(leitura).min_w_0()))
+        .child(canvas(|_, _, _| {}, move |b, _, w, _| desenhar_cena(w, b, cena, tema)).flex_1().w_full())
+        .child(div().flex().justify_center().pt_1().child(leitura))
+}
+
+/// item de leitura com valor em caixa de largura fixa (sem flicker quando o número de dígitos muda)
+pub(crate) fn item_leitura(rotulo: &str, valor: String, unid: &str, larg_val: f32, cor_val: Hsla, tema: Tema) -> AnyElement {
+    div()
+        .flex()
+        .items_center()
+        .gap_1()
+        .whitespace_nowrap()
+        .text_size(px(15.))
+        .child(div().text_color(cor(tema.linha, 1.0)).child(rotulo.to_string()))
+        .child(
+            div()
+                .w(px(larg_val))
+                .flex()
+                .justify_end()
+                .font_weight(FontWeight::BOLD)
+                .text_color(cor_val)
+                .child(valor),
+        )
+        .when(!unid.is_empty(), |d| d.child(div().text_color(cor(tema.linha, 1.0)).child(unid.to_string())))
+        .into_any_element()
+}
+
+pub(crate) fn sep_leitura(tema: Tema) -> AnyElement {
+    div().text_size(px(15.)).text_color(cor(tema.detalhe, 1.0)).child("·").into_any_element()
 }
 
 /// três gráficos (altura, erro, PWM): simulação em branco, levitador real em âmbar
@@ -262,18 +322,20 @@ pub(crate) fn passo(p: Param) -> f64 {
 
 impl Levitador {
     pub(crate) fn abas(&self, cx: &mut Context<Self>) -> AnyElement {
+        let tema = self.tema();
         let aba = |a: Aba, ic: &'static str, nome: &'static str, cx: &mut Context<Self>| {
             let sel = self.aba == a;
-            let c = cor(if sel { VIVO } else { LINHA }, if sel { 1.0 } else { 0.8 });
+            let c = cor(if sel { tema.vivo } else { tema.linha }, if sel { 1.0 } else { 0.85 });
             div()
                 .id(SharedString::from(format!("aba-{nome}")))
                 .flex()
                 .items_center()
-                .gap_1()
+                .gap_2()
                 .pb_2()
-                .text_size(px(11.))
+                .text_size(px(15.))
+                .when(sel, |d| d.font_weight(FontWeight::SEMIBOLD).border_b_2().border_color(cor(tema.simulado, 1.0)))
                 .text_color(c)
-                .when(!sel, |d| d.cursor_pointer().hover(|s| s.text_color(cor(VIVO, 1.0))))
+                .when(!sel, |d| d.cursor_pointer().hover(|s| s.text_color(cor(tema.vivo, 1.0))))
                 .child(icone(ic, c))
                 .child(nome)
                 .on_click(cx.listener(move |this, _, _, cx| this.acao(Acao::Aba(a), cx)))
@@ -281,15 +343,16 @@ impl Levitador {
         // abas em texto puro sobre uma divisória, sem caixa
         div()
             .flex()
-            .gap_4()
+            .gap_5()
             .border_b_1()
-            .border_color(cor(DETALHE, 1.0))
+            .border_color(cor(tema.detalhe, 1.0))
             .child(aba(Aba::Graficos, "chart-line", "Gráficos", cx))
             .child(aba(Aba::Parametros, "sliders-horizontal", "Parâmetros", cx))
             .into_any_element()
     }
 
     pub(crate) fn parametros(&self, cx: &mut Context<Self>) -> AnyElement {
+        let tema = self.tema();
         let linha_p = |p: Param, nome: &str, unid: &str, origem: &str, cx: &mut Context<Self>| {
             let casas = casas(p);
             let id = nome.replace(' ', "-");
@@ -304,8 +367,8 @@ impl Levitador {
                         .min_w_0()
                         .flex()
                         .flex_col()
-                        .child(div().text_size(px(12.)).text_color(cor(VIVO, 0.9)).child(nome.to_string()))
-                        .child(div().text_size(px(10.)).text_color(cor(LINHA, 0.8)).child(origem.to_string())),
+                        .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).text_color(cor(tema.vivo, 1.0)).child(nome.to_string()))
+                        .child(div().text_size(px(12.)).text_color(cor(tema.linha, 0.9)).child(origem.to_string())),
                 )
                 .child({
                     // campo numérico: clique para editar, Enter confirma, Esc cancela, ↑↓ ajusta, Tab avança
@@ -316,26 +379,28 @@ impl Levitador {
                     };
                     div()
                         .id(SharedString::from(format!("campo-{id}")))
-                        .w(px(110.))
+                        .w(px(124.))
                         .px_2()
                         .py_1()
                         .flex()
                         .items_center()
                         .justify_end()
                         .rounded_sm()
+                        .bg(cor(if tema.claro { tema.painel } else { tema.pagina }, 1.0))
                         .border_1()
-                        .border_color(cor(if em_edicao.is_some() { AMBAR } else { DETALHE }, 1.0))
-                        .text_size(px(12.))
-                        .text_color(cor(if em_edicao.is_some() { VIVO } else { AMBAR }, 1.0))
+                        .border_color(cor(if em_edicao.is_some() { tema.simulado } else { tema.detalhe }, 1.0))
+                        .text_size(px(15.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(cor(if em_edicao.is_some() { tema.vivo } else { tema.simulado }, 1.0))
                         .cursor_text()
-                        .hover(|s| s.border_color(cor(LINHA, 1.0)))
+                        .hover(|s| s.border_color(cor(tema.linha, 1.0)))
                         .child(texto)
-                        .when(em_edicao.is_some(), |d| d.child(div().w(px(1.)).h(px(13.)).ml(px(1.)).bg(cor(AMBAR, 1.0))))
+                        .when(em_edicao.is_some(), |d| d.child(div().w(px(1.5)).h(px(16.)).ml(px(1.)).bg(cor(tema.simulado, 1.0))))
                         .on_click(cx.listener(move |this, _, _, cx| this.acao(Acao::Editar(p), cx)))
                 })
-                .child(div().w(px(64.)).text_size(px(11.)).text_color(cor(LINHA, 1.0)).child(unid.to_string()))
+                .child(div().w(px(74.)).text_size(px(13.)).text_color(cor(tema.linha, 1.0)).child(unid.to_string()))
         };
-        let grupo = |t: &str| div().pt_2().text_size(px(10.)).text_color(cor(LINHA, 0.7)).child(t.to_uppercase());
+        let grupo = |t: &str| div().pt_2().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(cor(tema.linha, 0.9)).child(t.to_uppercase());
         div()
             .id("parametros")
             .flex_1()
@@ -356,20 +421,20 @@ impl Levitador {
             .child(linha_p(Param::Ki, "ki", "", "main.cpp", cx))
             .child(linha_p(Param::Kd, "kd", "", "main.cpp", cx))
             .child(linha_p(Param::Ts, "período de amostragem", "ms", "delay(20) do main.cpp", cx))
-            .child(div().pt_3().flex().gap_2().child(botao("padrao", "rotate-ccw", "Restaurar padrão", false, Acao::Padrao, cx)))
-            .child(legenda("vale para a simulação e para a comparação no Arquivo").pt_2().text_color(cor(LINHA, 0.7)))
+            .child(div().pt_3().flex().gap_2().child(botao("padrao", "rotate-ccw", "Restaurar padrão", false, Acao::Padrao, tema, cx)))
+            .child(legenda("vale para a simulação e para a comparação no Arquivo", tema).pt_2().text_color(cor(tema.linha, 0.85)))
             .into_any_element()
     }
 }
 
 /// painel da direita (gráficos ou parâmetros), com abas opcionais no topo
-pub(crate) fn painel(abas: Option<AnyElement>, corpo: impl IntoElement) -> impl IntoElement {
+pub(crate) fn painel(abas: Option<AnyElement>, corpo: impl IntoElement, tema: Tema) -> impl IntoElement {
     // sem card: só uma divisória à esquerda separando da figura
     div()
         .border_l_1()
-        .border_color(cor(DETALHE, 1.0))
-        .w(relative(0.36))
-        .min_w(px(300.))
+        .border_color(cor(tema.detalhe, 1.0))
+        .w(relative(0.40))
+        .min_w(px(380.))
         .flex_none()
         .h_full()
         .flex()
@@ -381,7 +446,7 @@ pub(crate) fn painel(abas: Option<AnyElement>, corpo: impl IntoElement) -> impl 
 }
 
 /// `sim` = false esconde a simulação (replay mostra só o real por padrão)
-pub(crate) fn graficos(am: &[Amostra], tj: (f64, f64), cursor: Option<f64>, sim: bool, real: bool) -> impl IntoElement {
+pub(crate) fn graficos(am: &[Amostra], tj: (f64, f64), cursor: Option<f64>, sim: bool, real: bool, tema: Tema) -> impl IntoElement {
     // sem `real`, esconde os dados do levitador (vista Simulação)
     let am: Vec<Amostra> = am.iter().map(|a| Amostra { hb: a.hb.filter(|_| real), pwmb: a.pwmb.filter(|_| real), ..*a }).collect();
     let am = am.as_slice();
@@ -395,54 +460,97 @@ pub(crate) fn graficos(am: &[Amostra], tj: (f64, f64), cursor: Option<f64>, sim:
         .flat_map(|a| [sim.then(|| a.r - a.h), a.hb.map(|hb| a.r - hb)])
         .flatten()
         .fold(2.0 * TOL_CM, |m, e| m.max(e.abs() * 1.1));
-    let cab = |t: &str, s: String| div().flex().justify_between().child(legenda(t.to_uppercase())).child(legenda(s));
     let rms_g = rms(am.iter().map(|a| a.r - a.h)).filter(|_| sim);
     let rms_p = rms(am.iter().filter_map(|a| a.hb.map(|hb| a.r - hb)));
-    let fmt = |v: Option<f64>| v.map_or("—".into(), |v| format!("{v:.2}"));
+    let tem_real = rms_p.is_some();
+
+    // Na simulação pura, cada grandeza ganha cor própria para distinção imediata no projetor;
+    // quando há dados reais, simulado = azul e real = laranja em todos os gráficos.
+    let cor_sim_h = cor(tema.simulado, 1.0);
+    let cor_sim_e = cor(if tem_real { tema.simulado } else { tema.erro }, 1.0);
+    let cor_sim_u = cor(if tem_real { tema.simulado } else { tema.ambar }, 1.0);
+    let cor_real = cor(tema.ambar, if tema.claro { 1.0 } else { 0.95 });
+    let cor_ref = cor(tema.referencia, 1.0);
+
+    let ponto_cor = |c: Hsla| div().w(px(10.)).h(px(10.)).rounded_full().bg(c).flex_none();
+    let cab = |t: &str, s: String, c: Hsla| {
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(ponto_cor(c))
+                    .child(div().text_size(px(15.)).font_weight(FontWeight::BOLD).text_color(cor(tema.vivo, 1.0)).child(t.to_uppercase())),
+            )
+            .child(div().text_size(px(14.)).text_color(cor(tema.linha, 1.0)).child(s))
+    };
+    let fmt = |v: Option<f64>| v.map_or("  —  ".into(), |v| format!("{v:5.2}"));
     div()
         .flex_1()
         .min_h_0()
         .flex()
         .flex_col()
         .gap_2()
-        .child(cab("altura da base [cm]", format!("0–{ALTURA_MAX:.0}")))
+        .child(cab("altura da base [cm]", format!("0–{ALTURA_MAX:.0}"), if sim { cor_sim_h } else { cor_real }))
         .child(grafico(
-            vec![serie(&|a| Some(a.r), cor(LINHA, 1.0), true), serie(&|a| a.hb, cor(AMBAR, 0.9), false), serie(&|a| sim.then_some(a.h), cor(VIVO, 1.0), false)],
+            // referência desenhada por último (por cima) para ficar sempre visível mesmo quando h ≈ ref
+            vec![serie(&|a| a.hb, cor_real, false), serie(&|a| sim.then_some(a.h), cor_sim_h, false), serie(&|a| Some(a.r), cor_ref, true)],
             (0.0, ALTURA_MAX),
             tj,
             None,
             cursor,
+            tema,
         ))
-        .child(cab("erro e = ref − h [cm]", format!("±{e_max:.1} · faixa ±{TOL_CM:.0}")))
+        .child(cab("erro e = ref − h [cm]", format!("±{e_max:.1} · faixa ±{TOL_CM:.0}"), if sim { cor_sim_e } else { cor_real }))
         .child(grafico(
-            vec![serie(&|a| a.hb.map(|hb| a.r - hb), cor(AMBAR, 0.9), false), serie(&|a| sim.then(|| a.r - a.h), cor(VIVO, 1.0), false)],
+            vec![serie(&|a| a.hb.map(|hb| a.r - hb), cor_real, false), serie(&|a| sim.then(|| a.r - a.h), cor_sim_e, false)],
             (-e_max, e_max),
             tj,
             Some(TOL_CM),
             cursor,
+            tema,
         ))
-        .child(cab("pwm", "0–255".into()))
+        .child(cab("pwm", "0–255".into(), if sim { cor_sim_u } else { cor_real }))
         .child(grafico(
-            vec![serie(&|a| a.pwmb, cor(AMBAR, 0.9), false), serie(&|a| sim.then_some(a.pwm), cor(VIVO, 1.0), false)],
+            vec![serie(&|a| a.pwmb, cor_real, false), serie(&|a| sim.then_some(a.pwm), cor_sim_u, false)],
             (0.0, 255.0),
             tj,
             None,
             cursor,
+            tema,
         ))
         .child(
             div()
                 .flex()
-                .gap_3()
-                .when(sim, |d| d.child(legenda("— altura simulada").text_color(cor(VIVO, 1.0))))
-                .when(rms_p.is_some(), |d| d.child(legenda("— altura real").text_color(cor(AMBAR, 1.0))))
-                .child(legenda("- - ref")),
+                .flex_wrap()
+                .gap_4()
+                .pt_1()
+                .when(sim && !tem_real, |d| {
+                    d.child(legenda("— altura", tema).font_weight(FontWeight::BOLD).text_color(cor_sim_h))
+                        .child(legenda("— erro", tema).font_weight(FontWeight::BOLD).text_color(cor_sim_e))
+                        .child(legenda("— pwm", tema).font_weight(FontWeight::BOLD).text_color(cor_sim_u))
+                })
+                .when(sim && tem_real, |d| d.child(legenda("— simulado", tema).font_weight(FontWeight::BOLD).text_color(cor_sim_h)))
+                .when(tem_real, |d| d.child(legenda("— real (Arduino)", tema).font_weight(FontWeight::BOLD).text_color(cor_real)))
+                .child(legenda("- - ref", tema).font_weight(FontWeight::BOLD).text_color(cor_ref))
+                .child(legenda("■ faixa ±1 cm", tema).font_weight(FontWeight::SEMIBOLD).text_color(cor(tema.ok, 1.0))),
         )
-        .child(legenda({
-            let partes: Vec<String> = [("simulado", rms_g), ("real", rms_p)]
-                .iter()
-                .filter(|(_, v)| v.is_some())
-                .map(|(n, v)| format!("{n} {} cm", fmt(*v)))
-                .collect();
-            format!("erro rms · {}", partes.join(" · "))
-        }))
+        .child(
+            div()
+                .text_size(px(14.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(cor(tema.vivo, 1.0))
+                .child({
+                    let partes: Vec<String> = [("simulado", rms_g), ("real", rms_p)]
+                        .iter()
+                        .filter(|(_, v)| v.is_some())
+                        .map(|(n, v)| format!("{n} {} cm", fmt(*v)))
+                        .collect();
+                    format!("erro rms · {}", partes.join(" · "))
+                }),
+        )
 }

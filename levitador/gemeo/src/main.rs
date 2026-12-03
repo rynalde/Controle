@@ -13,10 +13,10 @@ mod logica;
 mod interface;
 mod vistas;
 
-use cena::{AMBAR, Cena, DETALHE, FONTE, LINHA, PAGINA, PAINEL, Serie, TOL_CM, VIVO, cor, desenhar_cena, grafico, linha, poligono, rms};
+use cena::{Cena, FONTE, Serie, TOL_CM, Tema, cor, desenhar_cena, grafico, linha, linha_esp, poligono, rms};
 use gemeo::{ALTURA_MAX, Ensaio, Gemeo};
 use gpui::{
-    AnyElement, App, Application, AssetSource, Bounds, Context, FocusHandle, Hsla, KeyDownEvent, MouseButton,
+    AnyElement, App, Application, AssetSource, Bounds, Context, FocusHandle, FontWeight, Hsla, KeyDownEvent, MouseButton,
     MouseDownEvent, MouseMoveEvent, PathPromptOptions, Pixels, Render, SharedString, Window, WindowBounds,
     WindowOptions, canvas, deferred, div, point, prelude::*, px, relative, size, svg,
 };
@@ -59,7 +59,7 @@ impl AssetSource for Icones {
 }
 
 fn icone(nome: &str, c: Hsla) -> impl IntoElement {
-    svg().path(format!("icons/{nome}.svg")).size(px(13.)).flex_none().text_color(c)
+    svg().path(format!("icons/{nome}.svg")).size(px(16.)).flex_none().text_color(c)
 }
 
 // ---------------------------------------------------------------------------- estado
@@ -139,6 +139,7 @@ enum Acao {
     Inicio,
     Vel,
     AlternarSim,
+    AlternarTema,
 }
 
 struct Replay {
@@ -172,16 +173,24 @@ struct Levitador {
     /// campo em edição: parâmetro, texto digitado, se o próximo dígito substitui tudo
     editando: Option<(Param, String, bool)>,
     comparar: bool, // Arduino e Arquivo: sobrepor a simulação
+    claro: bool,    // tema claro de alto contraste (projetor)
     trilha: Rc<Cell<Option<Bounds<Pixels>>>>,
     arrastando: bool,
     aviso: Option<(String, Instant)>,
     foco: FocusHandle,
 }
 
+impl Levitador {
+    pub(crate) fn tema(&self) -> Tema {
+        if self.claro { Tema::claro() } else { Tema::escuro() }
+    }
+}
+
 impl Render for Levitador {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.avancar();
         window.request_animation_frame();
+        let tema = self.tema();
         let corpo = match self.vista {
             Vista::Simulacao => self.vista_ao_vivo(false, cx),
             Vista::Arduino => self.vista_ao_vivo(true, cx),
@@ -193,7 +202,7 @@ impl Render for Levitador {
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| this.tecla(ev, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.arrastando = false))
             .size_full()
-            .bg(cor(PAGINA, 1.0))
+            .bg(cor(tema.pagina, 1.0))
             .font_family(FONTE)
             .flex()
             .flex_col()

@@ -8,8 +8,11 @@ macro_rules! platforms {
             #[cfg(any($(target_os = $platform),*))]
             pub use self::$module::*;
 
-            #[cfg(any($(target_os = $platform),*))]
+            #[cfg(all(any($(target_os = $platform),*), target_os = "linux"))]
             pub const ENOATTR: ::libc::c_int = ::libc::ENODATA; // patch: libc >= 0.2.186 removeu ENOATTR no Linux
+
+            #[cfg(all(any($(target_os = $platform),*), not(target_os = "linux")))]
+            pub const ENOATTR: ::libc::c_int = ::libc::ENOATTR;
         )*
 
         #[cfg(all(feature = "unsupported", not(any($($(target_os = $platform),*),*))))]
