@@ -7,8 +7,8 @@ All the code of the trajectory document lives in the `simulador/` package, run w
 * [Model, LQR and trajectories](../../../simulador/modelo.py) - parameters, nonlinear model, hover matrices, LQR and dlqr, trajectories by differential flatness and the Python simulator
 * [Document analyses](../../../simulador/analises.py) - phases 1 to 6 of the document (transfer functions, propulsion, angle limit, linear loop, tracking, robustness, Q/R tuning, discretization), each drawing its document figure
 * [MuJoCo tests](../../../simulador/planta_mujoco.py) - open-loop motor steps and closed-loop tests on the Menagerie Crazyflie model
-* [Outer loop and emulated firmware](../../../simulador/firmware.py) - LQR split into the cascade, unit conversions, emulated attitude and rate loops, and the model × emulated × CrazySim comparison
-* [CrazySim flight](../../../simulador/crazysim.py) - installs and builds CrazySim, runs its physics in our own loop (perturbations and true pose, no patches) and flies through cflib
+* [Outer loop](../../../simulador/malha_externa.py) - LQR split into the cascade, unit conversions for the cflib setpoint, and the model × CrazySim comparison
+* [CrazySim flight](../../../simulador/crazysim.py) - installs and builds CrazySim, runs its physics in our own loop for one or N drones (perturbations and true pose, no patches) and flies through cflib
 * [Graphical interface](../../../simulador/app.py) - test buttons, live MuJoCo scene, plots and text output
 
 ## Removed
@@ -28,4 +28,4 @@ These scripts are cited by reports up to 2026-11-12 and are kept on the `backup-
 * [Crazyflie nonlinear model, sheet item 2](https://github.com/rynalde/Controle/blob/backup-antes-da-limpeza-2026-11-23/scripts/modelo_nao_linear_drone.py) - nonlinear model with the firmware PID cascade, the reduced model, and the SymPy derivation behind notebook section 02a
 * [Drone velocity-input model and trajectory tracker, sheet items 1 to 3](https://github.com/rynalde/Controle/blob/backup-antes-da-limpeza-2026-11-23/scripts/controle_trajetoria_drone.py) - 8-state model, ZOH at 20 Hz, DLQR and finite-horizon DLQT behind notebook section 03b
 
-_Created: 2026-11-09 · Last updated: 2026-11-23T15:55:39Z_
+_Created: 2026-11-09 · Last updated: 2026-12-01T21:03:19Z_

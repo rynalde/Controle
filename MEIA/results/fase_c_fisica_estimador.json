@@ -1,0 +1,209 @@
+{
+ "cenario": "fisica_estimador",
+ "arquivo": "/home/rynalde/Documents/Github/Controle/out/meia/fase_c_fisica_estimador_20261125_180750.csv",
+ "exigencias": {
+  "F1": 13.21083928501489,
+  "F2": 11.62415329214868,
+  "F3": 9.81
+ },
+ "atribuicao_final": {
+  "A1": "F3",
+  "A2": "F2",
+  "A3": "F1"
+ },
+ "eventos": [
+  {
+   "t": null,
+   "motivo": "inicial",
+   "depois": {
+    "A1": "F1",
+    "A2": "F2",
+    "A3": "F3"
+   },
+   "estado": "completa",
+   "rondas": 5,
+   "mensagens": 30
+  },
+  {
+   "t": 5.68,
+   "motivo": "inviabilidade",
+   "antes": {
+    "A1": "F1",
+    "A2": "F2",
+    "A3": "F3"
+   },
+   "depois": {
+    "A1": "F2",
+    "A2": "F1",
+    "A3": "F3"
+   },
+   "estado": "completa",
+   "rondas": 5,
+   "mensagens": 30,
+   "latencia_s": 0.00012141000479459763,
+   "separacao_prevista_m": 0.9901728983224608,
+   "plano": {
+    "A1": {
+     "q_req": 10.57876378786596,
+     "q_lim": 12.65268743320726,
+     "z_min": 0.3595973141491413,
+     "t_seg": 2.5,
+     "queda_minima": 0.04259871034598685,
+     "exequivel": true
+    },
+    "A2": {
+     "q_req": 10.148565745581083,
+     "q_lim": 13.376170239023729,
+     "z_min": 1.0,
+     "t_seg": 2.5,
+     "queda_minima": 0.0,
+     "exequivel": true
+    }
+   },
+   "executado": true
+  },
+  {
+   "t": 7.14,
+   "motivo": "inviabilidade",
+   "antes": {
+    "A1": "F2",
+    "A2": "F1",
+    "A3": "F3"
+   },
+   "depois": {
+    "A1": "F3",
+    "A2": "F2",
+    "A3": "F1"
+   },
+   "estado": "completa",
+   "rondas": 5,
+   "mensagens": 30,
+   "latencia_s": 9.54770075622946e-05,
+   "separacao_prevista_m": 0.48331355048635766,
+   "plano": {
+    "A1": {
+     "q_req": 10.622298231180238,
+     "q_lim": 11.460773323720671,
+     "z_min": 0.3233318515121937,
+     "t_seg": 2.5,
+     "queda_minima": 0.0,
+     "exequivel": true
+    },
+    "A2": {
+     "q_req": 10.155197728340157,
+     "q_lim": 13.376170239023729,
+     "z_min": 1.0,
+     "t_seg": 2.5,
+     "queda_minima": 0.0,
+     "exequivel": true
+    },
+    "A3": {
+     "q_req": 10.099996758289274,
+     "q_lim": 13.376170239023729,
+     "z_min": 1.0,
+     "t_seg": 2.5,
+     "queda_minima": 0.0,
+     "exequivel": true
+    }
+   },
+   "executado": true
+  },
+  {
+   "t": 19.18,
+   "motivo": "margem baixa",
+   "antes": {
+    "A1": "F3",
+    "A2": "F2",
+    "A3": "F1"
+   },
+   "depois": {
+    "A1": "F3",
+    "A2": "F2",
+    "A3": "F1"
+   },
+   "estado": "completa",
+   "rondas": 4,
+   "mensagens": 24,
+   "latencia_s": 0.00015411899948958308,
+   "separacao_prevista_m": 1.0,
+   "plano": {},
+   "executado": false
+  }
+ ],
+ "abortado": null,
+ "duracao": 19.98,
+ "R": 0.3436666666666666,
+ "t_recuperacao_s": null,
+ "saturacao_pwm": {
+  "A1": 0.133,
+  "A2": 0.0,
+  "A3": 0.0
+ },
+ "erro_rms_cm": {
+  "A1": 5.198876017188389,
+  "A2": 2.841525469293647,
+  "A3": 4.278855366519831
+ },
+ "erro_max_cm": {
+  "A1": 35.025715521603914,
+  "A2": 7.650707839512068,
+  "A3": 10.548930375753555
+ },
+ "distancia_min_m": 0.4780969193022075,
+ "atraso_max_fisica_s": 0.0031477589946007356,
+ "estimador": {
+  "publicacoes": [
+   [
+    5.66,
+    "A1",
+    13.05268743320726
+   ],
+   [
+    6.22,
+    "A1",
+    12.546412962023627
+   ],
+   [
+    7.12,
+    "A1",
+    11.860773323720672
+   ],
+   [
+    7.66,
+    "A1",
+    11.39586608708278
+   ],
+   [
+    9.02,
+    "A1",
+    11.01027174070953
+   ]
+  ],
+  "t_detecao_s": {
+   "A1": 0.6600000000000001,
+   "A2": null,
+   "A3": null
+  },
+  "publicada_final": {
+   "A1": 11.01027174070953,
+   "A2": 13.77617023902373,
+   "A3": 13.77617023902373
+  },
+  "janela_media_ultimos_3s": {
+   "A1": 11.033646312513616,
+   "A2": 13.768541899106015,
+   "A3": 13.779183741081072
+  },
+  "janela_min_antes_da_falha": {
+   "A1": 13.25075793271715,
+   "A2": 13.618009531693081,
+   "A3": 13.60641632647607
+  }
+ },
+ "q_real_final": {
+  "A1": 11.020936191218984,
+  "A2": 13.77617023902373,
+  "A3": 13.77617023902373
+ },
+ "tolerancia_m": 0.1
+}

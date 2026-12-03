@@ -1,0 +1,14 @@
+[package]
+name = "gemeo"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+gpui = "0.2.2"
+
+[build-dependencies]
+cc = "1.11.3"
+
+# xattr 0.2.3 (via gpui) usa libc::ENOATTR, removido do libc novo; cópia com ENODATA.
+[patch.crates-io]
+xattr = { path = "vendor/xattr" }

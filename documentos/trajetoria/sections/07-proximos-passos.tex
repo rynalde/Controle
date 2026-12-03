@@ -3,7 +3,6 @@
 
 \begin{itemize}
     \item \textbf{Ação integral:} acrescentar a integral do erro de posição como estado (LQR com ação integral) para eliminar o erro residual observado sob vento: $2$--$6\text{ cm}$ no modelo de projeto e $20$--$23\text{ cm}$ no CrazySim com vento de $2\text{ m/s}$ (Tabela \ref{tab:perturbacoes}).
-    \item \textbf{Firmware emulado mais fiel:} incluir a dinâmica dos motores ($0{,}145\text{ s}$) e o estimador, para que a emulação preveja os $4$--$6\text{ cm}$ medidos no CrazySim.
     \item \textbf{Antecipação de taxa:} enviar ao firmware também a taxa angular de referência, para reduzir o atraso de $4\text{ cm}$ da cascata.
     \item \textbf{Medição de parâmetros:} medir a massa, $k_F$ e $\omega_{\max}$ da aeronave do laboratório e reconciliá-los com os do firmware.
     \item \textbf{Trajetórias de mínimo \textit{snap}:} substituir os trechos com parada em cada \textit{waypoint} por polinômios otimizados que passam pelos pontos sem parar \citep{mellinger2011}, no mesmo formato aceito pelo firmware.

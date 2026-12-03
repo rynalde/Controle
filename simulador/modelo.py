@@ -21,10 +21,16 @@ M = 0.030                         # kg, Crazyflie 2.1 + Lighthouse Deck
 KF = 2.12e-8                      # N·s²/rad², empuxo por rotor (F_i = KF·ω_i²)
 OMEGA_MAX = 2618.0                # rad/s, rotação máxima dos motores (25 000 RPM)
 U1_MAX = 4 * KF * OMEGA_MAX**2 / M  # m/s², empuxo máximo normalizado (≈ 1,97 g)
+BRACO_XY = 0.046 / np.sqrt(2)     # m, projeção do braço em x e em y (configuração em X)
+K_TORQUE = 0.0069929              # m, razão torque de reação / empuxo (THRUST2TORQUE do firmware)
+# Alocação do Crazyflie: M1 frente-direita, M2 trás-direita, M3 trás-esquerda, M4 frente-esquerda.
+MIXER = np.array([[1, 1, 1, 1],
+                  [-BRACO_XY, -BRACO_XY, BRACO_XY, BRACO_XY],     # τx = Σ y_i F_i
+                  [-BRACO_XY, BRACO_XY, BRACO_XY, -BRACO_XY],     # τy = −Σ x_i F_i
+                  [-K_TORQUE, K_TORQUE, -K_TORQUE, K_TORQUE]])    # τz: reação dos rotores
 ANG_MAX_DEG = 20.0                # graus, inclinação máxima do firmware (PID_VEL_ROLL/PITCH_MAX)
 DT_SIM = 1e-3                     # s, passo da planta (RK4)
 ALTURA = 1.0                      # m, altura de voo
-NOMES = ["x", "y", "z", "ẋ", "ẏ", "ż", "φ", "θ", "ψ", "φ̇", "θ̇", "ψ̇"]
 
 
 # ---------------------------------------------------------------------------------------------

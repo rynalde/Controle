@@ -1,8 +1,12 @@
-"""O LQR voando no firmware real do Crazyflie, no CrazySim (firmware compilado para PC + MuJoCo).
+"""Voos no CrazySim puro (firmware real do Crazyflie compilado para PC + MuJoCo), só com o controle do firmware.
 
-O CrazySim é usado como biblioteca, sem patches: o crazysim.py dele monta o modelo e conversa
-com o firmware; o laço de física é o nosso (Simulador._laco), que também aplica as perturbações
-(empurrão ou vento) e guarda a pose verdadeira do drone, e a interface gráfica desenha a cena.
+As avaliações usam o CrazySim puro: o sitl_singleagent.sh do upstream, sem alteração, sobe o
+firmware e a física com o visualizador dele, com todo o realismo ligado (ruído de sensores e efeito
+solo). Nenhum controlador nosso: o PC só manda pontos da trajetória pelo cflib
+(send_position_setpoint) e o controlador de posição PID do firmware voa. Vento, turbulência e massa
+são opções do próprio script; as métricas usam a posição estimada pelo Kalman, como no voo real.
+
+A classe Simulador (laço de física nosso, N drones, pose verdadeira) fica só para o MEIA/.
 
 Na primeira vez, instalar() baixa o CrazySim no commit fixado e compila o firmware de simulação
 (cf2) em ~/.cache/crazysim-uv (uns 5 minutos; precisa de git, gcc e make). É firmware SITL:
@@ -12,7 +16,9 @@ import atexit
 import csv
 import importlib.util
 import os
+import signal
 import subprocess
+import sys
 import threading
 import time
 from dataclasses import replace
@@ -21,9 +27,8 @@ from pathlib import Path
 import numpy as np
 import mujoco
 
-from .modelo import ALTURA, SAIDA, trajetoria, referencia
-from .firmware import F_CTRL, MalhaExterna, atitude_do_firmware, setpoint_para_firmware
-from .modelo import dlqr
+from .modelo import ALTURA, SAIDA, trajetoria
+from .malha_externa import F_CTRL, atitude_do_firmware
 
 CACHE = Path(os.environ.get("CRAZYSIM_DIR", Path.home() / ".cache" / "crazysim-uv"))
 COMMIT = "3ec8b55da4bff887da542a9f314da825460e65be"
@@ -32,27 +37,25 @@ SIMDIR = FW / "tools" / "crazyflie-simulation" / "simulator_files" / "mujoco"
 CF2 = FW / "sitl_make" / "build" / "cf2"
 MODELO_CF = "cf2x_L250"
 PORTA = 19950                        # firmware; o cflib fala na porta 19850
-URI = "udp://127.0.0.1:19850"
+URI_BASE = 19850                     # cflib do drone i: udp://127.0.0.1:19850+i
 DT = 0.001                           # s, passo da física
 
-# Testes: trajetória, duração do hover, perturbação (aplicada 'atraso' s depois que o LQR assume)
+LANCADOR = SIMDIR / "launch" / "sitl_singleagent.sh"
+OPCOES = ["--sensor-noise", "--ground-effect"]   # realismo, em todos os voos
+
+# Testes: trajetória, duração do hover, opções extras do sitl_singleagent.sh, eixo da figura de perturbações
 TESTES = {
     "hover":       dict(titulo="Hover", traj="hover"),
     "degrau":      dict(titulo="Degrau", traj="degrau"),
     "circulo":     dict(titulo="Círculo", traj="circulo"),
     "oito":        dict(titulo="Oito", traj="oito"),
     "waypoints":   dict(titulo="Waypoints", traj="waypoints"),
-    "empurrao_y":  dict(titulo="Empurrão lateral: 0,06 N em +y por 0,3 s", traj="hover", dur=10, eixo=1,
-                        pert={"tipo": "empurrao", "f": [0, 0.06, 0], "dur": 0.3}, atraso=2),
-    "empurrao_z":  dict(titulo="Empurrão para baixo: 0,15 N por 0,2 s", traj="hover", dur=10, eixo=2,
-                        pert={"tipo": "empurrao", "f": [0, 0, -0.15], "dur": 0.2}, atraso=2),
-    "vento":       dict(titulo="Vento constante de 2 m/s em +x (degrau)", traj="hover", dur=12, eixo=0,
-                        pert={"tipo": "vento", "v": [2, 0, 0]}, atraso=2),
-    "massa":       dict(titulo="Drone 10 % mais pesado (todo o voo)", traj="hover", dur=10, eixo=2, massa=0.0351),
-    "turbulencia": dict(titulo="Oito com turbulência moderada (Dryden)", traj="oito",
-                        pert={"tipo": "vento", "v": [0, 0, 0], "turbulencia": "moderate"}, atraso=0),
+    "vento":       dict(titulo="Vento constante de 2 m/s em +x", traj="hover", dur=10, eixo=0,
+                        opcoes=["--wind-speed", "2", "--wind-direction", "0"]),
+    "massa":       dict(titulo="Drone 10 % mais pesado", traj="hover", dur=10, eixo=2, opcoes=["-M", "0.0351"]),
+    "turbulencia": dict(titulo="Oito com turbulência moderada (Dryden)", traj="oito", opcoes=["--turbulence", "moderate"]),
 }
-PERTURBACOES = ["empurrao_y", "empurrao_z", "vento", "massa"]   # a figura do documento
+PERTURBACOES = ["vento", "massa", "turbulencia"]   # a figura do documento
 
 
 def instalado():
@@ -102,237 +105,265 @@ def _crazysim():
 
 
 class Simulador:
-    """Firmware cf2 + física do CrazySim em tempo real, numa thread. Com perturbações e pose verdadeira."""
+    """Firmwares cf2 + física do CrazySim em tempo real, numa thread, com a pose verdadeira. Usado pelo MEIA/.
 
-    def __init__(self, massa=None, log=print):
+    Um drone por posição de 'spawn'; o drone i usa o firmware na porta PORTA + i e o cflib em
+    udp://127.0.0.1:19850+i (como o sitl_multiagent_square.sh do upstream). eficiencia[i] multiplica
+    a força de cada rotor do drone i (perda física de empuxo).
+    """
+
+    def __init__(self, spawn=((0.0, 0.0),), massa=None, log=print):
         if not instalado():
             raise RuntimeError("CrazySim não instalado: use o botão 'Instalar CrazySim' (ou instalar()).")
         if subprocess.run(["pgrep", "-x", "cf2"], capture_output=True).returncode == 0:
             raise RuntimeError("Já existe um firmware cf2 rodando (outro simulador aberto?). Feche-o antes.")
         cs = _crazysim()
-        self.log = log
-        pasta = CF2.parent / "0"; pasta.mkdir(exist_ok=True)
-        self.fw = subprocess.Popen([str(CF2), str(PORTA)], cwd=pasta,
-                                   stdout=open(pasta / "out.log", "w"), stderr=open(pasta / "error.log", "w"))
-        atexit.register(self.fw.kill)           # não deixa o firmware órfão se o programa fechar no meio
+        self.log, self.fws = log, []
+        for i in range(len(spawn)):
+            pasta = CF2.parent / str(i); pasta.mkdir(exist_ok=True)
+            fw = subprocess.Popen([str(CF2), str(PORTA + i)], cwd=pasta,
+                                  stdout=open(pasta / "out.log", "w"), stderr=open(pasta / "error.log", "w"))
+            atexit.register(fw.kill)            # não deixa o firmware órfão se o programa fechar no meio
+            self.fws.append(fw)
         time.sleep(1.0)
         cs.MOTOR_PARAMS[MODELO_CF] = cs._PARAMS_ORIGINAIS[MODELO_CF]
         if massa is not None:
             cs.MOTOR_PARAMS[MODELO_CF] = replace(cs.MOTOR_PARAMS[MODELO_CF], mass=massa)
+        self.multi = len(spawn) > 1
         self.sim = cs.CrazySimMuJoCo(model_path=os.path.join(cs._HERE, cs.MODEL_PATHS[MODELO_CF]), host="127.0.0.1",
-                                     base_port=PORTA, spawn_positions=[(0.0, 0.0)], timestep=DT, model_type=MODELO_CF,
-                                     noise_model=cs.SensorNoiseModel(dt=DT), ground_effect=True)
-        self.m, self.d = self.sim.model, self.sim.data
-        self.agente = self.sim.agents[0]
+                                     base_port=PORTA, spawn_positions=list(spawn), timestep=DT, model_type=MODELO_CF,
+                                     noise_model=cs.SensorNoiseModel(dt=DT), ground_effect=True, downwash=self.multi)
+        self.m, self.d, self.agentes = self.sim.model, self.sim.data, self.sim.agents
+        self.agente = self.agentes[0]
+        self.eficiencia = [1.0] * len(spawn)
+        self.atraso_max = 0.0                    # s, maior atraso de um passo em relação ao tempo real
         self.lock = threading.Lock()
         self.conectado = threading.Event()
         self.rodando = True
-        self._pedido = None                      # perturbação pedida, aplicada no próximo passo
-        self._pert, self.t_pert = None, None
         self.thread = threading.Thread(target=self._laco, daemon=True)
         self.thread.start()
 
     def _laco(self):
-        try:
-            self.agente.handshake()
-        except OSError:
-            return                               # fechado antes de o firmware conectar
-        self.agente.start_threads()
-        self.conectado.set()
+        def handshake(a):
+            try:
+                a.handshake()
+            except OSError:
+                pass                             # fechado antes de o firmware conectar
+        hs = [threading.Thread(target=handshake, args=(a,)) for a in self.agentes]
+        for h in hs:
+            h.start()
+        for h in hs:
+            h.join()
+        if not self.rodando:
+            return
         mujoco.mj_forward(self.m, self.d)        # o efeito solo precisa de xmat já no 1º passo
-        a, d = self.agente, self.d
+        for a in self.agentes:
+            a.start_threads()
+        self.conectado.set()
+        inicio, k = time.perf_counter(), 0
         while self.rodando:
-            t0 = time.perf_counter()
             with self.lock:
-                self._perturbacao()
-                a.update_motors(); a.apply_aero_effects(); a.update_led_materials()
-                mujoco.mj_step(self.m, d)
-                a.send_sensor_data()
-            espera = DT - (time.perf_counter() - t0)
+                for a, e in zip(self.agentes, self.eficiencia):
+                    a.update_motors()
+                    if e != 1.0:
+                        for f in a._act_force:
+                            self.d.ctrl[f] *= e
+                    a.apply_aero_effects(); a.update_led_materials()
+                if self.multi:
+                    self.sim._apply_downwash()
+                mujoco.mj_step(self.m, self.d)
+                for a in self.agentes:
+                    a.send_sensor_data()
+            k += 1
+            self._apos_passo(k)
+            espera = inicio + k * DT - time.perf_counter()
             if espera > 0:
                 time.sleep(espera)
+            else:
+                self.atraso_max = max(self.atraso_max, -espera)
 
-    def _perturbacao(self):
-        if self._pedido is not None:
-            self._pert, self._pedido, self.t_pert = self._pedido, None, self.d.time
-            if self._pert["tipo"] == "vento":
-                v = np.array(self._pert["v"], float)
-                self.agente._wind_model = _crazysim().WindModel(
-                    speed=float(np.linalg.norm(v[:2])), direction_deg=float(np.degrees(np.arctan2(v[1], v[0]))),
-                    turbulence=self._pert.get("turbulencia", "none"), dt=DT)
-        if self._pert is not None and self._pert["tipo"] == "empurrao":
-            ativo = self.d.time - self.t_pert < self._pert["dur"]
-            self.d.xfrc_applied[self.agente._body_id, :3] = self._pert["f"] if ativo else 0.0
-
-    def perturbar(self, cfg):
-        self._pedido = dict(cfg)
-        self.log(f"   >>> perturbação aplicada: {cfg}")
+    def _apos_passo(self, k):
+        """Gancho chamado depois de cada passo da física, fora da trava (o MEIA usa para a janela)."""
 
     def pose(self):
-        """(qpos, posição do corpo) copiados sob a trava, para desenhar e para o registro."""
+        """(qpos, posição do corpo do drone 0) copiados sob a trava, para desenhar e para o registro."""
         with self.lock:
             return self.d.qpos.copy(), self.d.xpos[self.agente._body_id].copy()
+
+    def poses(self):
+        """Posição verdadeira de cada drone, uma linha por drone."""
+        with self.lock:
+            return np.array([self.d.xpos[a._body_id] for a in self.agentes])
 
     def fechar(self):
         self.rodando = False
         self.thread.join(timeout=2)
-        self.agente.stop()
-        self.fw.terminate()
-        try:
-            self.fw.wait(timeout=3)
-        except subprocess.TimeoutExpired:
-            self.fw.kill()
+        for a in self.agentes:
+            a.stop()
+        for fw in self.fws:
+            fw.terminate()
+            try:
+                fw.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                fw.kill()
 
 
-def voar(nome, sim, log=print, cancelar=None):
-    """Decola com o high-level commander, segue a trajetória com a malha externa a 50 Hz e pousa.
-    Devolve o registro: tempo, posição estimada (Kalman) e verdadeira, referência e comandos."""
-    import cflib.crtp
-    from cflib.crazyflie import Crazyflie
-    from cflib.crazyflie.log import LogConfig
+class CrazySim:
+    """O sitl_singleagent.sh do upstream, sem alteração: firmware cf2 + física MuJoCo + visualizador."""
 
+    def __init__(self, opcoes=(), log=print):
+        if not instalado():
+            raise RuntimeError("CrazySim não instalado: use o botão 'Instalar CrazySim' (ou instalar()).")
+        (SAIDA / "crazysim").mkdir(parents=True, exist_ok=True)
+        self.saida = open(SAIDA / "crazysim" / "sitl.log", "w")
+        # o script chama 'python3': o do .venv, que tem o mujoco
+        env = dict(os.environ, PATH=f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}")
+        cmd = ["bash", str(LANCADOR), "-m", MODELO_CF, *OPCOES, *opcoes]
+        log("$ " + " ".join(cmd[1:]))
+        self.proc = subprocess.Popen(cmd, cwd=FW, env=env, stdout=self.saida, stderr=subprocess.STDOUT,
+                                     start_new_session=True)
+        atexit.register(self.fechar)
+
+    def fechar(self):
+        if self.proc.poll() is None:
+            os.killpg(self.proc.pid, signal.SIGTERM)          # o trap do script derruba o cf2
+            try:
+                self.proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                os.killpg(self.proc.pid, signal.SIGKILL)
+        self.saida.close()
+
+
+class Ligacao:
+    """O drone i do simulador via cflib: estado estimado (Kalman) e envio de setpoints."""
+
+    def __init__(self, i=0, log=print):
+        import cflib.crtp
+        from cflib.crazyflie import Crazyflie
+        from cflib.crazyflie.log import LogConfig
+        cflib.crtp.init_drivers()
+        self.uri = f"udp://127.0.0.1:{URI_BASE + i}"
+        (SAIDA / "cflib_cache").mkdir(parents=True, exist_ok=True)
+        log(f"Conectando a {self.uri} ...")
+        cf = None
+        for tentativa in range(5):          # logo depois de ligar, o firmware às vezes não responde: tenta de novo
+            cf = Crazyflie(rw_cache=str(SAIDA / "cflib_cache"))
+            pronto = threading.Event()
+            cf.connected.add_callback(lambda _u: pronto.set())
+            cf.open_link(self.uri)
+            if pronto.wait(10):
+                break
+            log(f"   {self.uri}: sem resposta (tentativa {tentativa + 1} de 5)")
+            cf.close_link(); cf = None
+        if cf is None:
+            raise RuntimeError(f"{self.uri}: o firmware não respondeu ao cflib.")
+        self.cf = cf
+        cf.param.set_value("stabilizer.estimator", "2")      # Kalman
+        cf.param.set_value("stabilizer.controller", "1")     # PID do firmware
+        cf.param.set_value("commander.enHighLevel", "1")
+        self.estado, self.chegou, self.logs = {}, threading.Event(), []
+        for nome, vs in [("pos_vel", ["stateEstimate." + c for c in ("x", "y", "z", "vx", "vy", "vz")]),
+                         ("atitude", ["stateEstimate." + c for c in ("roll", "pitch", "yaw")])]:
+            lc = LogConfig(name=nome, period_in_ms=10)
+            for v in vs:
+                lc.add_variable(v, "float")
+            cf.log.add_config(lc)
+            lc.data_received_cb.add_callback(lambda _ts, dados, _l: (self.estado.update(dados), self.chegou.set()))
+            lc.start(); self.logs.append(lc)
+        if not self.chegou.wait(10):
+            self.fechar()
+            raise RuntimeError(f"{self.uri}: sem telemetria em 10 s.")
+
+    def medir(self):
+        e = self.estado
+        pos = np.array([e["stateEstimate.x"], e["stateEstimate.y"], e["stateEstimate.z"]])
+        vel = np.array([e["stateEstimate.vx"], e["stateEstimate.vy"], e["stateEstimate.vz"]])
+        return pos, vel, atitude_do_firmware(e["stateEstimate.roll"], e["stateEstimate.pitch"], e["stateEstimate.yaw"])
+
+    def fechar(self):
+        for lc in self.logs:
+            lc.stop()
+        self.cf.close_link()
+
+
+def voar(nome, log=print, cancelar=None):
+    """Sobe o CrazySim puro, decola com o high-level commander, manda a trajetória a 50 Hz como pontos
+    de posição ao controlador do firmware, pousa e fecha o simulador. Devolve o registro: tempo,
+    posição estimada (Kalman) e referência."""
     cfg = TESTES[nome]
     dt = 1 / F_CTRL
     t, p = trajetoria(cfg["traj"], dt, cfg.get("dur", 6.0))
-    x_ref, u_ref = referencia(t, p, 1 if cfg["traj"] == "degrau" else 3)
-    externa = MalhaExterna(dlqr(dt), dt)
-    if not sim.conectado.wait(15):
-        raise RuntimeError("O firmware não conectou ao simulador em 15 s.")
-
-    cflib.crtp.init_drivers()
-    (SAIDA / "cflib_cache").mkdir(parents=True, exist_ok=True)
-    log(f"Conectando a {URI} ...")
-    cf = None
-    for tentativa in range(5):          # logo depois de ligar, o firmware às vezes não responde: tenta de novo
-        cf = Crazyflie(rw_cache=str(SAIDA / "cflib_cache"))
-        pronto = threading.Event()
-        cf.connected.add_callback(lambda _uri: pronto.set())
-        cf.open_link(URI)
-        if pronto.wait(10):
-            break
-        log(f"   o firmware não respondeu (tentativa {tentativa + 1} de 5); tentando de novo ...")
-        cf.close_link(); cf = None
-    if cf is None:
-        raise RuntimeError("O firmware não respondeu ao cflib.")
+    sim = CrazySim(cfg.get("opcoes", ()), log)
     try:
-        cf.param.set_value("stabilizer.estimator", "2")      # Kalman
-        cf.param.set_value("stabilizer.controller", "1")     # PID (usamos as malhas de atitude e taxa)
-        cf.param.set_value("commander.enHighLevel", "1")
-        estado, chegou = {}, threading.Event()
-        logs = []
-        for nome_bloco, variaveis in [("pos_vel", ["stateEstimate.x", "stateEstimate.y", "stateEstimate.z",
-                                                   "stateEstimate.vx", "stateEstimate.vy", "stateEstimate.vz"]),
-                                      ("atitude", ["stateEstimate.roll", "stateEstimate.pitch", "stateEstimate.yaw"])]:
-            lc = LogConfig(name=nome_bloco, period_in_ms=10)
-            for v in variaveis:
-                lc.add_variable(v, "float")
-            cf.log.add_config(lc)
-            lc.data_received_cb.add_callback(lambda _ts, dados, _log: (estado.update(dados), chegou.set()))
-            lc.start(); logs.append(lc)
-        if not chegou.wait(10.0):
-            raise RuntimeError("O simulador não mandou dados em 10 s.")
-        time.sleep(1.0)
-
-        def medir():
-            e = estado
-            pos = np.array([e["stateEstimate.x"], e["stateEstimate.y"], e["stateEstimate.z"]])
-            vel = np.array([e["stateEstimate.vx"], e["stateEstimate.vy"], e["stateEstimate.vz"]])
-            return pos, vel, atitude_do_firmware(e["stateEstimate.roll"], e["stateEstimate.pitch"], e["stateEstimate.yaw"])
-
-        hl = cf.high_level_commander
-        reg, tp = [], None
-        try:
-            cf.commander.send_setpoint(0, 0, 0, 0)            # destrava o setpoint roll/pitch/empuxo
-            cf.commander.send_notify_setpoint_stop()
-            cf.supervisor.send_arming_request(True)
-            time.sleep(1.0)
-            log(f"Decolando para {ALTURA} m (high-level commander) ...")
-            hl.takeoff(ALTURA, 4.0)
-            time.sleep(6.0)
-            origem = medir()[0] - [0.0, 0.0, ALTURA]          # a trajetória é relativa a este ponto
-            origem_real = sim.pose()[1] - [0.0, 0.0, ALTURA]
-            log(f"Em hover. Passando o comando para o LQR ({F_CTRL:.0f} Hz) ...")
-            inicio = time.time()
-            for k in range(len(t)):
-                if cancelar is not None and cancelar.is_set():
-                    log("   Interrompido."); break
-                if "pert" in cfg and tp is None and t[k] >= cfg["atraso"]:
-                    sim.perturbar(cfg["pert"]); tp = t[k]
-                pos, vel, (phi_m, theta_m, psi_m) = medir()
-                pos = pos - origem
-                real = sim.pose()[1] - origem_real
-                erro = np.linalg.norm(pos - x_ref[k, 0:3])
-                if erro > 1.0 or max(abs(phi_m), abs(theta_m)) > np.radians(40) or pos[2] < 0.15:
-                    log(f"   ABORTADO em t = {t[k]:.2f} s: erro {erro:.2f} m, inclinação "
-                        f"{np.degrees(max(abs(phi_m), abs(theta_m))):.0f}°, altura {pos[2]:.2f} m.")
-                    break
-                phi, theta, u1 = externa.comando(pos.copy(), vel.copy(), psi_m, x_ref[k], u_ref[k])
-                cf.commander.send_setpoint(*setpoint_para_firmware(phi, theta, u1))
-                reg.append([t[k], *pos, *vel, phi_m, theta_m, psi_m, phi, theta, u1, *x_ref[k, 0:3], *real])
-                time.sleep(max(0.0, inicio + (k + 1) * dt - time.time()))
-        finally:
-            log("Devolvendo o comando ao high-level commander e pousando ...")
-            cf.commander.send_notify_setpoint_stop()
-            hl.land(0.0, 3.0)
-            time.sleep(3.5)
-            hl.stop()
-            for lc in logs:
-                lc.stop()
+        reg = _voar(sim, t, p, dt, log, cancelar)
     finally:
-        cf.close_link()
+        sim.fechar()
 
     reg = np.array(reg)
-    cab = ["t", "x", "y", "z", "vx", "vy", "vz", "phi", "theta", "psi", "phi_cmd", "theta_cmd", "u1_cmd",
-           "x_ref", "y_ref", "z_ref", "x_real", "y_real", "z_real"]
-    (SAIDA / "crazysim").mkdir(parents=True, exist_ok=True)
+    cab = ["t", "x", "y", "z", "vx", "vy", "vz", "phi", "theta", "psi", "x_ref", "y_ref", "z_ref"]
     arquivo = SAIDA / "crazysim" / f"{nome}_{time.strftime('%Y%m%d_%H%M%S')}.csv"
     with open(arquivo, "w", newline="") as f:
         csv.writer(f).writerows([cab, *reg])
     log(f"Registro do voo: {arquivo}")
     X = np.zeros((len(reg), 12)); X[:, 0:9] = reg[:, 1:10]
-    return dict(nome=nome, t=reg[:, 0], X=X, est=reg[:, 1:4], ref=reg[:, 13:16], real=reg[:, 16:19],
-                cmd=reg[:, 10:13], tp=tp, x_ref=x_ref[:len(reg)])
+    x_ref = np.zeros((len(reg), 12)); x_ref[:, 0:3] = reg[:, 10:13]
+    return dict(nome=nome, t=reg[:, 0], X=X, est=reg[:, 1:4], ref=reg[:, 10:13], x_ref=x_ref)
 
 
-def metricas(v, limiar=0.03):
-    """Erro com a posição verdadeira; depois da perturbação, o tempo até voltar a menos de 3 cm."""
-    e = np.linalg.norm(v["real"] - v["ref"], axis=1)
-    m = dict(rms=np.sqrt(np.mean(e**2)) * 100, max=e.max() * 100, regime=np.mean(e[v["t"] > v["t"][-1] - 2]) * 100)
-    if v["tp"] is not None:
-        apos = v["t"] >= v["tp"]
-        fora = np.nonzero((e > limiar) & apos)[0]
-        m["t_rec"] = (v["t"][fora[-1]] - v["tp"]) if len(fora) else 0.0
-        m["recuperou"] = bool(len(fora) == 0 or v["t"][fora[-1]] < v["t"][-1] - 0.5)
-    return m
+def _voar(sim, t, p, dt, log, cancelar):
+    lig = Ligacao(0, log)
+    cf, medir = lig.cf, lig.medir
+    hl = cf.high_level_commander
+    reg = []
+    try:
+        time.sleep(1.0)
+        cf.supervisor.send_arming_request(True)
+        time.sleep(1.0)
+        log(f"Decolando para {ALTURA} m (high-level commander) ...")
+        hl.takeoff(ALTURA, 4.0)
+        time.sleep(6.0)
+        origem = medir()[0] - [0.0, 0.0, ALTURA]          # a trajetória é relativa a este ponto
+        log(f"Em hover. Seguindo a trajetória (pontos de posição a {F_CTRL:.0f} Hz, PID do firmware) ...")
+        inicio = time.time()
+        for k in range(len(t)):
+            if cancelar is not None and cancelar.is_set():
+                log("   Interrompido."); break
+            if sim.proc.poll() is not None:
+                raise RuntimeError("O CrazySim fechou no meio do voo (veja out/crazysim/sitl.log).")
+            pos, vel, atitude = medir()
+            cf.commander.send_position_setpoint(*(origem + p[k]), 0.0)
+            reg.append([t[k], *(pos - origem), *vel, *atitude, *p[k]])
+            time.sleep(max(0.0, inicio + (k + 1) * dt - time.time()))
+    finally:
+        log("Pousando (high-level commander) ...")
+        cf.commander.send_notify_setpoint_stop()
+        hl.land(0.0, 3.0)
+        time.sleep(3.5)
+        hl.stop()
+        lig.fechar()
+    return reg
+
+
+def metricas(v):
+    """Erro da posição estimada (Kalman) em relação à referência, como no voo real."""
+    e = np.linalg.norm(v["est"] - v["ref"], axis=1)
+    return dict(rms=np.sqrt(np.mean(e**2)) * 100, max=e.max() * 100, regime=np.mean(e[v["t"] > v["t"][-1] - 2]) * 100)
 
 
 def resumo(v):
     m = metricas(v)
-    volta = "" if "t_rec" not in m else (f" | volta a < 3 cm em {m['t_rec']:.1f} s" if m["recuperou"] else " | não volta")
-    return f"   {TESTES[v['nome']]['titulo']}: erro RMS {m['rms']:.1f} cm | máximo {m['max']:.1f} cm | regime {m['regime']:.1f} cm{volta}"
+    return f"   {TESTES[v['nome']]['titulo']}: erro RMS {m['rms']:.1f} cm | máximo {m['max']:.1f} cm | regime {m['regime']:.1f} cm"
 
 
 def figura_perturbacoes(fig, voos):
-    """Desvio verdadeiro e estimado no eixo perturbado, e o comando correspondente (uma linha por teste)."""
-    ax = fig.subplots(len(voos), 2, squeeze=False)
-    for k, v in enumerate(voos):
+    """Desvio estimado no eixo perturbado (uma linha por teste)."""
+    ax = fig.subplots(len(voos), 1, squeeze=False)[:, 0]
+    for a, v in zip(ax, voos):
         cfg = TESTES[v["nome"]]
         eixo = cfg.get("eixo", 0); n = "xyz"[eixo]
-        a, b = ax[k]
-        a.plot(v["t"], (v["real"][:, eixo] - v["ref"][:, eixo]) * 100, color="#eb6834", lw=2, label=f"{n} real − referência")
-        a.plot(v["t"], (v["est"][:, eixo] - v["ref"][:, eixo]) * 100, color="#2a78d6", lw=1.2, ls="--",
-               label=f"{n} estimado (Kalman)")
+        a.plot(v["t"], (v["est"][:, eixo] - v["ref"][:, eixo]) * 100, color="#2a78d6", lw=1.6,
+               label=f"{n} estimado (Kalman) − referência")
         a.set_ylabel("desvio [cm]"); a.set_title(cfg["titulo"], fontsize=11, loc="left")
-        if eixo == 2:
-            b.plot(v["t"], v["cmd"][:, 2], color="#6250d6", lw=1.6, label="u1 comandado")
-            b.axhline(9.81, color="#888780", lw=1, ls=":"); b.set_ylabel("u1 [m/s²]")
-        else:
-            b.plot(v["t"], np.degrees(v["cmd"][:, 1 if eixo == 0 else 0]), color="#6250d6", lw=1.6,
-                   label=("θ" if eixo == 0 else "φ") + " comandado")
-            b.set_ylabel("ângulo [°]")
-        for c in (a, b):
-            if v["tp"] is not None:
-                c.axvline(v["tp"], color="#e34948", lw=1, ls=":")
-            c.grid(alpha=0.3); c.legend(fontsize=8, loc="upper right")
-    ax[-1, 0].set_xlabel("t [s]"); ax[-1, 1].set_xlabel("t [s]")
-    fig.suptitle("Resposta do LQR em cascata a perturbações no CrazySim (linha vermelha: início da perturbação)")
+        a.grid(alpha=0.3); a.legend(fontsize=8, loc="upper right")
+    ax[-1].set_xlabel("t [s]")
+    fig.suptitle("Controlador do firmware sob perturbações no CrazySim (opções do sitl_singleagent.sh)")

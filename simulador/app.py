@@ -18,8 +18,8 @@ from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QGroupBox, QHBoxLayout, QLabel, QMainWindow,
                                QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
-from . import analises, crazysim, firmware, planta_mujoco
-from .modelo import FIGURAS, trajetoria
+from . import analises, crazysim, malha_externa, planta_mujoco
+from .modelo import FIGURAS
 
 LARGURA, ALTURA_VISTA = 640, 480
 matplotlib.rcParams.update({"font.size": 8, "axes.titlesize": 9, "figure.titlesize": 10, "legend.fontsize": 7})
@@ -145,12 +145,9 @@ class Janela(QMainWindow):
         grupo("MuJoCo (corpo rígido completo)",
               [(cfg["titulo"], (lambda _=False, n=n: self.mujoco([n]))) for n, cfg in planta_mujoco.MALHA_FECHADA.items()]
               + [("Degraus nos motores (malha aberta)", lambda: self.mujoco(list(planta_mujoco.MOTORES)))])
-        grupo("Firmware emulado (malha externa a 50 Hz)",
-              [(f"Modelo × emulado: {n}", (lambda _=False, n=n: self.emulado(n)))
-               for n in ["hover", "degrau", "circulo", "oito", "waypoints"]])
         grupo("CrazySim (firmware real)",
               [(cfg["titulo"], (lambda _=False, n=n: self.crazysim([n]))) for n, cfg in crazysim.TESTES.items()]
-              + [("As 4 perturbações (figura do documento)", lambda: self.crazysim(crazysim.PERTURBACOES)),
+              + [("As perturbações (figura do documento)", lambda: self.crazysim(crazysim.PERTURBACOES)),
                  ("Instalar / compilar o CrazySim", self.instalar)])
         col.addStretch()
         rolagem = QScrollArea(); rolagem.setWidget(botoes); rolagem.setWidgetResizable(True); rolagem.setMinimumWidth(360)
@@ -237,16 +234,6 @@ class Janela(QMainWindow):
             self.s.figura.emit(fig, arquivo)
         self._em_thread(tarefa)
 
-    def emulado(self, nome):
-        self._log(f"\n== Modelo × firmware emulado: {nome} ==")
-
-        def tarefa():
-            resultados, x_ref = firmware.comparar(nome, log=self.s.log.emit)
-            fig = Figure(figsize=(14, 4))
-            firmware.figura_comparacao(fig, nome, resultados, x_ref)
-            self.s.figura.emit(fig, f"lqr_{nome}.png" if nome == "oito" else None)
-        self._em_thread(tarefa)
-
     # ------------------------------------------------------------------ MuJoCo
     def mujoco(self, nomes):
         self._ocupado(True)
@@ -301,28 +288,21 @@ class Janela(QMainWindow):
                     break
                 cfg = crazysim.TESTES[nome]
                 self.s.log.emit(f"\n== CrazySim: {cfg['titulo']} ==")
-                sim = crazysim.Simulador(massa=cfg.get("massa"), log=self.s.log.emit)
-                try:
-                    self.s.modelo.emit(sim.m, sim.agente._body_id, trajetoria(cfg["traj"], 0.04, cfg.get("dur", 6))[1], "crazysim")
-                    self.fonte = lambda: sim.pose()[0]
-                    v = crazysim.voar(nome, sim, log=self.s.log.emit, cancelar=self.cancelar)
-                finally:
-                    self.fonte = None
-                    sim.fechar()
+                v = crazysim.voar(nome, log=self.s.log.emit, cancelar=self.cancelar)   # a cena aparece no visualizador do CrazySim
                 self.voos[nome] = v; voos.append(v)
                 self.s.log.emit(crazysim.resumo(v))
             if not voos:
                 return
-            if len(voos) > 1 or "pert" in crazysim.TESTES[voos[0]["nome"]] or voos[0]["nome"] == "massa":
+            if len(voos) > 1 or voos[0]["nome"] in crazysim.PERTURBACOES:
                 fig = Figure(figsize=(13, 3.0 * len(voos)))
                 crazysim.figura_perturbacoes(fig, voos)
                 self.s.figura.emit(fig, "crazysim_perturbacoes.png" if nomes == crazysim.PERTURBACOES else None)
             else:
                 v = voos[0]
-                resultados, x_ref = firmware.comparar(crazysim.TESTES[v["nome"]]["traj"], log=self.s.log.emit,
-                                                      voo_crazysim=(v["t"], v["X"], v["x_ref"]))
+                resultados, x_ref = malha_externa.comparar(crazysim.TESTES[v["nome"]]["traj"], (v["t"], v["X"], v["x_ref"]),
+                                                           log=self.s.log.emit)
                 fig = Figure(figsize=(14, 4))
-                firmware.figura_comparacao(fig, v["nome"], resultados, x_ref)
+                malha_externa.figura_comparacao(fig, v["nome"], resultados, x_ref)
                 self.s.figura.emit(fig, "crazysim_oito.png" if v["nome"] == "oito" else None)
         self._em_thread(tarefa)
 

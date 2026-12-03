@@ -1,33 +1,34 @@
-# Controle: state-space control for the Crazyflie, with the pneumatic levitator as study bench
+# Controle: state-space control for the Crazyflie, levitator as study bench
 
-Internship project (IFMA / LCP-UFMA). The workflow is **daily reports → article**.
+Internship project (IFMA / LCP-UFMA). Workflow: **daily reports → article**.
 
-**The repository is governed by `documentos/trajetoria`** (trajectory control of the Crazyflie micro-UAV). Code that this document does not use does not stay in the repository. The exceptions are `relatorios/` and `caderno/`, which are kept whole.
+**`documentos/trajetoria` governs the repository** (trajectory control of the Crazyflie). Code it does not use leaves the repository, except `relatorios/`, `caderno/`, `levitador/` and `MEIA/` (kept by Rynalde's decision, 2026-11-25).
 
 ## Scope
 
-- **Official work:** the signed internship plan. Cooperative formation control with Crazyflie 2.X and the Lighthouse system at LCP/UFMA, 2026-10-22 to 2026-12-18.
-- **Core of the current fortnight (due 2026-11-20):** the supervisor's handwritten sheet.
-  1. State-space control: pole placement, DLQT, on-line DLQT, applied to the levitator and to the drone.
-  2. Nonlinear model of the drone, to evaluate controller designs.
+- **Official work:** the signed internship plan. Cooperative formation control with Crazyflie 2.X and Lighthouse at LCP/UFMA, 2026-10-22 to 2026-12-18.
+- **Core of the fortnight (due 2026-11-20):** the supervisor's handwritten sheet.
+  1. State-space control: pole placement, DLQT, on-line DLQT, on the levitator and the drone.
+  2. Nonlinear model of the drone, to evaluate controllers.
   3. Linear model of the drone, for the DLQT design.
   4. Courses: Digital Control, Nonlinear Systems, PDA-CM.
-- **Study material only:** the pneumatic levitator and its Phase 1 to 3 documents. The levitator is the bench where each method is rehearsed before the drone. Fixing the Phase documents and PID tuning are not deliverables.
-- **Acronyms (all control theory):** DLQR = Discrete Linear Quadratic Regulator. DLQT = Discrete Linear Quadratic Tracker. On-line = the controller is computed during operation. PDA = Programação Dinâmica Aproximada (approximate dynamic programming). The "CM" in PDA-CM is not confirmed.
-- Tie every piece of work to an item of the sheet, and keep the documentation free of anything outside this scope.
+- **Study material only:** the pneumatic levitator and its Phase 1 to 3 documents (bench to rehearse each method before the drone). Fixing those documents and PID tuning are not deliverables.
+- **Acronyms:** DLQR/DLQT = Discrete Linear Quadratic Regulator/Tracker. On-line = controller computed during operation. PDA = Programação Dinâmica Aproximada. The "CM" in PDA-CM is not confirmed.
+- Tie every piece of work to an item of the sheet; keep out-of-scope material out of the documentation.
 
 | Path | What it is |
 |---|---|
-| `relatorios/` | Knowledge bundle in Open Knowledge Format (OKF) v0.2. Daily reports and the indexes. |
-| `artigo/` | The LaTeX article. Written only from reports. Does not exist until the first report is `stable`. |
-| `caderno/` | Next.js study notebook. It has its own `caderno/AGENTS.md`; read it before touching code there. |
+| `relatorios/` | Knowledge bundle, Open Knowledge Format (OKF) v0.2: daily reports, indexes, flight data (`dados/`). |
+| `artigo/` | LaTeX article, written only from `stable` reports. Absent until the first one. |
+| `caderno/` | Next.js study notebook. Read `caderno/AGENTS.md` before touching it. |
 | `PLANO_Q2_Levitador_Crazyflie.md`, `TODO_caderno.md` | Planning documents. Reference only. |
-| `documentos/trajetoria/` | The governing LaTeX document, with its compiled PDF: trajectory tracking, discretization, MuJoCo, firmware and CrazySim (Bitcraze frame). |
-| `simulador/` | All the code of the document, as modules with a GUI (`uv run python -m simulador`): `modelo.py`, `analises.py` (phases 1 to 6), `planta_mujoco.py` (MuJoCo tests, Menagerie model in `modelos/`), `firmware.py` (outer loop, emulated firmware), `crazysim.py` (CrazySim used as a library, no patches), `app.py`. Document figures are saved straight to `documentos/trajetoria/figures/`; flight logs go to `out/` (ignored). |
-| `voo/` | Real Crazyflie flight with Lighthouse (`uv run python -m voo verificar \| hover`): pre-flight and hand-held sign checks, hover at 0.5 m with the outer loop from `simulador/firmware.py`, safety envelope and landing. See `voo/README.md`. Logs go to `out/voo_real/`. |
-| `prompts/` | Specification for a coding agent (LQI, mixer, validation). |
+| `documentos/trajetoria/` | The governing LaTeX document and its PDF. |
+| `simulador/` | All the document's code (`uv run python -m simulador`, GUI). `modelo.py`: parameters (mass, KF, mixer), model, LQR, trajectories; `analises.py`: phases 1 to 6; `planta_mujoco.py`: MuJoCo tests (Menagerie model in `modelos/`); `malha_externa.py`: outer loop, unit conversions for the cflib setpoint; `crazysim.py`: CrazySim as a library, `Simulador` for N drones and `Ligacao` (cflib); `app.py`: GUI. Figures go to `documentos/trajetoria/figures/`, flight logs to `out/` (ignored). |
+| `estagio/` | Code of the signed internship plan, CrazySim only: takeoff to 0.5 m, hover, land (`uv run python -m estagio [--altura 0.5] [--tempo 5]`). Uses `simulador.crazysim`. Real-flight code (Lighthouse, pre-flight) is `voo/` in commit `bcf5acb`. |
+| `levitador/` | Bench data of 2026-11-10 (`dados/`), PID firmware (`firmware/`), plot script (`uv run levitador/plot_levitador_serial.py --arquivo <csv>`), `verificacao_levitador.py`, digital twin `gemeo/` (Rust, GPUI, MuJoCo via C shim on the `.venv` libmujoco; `cargo run --release --manifest-path levitador/gemeo/Cargo.toml [log.csv]`). Twin code: `logica.rs` state, `interface.rs` widgets, `vistas.rs` the Simulação / Arduino / Arquivo views, `cena.rs` drawing. |
+| `MEIA/` | Outside the internship. MEIA (ISEP) dissertation: capability-aware multi-agent negotiation (CBAA, CA-CBAA) over `simulador.crazysim`. `MEIA/PROMPT.md` is the master prompt. |
 
-Files removed in the 2026-11-23 reorganization (levitator scripts and bench data, the old item 1 and 2 scripts, the original CrazySim logs) are on the `backup-antes-da-limpeza-2026-11-23` branch. A report source that points at one of them links to that branch on GitHub. The modelling document, its script, the CrazySim Docker setup and the loose scripts (`scripts/`, `crazysim/`, `dados/`), replaced by `simulador/`, were removed the same day; they are in commit `1482a06` on `master`.
+Removed code: the 2026-11-23 cleanup is on branch `backup-antes-da-limpeza-2026-11-23`; the modelling document and pre-`simulador/` scripts are in commit `1482a06`. A report source pointing at removed code links there on GitHub.
 
 ## OKF bundle (`relatorios/`)
 
@@ -35,23 +36,16 @@ Spec: <https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/main/SP
 
 ```
 relatorios/
-  index.md                    root index, carries okf_version
-  log.md                      update log, newest first
-  diario/
-    index.md                  index of daily reports
-    AAAA-MM-DD.md             one report per working day
-  references/
-    index.md                  index of the per-type indexes
-    notebooks/index.md        notebook sections and narration scripts
-    plans/index.md            planning documents
-    scripts/index.md          verification scripts
+  index.md               root index, carries okf_version
+  log.md                 update log, newest first
+  diario/                index.md + AAAA-MM-DD.md, one report per working day
+  dados/                 flight data cited by reports (no code)
+  references/index.md    links the per-type indexes (notebooks, plans, scripts, datasets)
 ```
 
 ### Daily report
 
-File: `relatorios/diario/AAAA-MM-DD.md`. Body in Portuguese, with these four headings in this order: `# Feito`, `# Resultados`, `# Pendências e dúvidas`, `# Próximo dia`.
-
-Frontmatter:
+File `relatorios/diario/AAAA-MM-DD.md`. Body in Portuguese, headings in order: `# Feito`, `# Resultados`, `# Pendências e dúvidas`, `# Próximo dia`.
 
 ```yaml
 type: Relatório Diário
@@ -59,7 +53,7 @@ title: Relatório de DD/MM/AAAA
 description: <one sentence>
 tags: [<tag>, ...]
 status: draft
-date: AAAA-MM-DD                     # the day the report covers; never changes
+date: AAAA-MM-DD                     # day covered; never changes
 last_updated: AAAA-MM-DDTHH:MM:SSZ   # set on every edit
 generated: { by: <actor>, at: AAAA-MM-DDTHH:MM:SSZ }
 sources:
@@ -68,45 +62,42 @@ sources:
     title: <label>
 ```
 
-Rules:
-
-- Every claim taken from a source carries a footnote whose label is that source's `id` (`[^plano-q2]`), with the footnote definition at the end of the file.
-- `generated.by` uses the OKF actor convention: `<tool>/<model>` for an agent (`claude-code/claude-fable-5`, `agy/gemini-3.8-flash`), `human:rynalde` for Rynalde.
-- A report written by an agent starts `status: draft` with no `verified` key. Agents never add `verified` and never set `stable`. Only Rynalde does, after reading: `verified: { by: human:rynalde, at: ... }`.
-- If an agent changes the content of a `stable` report, it sets `status: draft` again and removes nothing from `verified`; Rynalde re-confirms.
+- Every claim from a source carries a footnote labelled with that source's `id` (`[^plano-q2]`), defined at the end of the file.
+- `generated.by`: `<tool>/<model>` for an agent (`claude-code/claude-fable-5`), `human:rynalde` for Rynalde.
+- Agents write `status: draft`, never add `verified`, never set `stable`. Only Rynalde does (`verified: { by: human:rynalde, at: ... }`).
+- An agent that changes a `stable` report sets `status: draft` again and removes nothing from `verified`.
 
 ### Dates
 
-- All timestamps are ISO 8601 in UTC (`2026-11-09T19:56:38Z`). Get the value with `date -u +%Y-%m-%dT%H:%M:%SZ`; do not guess it.
-- Concept files (anything that is not `index.md` or `log.md`): `date` and `last_updated` in the frontmatter. On every edit, set `last_updated` and `generated.at` to the same instant.
-- `index.md` and `log.md` have no frontmatter in OKF, so their dates go in the last line of the file: `_Created: AAAA-MM-DD · Last updated: AAAA-MM-DDTHH:MM:SSZ_`. Update the second value on every edit.
-- The root `relatorios/index.md` is the exception: it keeps `okf_version`, `date` and `last_updated` in its frontmatter.
+- ISO 8601 UTC, from `date -u +%Y-%m-%dT%H:%M:%SZ`; never guessed.
+- Concept files: `date` and `last_updated` in frontmatter; every edit sets `last_updated` and `generated.at` to the same instant.
+- `index.md` and `log.md` have no frontmatter; last line is `_Created: AAAA-MM-DD · Last updated: AAAA-MM-DDTHH:MM:SSZ_`, refreshed on every edit. Exception: root `relatorios/index.md` keeps `okf_version`, `date`, `last_updated` in frontmatter.
 
 ### Indexes
 
-- Indexes are written in English, one bullet per file: `* [Title](relative-path) - one-line description`.
-- There is one index per type of file. When you add a file of an existing type, add its bullet to that type's index. When you add a new type of file, create `relatorios/references/<type>/index.md` and link it from both `relatorios/index.md` and `relatorios/references/index.md`.
-- A new notebook section also needs its line in `caderno/content/cadernos.ts`; keep the index title equal to the section's heading.
+- English, one bullet per file: `* [Title](relative-path) - one-line description`.
+- One index per file type. New type: create `relatorios/references/<type>/index.md` and link it from `relatorios/index.md` and `relatorios/references/index.md`.
+- A new notebook section also needs its line in `caderno/content/cadernos.ts`, with the same title as the section heading.
 
 ### Checklist after writing or editing a report
 
 1. Frontmatter complete; `last_updated` and `generated.at` refreshed.
-2. Bullet added or updated in `relatorios/diario/index.md`, and that index's last-updated line refreshed.
-3. Entry added at the top of today's heading in `relatorios/log.md` (`* **Creation**: ...` or `* **Update**: ...`), and its last-updated line refreshed.
+2. Bullet in `relatorios/diario/index.md`; its last-updated line refreshed.
+3. Entry at the top of today's heading in `relatorios/log.md` (`* **Creation**: ...` or `* **Update**: ...`); its last-updated line refreshed.
 4. Every footnote label matches a `sources[].id`.
 
 ## Article (`artigo/`)
 
-- LaTeX, main file `artigo/main.tex`, compiled with `latexmk -pdf`.
-- Use only content from reports whose `status` is `stable`. If the needed report is still `draft`, stop and say so.
-- In Claude Code Desktop, `/latex artigo/main.tex` shows the PDF in a pane beside the chat.
+- LaTeX, `artigo/main.tex`, `latexmk -pdf`. In Claude Code Desktop, `/latex artigo/main.tex` shows the PDF beside the chat.
+- Only content from `stable` reports. If the needed report is `draft`, stop and say so.
 
 ## Numbers
 
-- A numerical value enters a report or the article only after it is recomputed with code in `simulador/` (or a script indexed in `relatorios/references/scripts/`).
-- A parameter that was not measured on the bench is labelled as a course example value, never as data. `K = 1` and `τ = 1 s` are example values.
+- A value enters a report or the article only after code in `simulador/` (or a script indexed in `relatorios/references/scripts/`) recomputes it.
+- A parameter not measured on the bench is a course example value, never data (`K = 1`, `τ = 1 s`).
 
 ## Do not
 
-- Do not delete or move `caderno/`, the plan or the backlog; reports cite them as sources.
-- Do not write LaTeX build files into the project; use `-outdir` outside it.
+- Delete or move `caderno/`, the plan or the backlog; reports cite them.
+- Write LaTeX build files into the project; use `-outdir` outside it.
+- Duplicate drone constants or the CrazySim loop: import them from `simulador/`.

@@ -14,18 +14,11 @@ from pathlib import Path
 import numpy as np
 import mujoco
 
-from .modelo import G, M, KF, U1_MAX, omega, circulo, oito, waypoints, ponto, referencia, dlqr, simular, erro_pos
+from .modelo import G, M, KF, MIXER, U1_MAX, omega, circulo, oito, waypoints, ponto, referencia, dlqr, simular, erro_pos
 
 MODELO = Path(__file__).resolve().parent / "modelos" / "bitcraze_crazyflie_2" / "scene.xml"
 DT = 0.002                       # s, passo do MuJoCo = período do controlador (500 Hz)
 TAU_XY, TAU_Z = 0.0094, 0.004    # N·m, limites de torque
-D_BRACO = 0.046 / np.sqrt(2)     # m, projeção do braço em x e em y (configuração em X)
-KAPPA = 0.0069929                # m, razão torque de reação / empuxo (THRUST2TORQUE do firmware)
-# Alocação do Crazyflie: M1 frente-direita, M2 trás-direita, M3 trás-esquerda, M4 frente-esquerda.
-MIXER = np.array([[1, 1, 1, 1],
-                  [-D_BRACO, -D_BRACO, D_BRACO, D_BRACO],     # τx = Σ y_i F_i
-                  [-D_BRACO, D_BRACO, D_BRACO, -D_BRACO],     # τy = −Σ x_i F_i
-                  [-KAPPA, KAPPA, -KAPPA, KAPPA]])            # τz: reação dos rotores
 W_HOVER = float(omega(G))        # rad/s, ≈ 1863
 T_ANTES, T_DEPOIS = 0.5, 2.0     # s antes e depois do degrau nos motores
 

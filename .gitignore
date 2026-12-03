@@ -28,3 +28,10 @@ out/
 
 # Registros de voo guardados nos relatórios (os .log também são dados)
 !relatorios/dados/**/*.log
+
+# Locais (caches, ferramentas de agente, worktrees)
+cache/
+.serena/
+.delta/
+.ruff_cache/
+levitador/gemeo/target/

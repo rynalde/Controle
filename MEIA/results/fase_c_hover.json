@@ -1,0 +1,45 @@
+{
+ "cenario": "hover",
+ "arquivo": "/home/rynalde/Documents/Github/Controle/out/meia/fase_c_hover_20261125_172808.csv",
+ "atribuicao_final": {
+  "A1": "F1",
+  "A2": "F2",
+  "A3": "F3"
+ },
+ "eventos": [
+  {
+   "t": null,
+   "motivo": "inicial",
+   "depois": {
+    "A1": "F1",
+    "A2": "F2",
+    "A3": "F3"
+   },
+   "estado": "completa",
+   "rondas": 4,
+   "mensagens": 24
+  }
+ ],
+ "abortado": null,
+ "duracao": 9.98,
+ "R": 1.0,
+ "t_recuperacao_s": null,
+ "erro_rms_cm": {
+  "A1": 2.2521423127744766,
+  "A2": 2.7086620188534583,
+  "A3": 2.449212408953515
+ },
+ "erro_max_cm": {
+  "A1": 7.658857420333895,
+  "A2": 7.680966350393328,
+  "A3": 7.655462089420391
+ },
+ "distancia_min_m": 0.9957509440008073,
+ "atraso_max_fisica_s": 0.0059928080008830875,
+ "q_hat_voo": {
+  "A1": 13.792475614048994,
+  "A2": 13.785502983784996,
+  "A3": 13.801299622381107
+ },
+ "tolerancia_m": 0.1
+}

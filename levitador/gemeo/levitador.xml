@@ -1,0 +1,12 @@
+<!-- Levitador pneumático: bola de 7 cm num tubo de 50 cm (firmware/levitador_pid/src/main.cpp).
+     qpos[0] = altura da BASE da bola acima do fundo [m]; o topo do tubo limita em 0,43 m.
+     Massa 3 g: mg = 0,0294 N de verificacao_levitador.py (valor de curso, não medido). -->
+<mujoco model="levitador">
+  <option timestep="0.002" gravity="0 0 -9.81"/>
+  <worldbody>
+    <body name="bola" pos="0 0 0.035">
+      <joint name="z" type="slide" axis="0 0 1" limited="true" range="0 0.43" damping="0"/>
+      <geom type="sphere" size="0.035" mass="0.003" contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+</mujoco>

@@ -4,7 +4,7 @@
  *   2. acrescente uma linha em `sections`, na ordem em que deve aparecer.
  * `id` vira a âncora (#id) e precisa ser igual ao id da <section> no arquivo.
  */
-export type Section = { id: string; num: string; title: string; file: string };
+type Section = { id: string; num: string; title: string; file: string };
 
 export type Caderno = {
   slug: string;

@@ -10,7 +10,7 @@ dependencies = [
     "matplotlib",
     "mujoco==4.0.1",
     "pyside6",
-    "cflib==0.1.34",   # voo no CrazySim e no drone real (voo/)
+    "cflib==0.1.34",   # voo no CrazySim e no drone real (estagio/)
     "cmake",           # compilação do firmware de simulação (só na instalação do CrazySim)
 ]
 

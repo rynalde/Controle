@@ -1,7 +1,7 @@
 """uv run python -m simulador              interface gráfica
 uv run python -m simulador figuras      refaz as figuras do documento que não dependem do CrazySim
 uv run python -m simulador mujoco       roda os ensaios do MuJoCo e imprime o resumo
-uv run python -m simulador crazysim [teste ...]   voos no CrazySim sem a interface (padrão: as 4 perturbações)
+uv run python -m simulador crazysim [teste ...]   voos no CrazySim sem a interface (padrão: as perturbações)
 """
 import os
 import sys
@@ -11,7 +11,7 @@ os.environ.setdefault("MUJOCO_GL", "egl")      # renderização do MuJoCo fora d
 
 def figuras():
     from matplotlib.figure import Figure
-    from . import analises, firmware, planta_mujoco
+    from . import analises, planta_mujoco
     from .modelo import FIGURAS
     for nome, (titulo, fn, arquivo, tamanho) in analises.ANALISES.items():
         print(f"\n== {titulo} ==")
@@ -22,10 +22,6 @@ def figuras():
     fig = Figure(figsize=(14, 3.6), layout="tight")
     planta_mujoco.figura_motores(fig, [planta_mujoco.Ensaio(n).rodar() for n in planta_mujoco.MOTORES])
     fig.savefig(FIGURAS / "mujoco_degrau_motores.png", dpi=130)
-    print("\n== Modelo × firmware emulado: oito ==")
-    resultados, x_ref = firmware.comparar("oito")
-    fig = Figure(figsize=(14, 4), layout="tight"); firmware.figura_comparacao(fig, "oito", resultados, x_ref)
-    fig.savefig(FIGURAS / "lqr_oito.png", dpi=130)
 
 
 def mujoco():
@@ -45,11 +41,7 @@ def voos(nomes):
     resultado = []
     for nome in nomes or crazysim.PERTURBACOES:
         print(f"\n== CrazySim: {crazysim.TESTES[nome]['titulo']} ==")
-        sim = crazysim.Simulador(massa=crazysim.TESTES[nome].get("massa"))
-        try:
-            v = crazysim.voar(nome, sim)
-        finally:
-            sim.fechar()
+        v = crazysim.voar(nome)
         print(crazysim.resumo(v)); resultado.append(v)
     fig = Figure(figsize=(13, 3.0 * len(resultado)), layout="tight")
     crazysim.figura_perturbacoes(fig, resultado)

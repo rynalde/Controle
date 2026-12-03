@@ -1,0 +1,103 @@
+{
+ "cenario": "fisica",
+ "arquivo": "/home/rynalde/Documents/Github/Controle/out/meia/fase_c_fisica_20261125_175124.csv",
+ "exigencias": {
+  "F1": 13.21083928501489,
+  "F2": 11.62415329214868,
+  "F3": 9.81
+ },
+ "atribuicao_final": {
+  "A1": "F3",
+  "A2": "F2",
+  "A3": "F1"
+ },
+ "eventos": [
+  {
+   "t": null,
+   "motivo": "inicial",
+   "depois": {
+    "A1": "F1",
+    "A2": "F2",
+    "A3": "F3"
+   },
+   "estado": "completa",
+   "rondas": 4,
+   "mensagens": 24
+  },
+  {
+   "t": 5.0,
+   "motivo": "inviabilidade",
+   "antes": {
+    "A1": "F1",
+    "A2": "F2",
+    "A3": "F3"
+   },
+   "depois": {
+    "A1": "F3",
+    "A2": "F2",
+    "A3": "F1"
+   },
+   "estado": "completa",
+   "rondas": 5,
+   "mensagens": 30,
+   "latencia_s": 0.00017819499771576375,
+   "separacao_prevista_m": 0.6070571550021996,
+   "plano": {
+    "A1": {
+     "q_req": 10.095029369393039,
+     "q_lim": 10.720936191218984,
+     "z_min": 0.9857126846909523,
+     "t_seg": 2.5,
+     "queda_minima": 0.4334991946182695,
+     "exequivel": true
+    },
+    "A3": {
+     "q_req": 10.09948699348887,
+     "q_lim": 13.476170239023729,
+     "z_min": 1.0,
+     "t_seg": 2.5,
+     "queda_minima": 0.0,
+     "exequivel": true
+    }
+   },
+   "executado": true
+  }
+ ],
+ "abortado": null,
+ "duracao": 19.98,
+ "R": 0.656,
+ "t_recuperacao_s": 10.32,
+ "saturacao_pwm": {
+  "A1": 0.14,
+  "A2": 0.0,
+  "A3": 0.049
+ },
+ "erro_rms_cm": {
+  "A1": 15.366765846083085,
+  "A2": 2.9831929829758805,
+  "A3": 4.008998008130306
+ },
+ "erro_max_cm": {
+  "A1": 63.23818549226908,
+  "A2": 7.662292050986749,
+  "A3": 10.216466588108332
+ },
+ "distancia_min_m": 0.6164105591459824,
+ "atraso_max_fisica_s": 0.008517652997397818,
+ "q_hat_antes": {
+  "A1": 14.77320890528832,
+  "A2": 13.573748625367767,
+  "A3": 13.856810758246443
+ },
+ "q_hat_depois": {
+  "A1": 11.023064718740276,
+  "A2": 14.01856203184488,
+  "A3": 13.918811279649342
+ },
+ "q_real_final": {
+  "A1": 11.020936191218984,
+  "A2": 13.77617023902373,
+  "A3": 13.77617023902373
+ },
+ "tolerancia_m": 0.1
+}

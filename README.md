@@ -24,7 +24,7 @@ A interface tem os botões dos testes à esquerda, a cena do MuJoCo no centro (a
 | `modelo.py` | Parâmetros, modelo não linear, matrizes A e B, LQR e dlqr, trajetórias, planicidade diferencial e o simulador em Python. |
 | `analises.py` | As fases 1 a 6 do documento, cada uma com a sua figura. |
 | `planta_mujoco.py` | Ensaios no MuJoCo com o Crazyflie do Menagerie (`modelos/`), em malha aberta e fechada. |
-| `firmware.py` | Malha externa, conversões de unidade, firmware emulado e a comparação modelo × emulado × CrazySim. |
+| `malha_externa.py` | Malha externa, conversões de unidade e a comparação modelo × CrazySim. |
 | `crazysim.py` | Instala e compila o CrazySim, roda a física dele no nosso laço (perturbações e pose verdadeira, sem patches) e voa pelo cflib. |
 | `app.py` | A interface gráfica. |
 
