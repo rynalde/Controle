@@ -58,6 +58,25 @@ TESTES = {
 PERTURBACOES = ["vento", "massa", "turbulencia"]   # a figura do documento
 
 
+MACOS = sys.platform == "darwin"
+PATCHES_MACOS = Path(__file__).parent / "macos"
+FREERTOS_MACOS = "dbf70559b27d39c1fdb68dfb9a32140b6a6777a0"   # FreeRTOS-Kernel V11.1.0
+
+
+def _adaptar_macos(rodar):
+    """O firmware SITL do CrazySim só compila e roda no Linux. No macOS:
+    FreeRTOS V11.1.0, cuja porta POSIX suporta macOS (a 10.4.1 trava as tarefas), e os patches de
+    simulador/macos/: seções do linker no formato Mach-O, wake time em TickType_t (64 bits), envio
+    para 127.0.0.1 em vez de 0.0.0.0, pilha fixa de pthread e o visualizador via mjpython."""
+    rtos = FW / "vendor" / "FreeRTOS"
+    rodar("git", "fetch", "-q", "--depth", "1", "https://github.com/FreeRTOS/FreeRTOS-Kernel.git",
+          FREERTOS_MACOS, cwd=rtos)
+    rodar("git", "checkout", "-q", "FETCH_HEAD", cwd=rtos)
+    rodar("git", "apply", PATCHES_MACOS / "freertos.patch", cwd=rtos)
+    rodar("git", "apply", PATCHES_MACOS / "firmware.patch", cwd=FW)
+    rodar("git", "apply", PATCHES_MACOS / "simulacao.patch", cwd=FW / "tools" / "crazyflie-simulation")
+
+
 def instalado():
     return (SIMDIR / "crazysim.py").exists() and CF2.exists()
 
@@ -79,13 +98,17 @@ def instalar(log=print):
               "tools/crazyflie-simulation", cwd=FW)
         rodar("git", "-C", "tools/crazyflie-simulation", "submodule", "update", "--init", "--depth", "1",
               "simulator_files/mujoco/drone-models", cwd=FW)
+        if MACOS:
+            _adaptar_macos(rodar)
     if not CF2.exists():
         build = FW / "sitl_make" / "build"
         build.mkdir(parents=True, exist_ok=True)
         # O GCC 14 ou mais novo trata como erro o que o firmware SITL tem como aviso.
         avisos = ("-Wno-error=implicit-function-declaration -Wno-error=int-conversion "
                   "-Wno-error=incompatible-pointer-types")
-        rodar("cmake", f"-DCMAKE_C_FLAGS={avisos}", "..", cwd=build, stdout=subprocess.DEVNULL)
+        # O CMakeLists exige o pkg-config sem usá-lo; o macOS não o traz.
+        extra = ["-DPKG_CONFIG_EXECUTABLE=/usr/bin/true"] if MACOS else []
+        rodar("cmake", f"-DCMAKE_C_FLAGS={avisos}", *extra, "..", cwd=build, stdout=subprocess.DEVNULL)
         rodar("make", f"-j{os.cpu_count()}", "cf2", cwd=build, stdout=subprocess.DEVNULL)
     log("CrazySim pronto.")
 

@@ -1,0 +1,325 @@
+diff --git a/sitl_make/CMakeLists.txt b/sitl_make/CMakeLists.txt
+index 834317c..337e4bd 100644
+--- a/sitl_make/CMakeLists.txt
++++ b/sitl_make/CMakeLists.txt
+@@ -263,8 +263,10 @@ else()
+   set(NO_WARN_RWX_FLAG "")
+ endif()
+ 
++if(NOT APPLE)
+ set_target_properties(
+   cf2 PROPERTIES LINK_FLAGS "-Wl,--gc-sections${NO_WARN_RWX_FLAG},-T${CMAKE_CURRENT_SOURCE_DIR}/log_param_linker.ld"
+ )
++endif()
+ 
+ include(cmake/sitl_gazebo.cmake)
+\ No newline at end of file
+diff --git a/src/config/FreeRTOSConfig.h b/src/config/FreeRTOSConfig.h
+index e4c52d1..69b4796 100644
+--- a/src/config/FreeRTOSConfig.h
++++ b/src/config/FreeRTOSConfig.h
+@@ -70,6 +70,7 @@
+  * See http://www.freertos.org/a00110.html.
+  *----------------------------------------------------------*/
+ 
++#define configSTACK_DEPTH_TYPE uint32_t /* FreeRTOS V11: o firmware passa uint32_t */
+ #define configUSE_PREEMPTION		1
+ #ifndef CONFIG_PLATFORM_SITL
+ #define configUSE_IDLE_HOOK			1
+diff --git a/src/deck/core/deck_drivers.c b/src/deck/core/deck_drivers.c
+index 724d619..ff3a874 100644
+--- a/src/deck/core/deck_drivers.c
++++ b/src/deck/core/deck_drivers.c
+@@ -1,3 +1,4 @@
++#include "cf_section.h"
+ /**
+  *    ||          ____  _ __
+  * +------+      / __ )(_) /_______________ _____  ___
+@@ -39,8 +40,8 @@
+ #endif
+ 
+ /* Symbols set by the linker script */
+-extern const struct deck_driver * _deckDriver_start;
+-extern const struct deck_driver * _deckDriver_stop;
++extern const struct deck_driver * _deckDriver_start CF_SECTION_START("deckDriver");
++extern const struct deck_driver * _deckDriver_stop CF_SECTION_STOP("deckDriver");
+ 
+ static const struct deck_driver ** drivers;
+ static int driversLen;
+diff --git a/src/deck/interface/deck_core.h b/src/deck/interface/deck_core.h
+index 47dc23d..15b4afa 100644
+--- a/src/deck/interface/deck_core.h
++++ b/src/deck/interface/deck_core.h
+@@ -29,6 +29,7 @@
+ #define __DECK_CODE_H__
+ 
+ 
++#include "cf_section.h"
+ #include <stdint.h>
+ #include <stdbool.h>
+ 
+@@ -111,7 +112,7 @@ typedef struct deck_driver {
+   bool (*test)(void);
+ } DeckDriver;
+ 
+-#define DECK_DRIVER(NAME) const struct deck_driver * driver_##NAME __attribute__((section(".deckDriver." #NAME), used)) = &(NAME)
++#define DECK_DRIVER(NAME) const struct deck_driver * driver_##NAME CF_SECTION("deckDriver", ".deckDriver." #NAME) = &(NAME)
+ 
+ /****** Deck_info *******/
+ 
+diff --git a/src/hal/src/proximity.c b/src/hal/src/proximity.c
+index 4cfff65..ee5ab25 100644
+--- a/src/hal/src/proximity.c
++++ b/src/hal/src/proximity.c
+@@ -136,7 +136,7 @@ static uint32_t proximitySWinAdd(uint32_t distance)
+  */
+ static void proximityTask(void* param)
+ {
+-  uint32_t lastWakeTime;
++  TickType_t lastWakeTime;
+ 
+   vTaskSetApplicationTaskTag(0, (void*)TASK_PROXIMITY_ID_NBR);
+ 
+diff --git a/src/hal/src/sensors_bosch.c b/src/hal/src/sensors_bosch.c
+index 7464e49..138ebc6 100644
+--- a/src/hal/src/sensors_bosch.c
++++ b/src/hal/src/sensors_bosch.c
+@@ -489,7 +489,7 @@ static void sensorsTask(void *param)
+ 
+   systemWaitStart();
+ 
+-  uint32_t lastWakeTime = xTaskGetTickCount();
++  TickType_t lastWakeTime = xTaskGetTickCount();
+   static BiasObj bmi160GyroBias;
+   static BiasObj bmi055GyroBias;
+ #ifdef SENSORS_TAKE_ACCEL_BIAS
+diff --git a/src/hal/src/socketlink.c b/src/hal/src/socketlink.c
+index 0867695..41385e4 100644
+--- a/src/hal/src/socketlink.c
++++ b/src/hal/src/socketlink.c
+@@ -174,7 +174,11 @@ void socketlinkInit()
+   memset((char *)&remaddr, 0, sizeof(remaddr));\
+   remaddr.sin_family = AF_INET;
+   if (strcmp(address_host, "INADDR_ANY") == 0){
++#ifdef __APPLE__
++    remaddr.sin_addr.s_addr =  htonl(INADDR_LOOPBACK); // macOS: sendto 0.0.0.0 = No route to host
++#else
+     remaddr.sin_addr.s_addr =  htonl(INADDR_ANY);
++#endif
+   } else if (inet_addr(address_host) == INADDR_NONE){
+     isInit = false;
+     return;
+diff --git a/src/init/main_sitl.c b/src/init/main_sitl.c
+index b8e5e93..42cc643 100644
+--- a/src/init/main_sitl.c
++++ b/src/init/main_sitl.c
+@@ -58,6 +58,7 @@ char* address_host;
+ 
+ int main(int argc, char **argv) 
+ {
++  setvbuf(stdout, NULL, _IONBF, 0);
+ 
+   if (argc == 3){
+     crtp_port = atoi(argv[1]);
+diff --git a/src/modules/interface/eventtrigger.h b/src/modules/interface/eventtrigger.h
+index 7a8d451..b6af143 100644
+--- a/src/modules/interface/eventtrigger.h
++++ b/src/modules/interface/eventtrigger.h
+@@ -26,6 +26,7 @@
+ 
+ #pragma once
+ 
++#include "cf_section.h"
+ #include <stdbool.h>
+ #include <stdint.h>
+ 
+@@ -139,7 +140,7 @@ EVENTTRIGGER(myEvent, uint8, var1, uint32, var2)
+     static const eventtriggerPayloadDesc __eventTriggerPayloadDesc__##NAME##__[] =                              \
+         {                                                                                                       \
+             CALL_MACRO_FOR_EACH_PAIR(_EVENTTRIGGER_ENTRY_DESCRIPTION, ##__VA_ARGS__)};                          \
+-    static const eventtrigger eventTrigger_##NAME __attribute__((section(".eventtrigger." #NAME), used)) = {    \
++    static const eventtrigger eventTrigger_##NAME CF_SECTION("eventtrigger", ".eventtrigger." #NAME) = {    \
+         .name = #NAME,                                                                                          \
+         .payloadDesc = __eventTriggerPayloadDesc__##NAME##__,                                                   \
+         .numPayloadVariables = sizeof(__eventTriggerPayloadDesc__##NAME##__) /                                  \
+@@ -149,7 +150,7 @@ EVENTTRIGGER(myEvent, uint8, var1, uint32, var2)
+     };
+ 
+ #define _EVENTTRIGGER_EMPTY(NAME)                                                                               \
+-    static const eventtrigger eventTrigger_##NAME __attribute__((section(".eventtrigger." #NAME), used)) = {    \
++    static const eventtrigger eventTrigger_##NAME CF_SECTION("eventtrigger", ".eventtrigger." #NAME) = {    \
+         .name = #NAME,                                                                                          \
+         .payloadDesc = NULL,                                                                                    \
+         .numPayloadVariables = 0,                                                                               \
+diff --git a/src/modules/interface/log.h b/src/modules/interface/log.h
+index 34f2af9..eb2d3d0 100644
+--- a/src/modules/interface/log.h
++++ b/src/modules/interface/log.h
+@@ -27,6 +27,7 @@
+ #ifndef __LOG_H__
+ #define __LOG_H__
+ 
++#include "cf_section.h"
+ #include <stdbool.h>
+ #include <stdint.h>
+ 
+@@ -185,7 +186,7 @@ typedef struct {
+   .type = TYPE, .name = #NAME, .address = (void*)(ADDRESS), },
+ 
+ #define LOG_GROUP_START(NAME)  \
+-  static const struct log_s __logs_##NAME[] __attribute__((section(".log." #NAME), used)) = { \
++  static const struct log_s __logs_##NAME[] CF_SECTION("log", ".log." #NAME) = { \
+   LOG_ADD_GROUP(LOG_GROUP | LOG_START, NAME, 0x0)
+ 
+ //#define LOG_GROUP_START_SYNC(NAME, LOCK) LOG_ADD_GROUP(LOG_GROUP | LOG_START, NAME, LOCK);
+diff --git a/src/modules/interface/param.h b/src/modules/interface/param.h
+index 2acb14e..ef7ab09 100644
+--- a/src/modules/interface/param.h
++++ b/src/modules/interface/param.h
+@@ -26,6 +26,7 @@
+ 
+ #pragma once
+ 
++#include "cf_section.h"
+ #include <stdint.h>
+ 
+ // Include param_logic.h for backwards compatibility in apps
+@@ -144,7 +145,7 @@ typedef float * (*paramGetterFloat)(void);
+ #ifndef UNIT_TEST_MODE
+ 
+ #define PARAM_GROUP_START(NAME)  \
+-  static struct param_s __params_##NAME[] __attribute__((section(".param." #NAME), used)) = { \
++  static struct param_s __params_##NAME[] CF_SECTION("param", ".param." #NAME) = { \
+   PARAM_ADD_GROUP(PARAM_GROUP | PARAM_START, NAME, 0x0)
+ 
+ #else // UNIT_TEST_MODE
+diff --git a/src/modules/src/eventtrigger.c b/src/modules/src/eventtrigger.c
+index 29ef928..0b2f87e 100644
+--- a/src/modules/src/eventtrigger.c
++++ b/src/modules/src/eventtrigger.c
+@@ -1,3 +1,4 @@
++#include "cf_section.h"
+ /**
+  *    ||          ____  _ __
+  * +------+      / __ )(_) /_______________ _____  ___
+@@ -32,8 +33,8 @@
+ static eventtriggerCallback callbacks[eventtriggerHandler_Count] = {0};
+ 
+ /* Symbols set by the linker script */
+-extern eventtrigger _eventtrigger_start;
+-extern eventtrigger _eventtrigger_stop;
++extern eventtrigger _eventtrigger_start CF_SECTION_START("eventtrigger");
++extern eventtrigger _eventtrigger_stop CF_SECTION_STOP("eventtrigger");
+ 
+ uint16_t eventtriggerGetId(const eventtrigger *event)
+ {
+diff --git a/src/modules/src/log.c b/src/modules/src/log.c
+index aac5f27..89c18ef 100644
+--- a/src/modules/src/log.c
++++ b/src/modules/src/log.c
+@@ -1,3 +1,4 @@
++#include "cf_section.h"
+ /**
+  *    ||          ____  _ __
+  * +------+      / __ )(_) /_______________ _____  ___
+@@ -155,8 +156,8 @@ void logRunBlock(void * arg);
+ void logBlockTimed(xTimerHandle timer);
+ 
+ //These are set by the Linker
+-extern struct log_s _log_start;
+-extern struct log_s _log_stop;
++extern struct log_s _log_start CF_SECTION_START("log");
++extern struct log_s _log_stop CF_SECTION_STOP("log");
+ 
+ //Pointer to the logeters list and length of it
+ static struct log_s * logs;
+diff --git a/src/modules/src/param_logic.c b/src/modules/src/param_logic.c
+index efd0b44..e1d5e91 100644
+--- a/src/modules/src/param_logic.c
++++ b/src/modules/src/param_logic.c
+@@ -1,3 +1,4 @@
++#include "cf_section.h"
+ /**
+  *    ||          ____  _ __
+  * +------+      / __ )(_) /_______________ _____  ___
+@@ -74,8 +75,8 @@ static char paramWriteByNameProcess(char* group, char* name, int type, void *val
+ 
+ #ifndef UNIT_TEST_MODE
+ //These are set by the Linker
+-extern struct param_s _param_start;
+-extern struct param_s _param_stop;
++extern struct param_s _param_start CF_SECTION_START("param");
++extern struct param_s _param_stop CF_SECTION_STOP("param");
+ #else
+ //When placed in ram for testing
+ extern struct param_s *_param_start;
+@@ -90,6 +91,14 @@ static uint32_t paramsCrc;
+ static uint16_t paramsCount = 0;
+ 
+ // _sdata is from linker script and points to start of data section
++#ifdef __APPLE__
++static int cf_dummy_data;
++#define _sdata cf_dummy_data
++#define _edata cf_dummy_data
++#define _sidata cf_dummy_data
++extern int _stext CF_SECTION_START("param");
++extern int _etext CF_SECTION_STOP("param");
++#else
+ extern int _sdata;
+ extern int _edata;
+ // sidata is from linker script and points to start of initialization data flash section
+@@ -97,6 +106,7 @@ extern int _sidata;
+ // _stext is from linker script and points to start of flash section
+ extern int _stext;
+ extern int _etext;
++#endif
+ static const uint64_t dummyZero64 = 0;
+ 
+ static void * paramGetDefault(int index)
+diff --git a/src/modules/src/stabilizer.c b/src/modules/src/stabilizer.c
+index 23a38a8..e6f1a8a 100644
+--- a/src/modules/src/stabilizer.c
++++ b/src/modules/src/stabilizer.c
+@@ -275,7 +275,7 @@ static void controlMotors(const control_t* control) {
+ static void stabilizerTask(void* param)
+ {
+   stabilizerStep_t stabilizerStep;
+-  uint32_t lastWakeTime;
++  TickType_t lastWakeTime;
+   vTaskSetApplicationTaskTag(0, (void*)TASK_STABILIZER_ID_NBR);
+ 
+   //Wait for the system to be fully started to start stabilization loop
+diff --git a/src/utils/interface/cf_section.h b/src/utils/interface/cf_section.h
+new file mode 100644
+index 0000000..81d07c8
+--- /dev/null
++++ b/src/utils/interface/cf_section.h
+@@ -0,0 +1,11 @@
++#ifndef CF_SECTION
++#ifdef __APPLE__
++#define CF_SECTION(mach, elf) __attribute__((section("__DATA,__" mach), used))
++#define CF_SECTION_START(mach) __asm("section$start$__DATA$__" mach)
++#define CF_SECTION_STOP(mach) __asm("section$end$__DATA$__" mach)
++#else
++#define CF_SECTION(mach, elf) __attribute__((section(elf), used))
++#define CF_SECTION_START(mach)
++#define CF_SECTION_STOP(mach)
++#endif
++#endif
+diff --git a/src/utils/src/cfassert.c b/src/utils/src/cfassert.c
+index 4d1bc1d..f0a80ec 100644
+--- a/src/utils/src/cfassert.c
++++ b/src/utils/src/cfassert.c
+@@ -71,7 +71,11 @@ typedef struct SNAPSHOT_DATA {
+ 
+ // The .nzds section is not cleared at startup, data here will survive a
+ // reset (by the watch dog for instance)
+-SNAPSHOT_DATA snapshot __attribute__((section(".nzds"))) = {
++SNAPSHOT_DATA snapshot 
++#ifndef __APPLE__
++__attribute__((section(".nzds")))
++#endif
++ = {
+   .magicNumber = 0,
+   .type = SnapshotTypeNone,
+ };

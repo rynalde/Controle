@@ -1,0 +1,22 @@
+--- a/portable/ThirdParty/GCC/Posix/port.c
++++ b/portable/ThirdParty/GCC/Posix/port.c
+@@ -168,13 +168,12 @@
+     pxTopOfStack = ( StackType_t * ) thread - 1;
+ 
+     #ifdef __APPLE__
+-        pxEndOfStack = ( StackType_t * ) mach_vm_round_page( pxEndOfStack );
+-    #endif
+-
+-    ulStackSize = ( size_t ) ( pxTopOfStack + 1 - pxEndOfStack ) * sizeof( *pxTopOfStack );
+-
+-    #ifdef __APPLE__
+-        ulStackSize = mach_vm_trunc_page( ulStackSize );
++        /* As tarefas rodam na pilha do pthread; uma pilha FreeRTOS pequena, arredondada
++         * para página, dava tamanho negativo. Usa um tamanho fixo e seguro. */
++        ( void ) pxEndOfStack;
++        ulStackSize = 512 * 1024;
++    #else
++        ulStackSize = ( size_t ) ( pxTopOfStack + 1 - pxEndOfStack ) * sizeof( *pxTopOfStack );
+     #endif
+ 
+     thread->pxCode = pxCode;

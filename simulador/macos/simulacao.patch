@@ -1,0 +1,14 @@
+diff --git a/simulator_files/mujoco/launch/sitl_singleagent.sh b/simulator_files/mujoco/launch/sitl_singleagent.sh
+index ea7c5e7..7af8d12 100755
+--- a/simulator_files/mujoco/launch/sitl_singleagent.sh
++++ b/simulator_files/mujoco/launch/sitl_singleagent.sh
+@@ -95,7 +95,8 @@ mass_arg=""
+ [ -n "${MASS}" ] && mass_arg="--mass ${MASS}"
+ scene_arg=""
+ [ -n "${SCENE}" ] && scene_arg="--scene ${SCENE}"
+-python3 "$crazysim_dir/crazysim.py" \
++PY=python3; [ "$(uname)" = "Darwin" ] && command -v mjpython >/dev/null && PY=mjpython   # macOS: o visualizador exige mjpython
++$PY "$crazysim_dir/crazysim.py" \
+ 	--model-type "${model_type}" \
+ 	--port 19950 \
+ 	--vis \
