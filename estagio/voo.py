@@ -35,7 +35,7 @@ def _conferir(drone, ponto, estacoes_no_inicio, sem_subir_desde, ctrl_c):
         raise Parar("Ctrl+C")
     if drone.radio_mudo:
         raise Parar(f"sem dados do rádio há {E.radio_silencio_max} s")
-    if drone.lighthouse_perdido:
+    if drone.lighthouse_perdido or (drone.tem_lighthouse and drone.estacoes == 0):
         raise Parar("Lighthouse perdido", as_cegas=True)
     if drone.estacoes < estacoes_no_inicio:
         raise Parar(f"só {drone.estacoes} de {estacoes_no_inicio} estações")

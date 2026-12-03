@@ -20,11 +20,16 @@ import numpy as np
 from . import config
 from .config import C
 
-CONFERENCIA = config.REGISTROS / "ultima_conferencia_mapa.json"
+# No CrazySim, os pontos do chão (x, y, guinada) em que o simulador põe o drone no passo 3 da geometria
+PONTOS_SIM_CHAO = [(0.0, 0.8, 1.0), (0.7, -0.6, -2.0), (-0.6, 0.5, 2.5)]
 
 
 def _agora():
     return datetime.now(timezone.utc)
+
+
+def _conferencia():
+    return config.REGISTROS / "ultima_conferencia_mapa.json"
 
 
 def hash_mapa():
@@ -94,16 +99,31 @@ def _amostra(drone):
     return LhCfPoseSample({bs: v[1] for bs, v in medias.items()})
 
 
-def _medir(drone, perguntar, texto, opcional=False):
+def _por(drone, perguntar, texto, ponto):
+    """Pede a quem está na sala que ponha o drone no ponto e devolve a resposta. No CrazySim, o simulador põe
+    o drone no ponto (x, y, guinada) e responde Enter; sem ponto, responde 'f' (passo opcional encerrado)."""
+    if drone.sim is None:
+        return perguntar(texto).strip().lower()
+    if ponto is None:
+        return "f"
+    drone.sim.colocar(*ponto)
+    drone.log(f"{texto}(simulador: drone em x {ponto[0]:+.2f}, y {ponto[1]:+.2f}, ψ {np.degrees(ponto[2]):+.0f}°)")
+    return ""
+
+
+def _medir(drone, perguntar, texto, opcional=False, ponto=None):
     """Pede uma amostra até conseguir. Com opcional, 'f' encerra e devolve None."""
     while True:
-        r = perguntar(texto).strip().lower()
-        if opcional and r == "f":
+        if opcional and _por(drone, perguntar, texto, ponto) == "f":
             return None
+        if not opcional:
+            _por(drone, perguntar, texto, ponto)
         time.sleep(1.0)                          # a mão sai de perto do drone
         amostra = _amostra(drone)
         if amostra is not None:
             return amostra
+        if drone.sim is not None:
+            raise SystemExit("O drone simulado não vê as estações nesse ponto (simulador/lighthouse_sala.yaml).")
 
 
 def nova_geometria(drone, perguntar=input, log=print, eixo_x=C.geometria.eixo_x):
@@ -114,13 +134,15 @@ def nova_geometria(drone, perguntar=input, log=print, eixo_x=C.geometria.eixo_x)
     log(f"Marque no chão, com trena: a ORIGEM e um ponto a {eixo_x:.2f} m em +x (o +x da sala).\n"
         "Em cada amostra o drone fica parado, no chão, com as duas estações à vista; a direção do nariz não importa.")
     c = LhGeoInputContainer(LhDeck4SensorPositions.positions)
-    c.set_origin_sample(_medir(drone, perguntar, "\n[1/4] Drone na ORIGEM. Enter para medir ... "))
-    c.set_x_axis_sample(_medir(drone, perguntar, f"\n[2/4] Drone a {eixo_x:.2f} m em +x. Enter para medir ... "))
+    c.set_origin_sample(_medir(drone, perguntar, "\n[1/4] Drone na ORIGEM. Enter para medir ... ",
+                               ponto=(0.0, 0.0, 0.5)))
+    c.set_x_axis_sample(_medir(drone, perguntar, f"\n[2/4] Drone a {eixo_x:.2f} m em +x. Enter para medir ... ",
+                               ponto=(eixo_x, 0.0, -0.5)))
     log("\n[3/4] Plano do chão: ponha o drone no chão fora do eixo X (por exemplo em +y e em -y, longe da origem).")
     while True:
-        minimo = c.xy_plane_sample_count() == 0
-        amostra = _medir(drone, perguntar, f"    ponto {c.xy_plane_sample_count() + 1} no chão: Enter mede"
-                         + ("" if minimo else ", 'f' termina") + " ... ", opcional=not minimo)
+        n = c.xy_plane_sample_count()
+        amostra = _medir(drone, perguntar, f"    ponto {n + 1} no chão: Enter mede" + ("" if n == 0 else ", 'f' termina")
+                         + " ... ", opcional=n > 0, ponto=PONTOS_SIM_CHAO[n] if n < len(PONTOS_SIM_CHAO) else None)
         if amostra is None:
             break
         c.append_xy_plane_sample(amostra)
@@ -159,7 +181,7 @@ def nova_geometria(drone, perguntar=input, log=print, eixo_x=C.geometria.eixo_x)
         for p in problemas:
             log(f"   PROBLEMA: {p}")
         raise SystemExit("Geometria rejeitada. Nada foi gravado.")
-    if perguntar("\nGravar no drone e como mapa da sala? [s/N] ").strip().lower() != "s":
+    if drone.sim is None and perguntar("\nGravar no drone e como mapa da sala? [s/N] ").strip().lower() != "s":
         raise SystemExit("Nada foi gravado.")
     gravar(drone, poses, log)
 
@@ -228,7 +250,8 @@ def conferir(drone, perguntar=input, log=print, distancia=C.conferencia.distanci
         raise SystemExit("O mapa do drone não é o da sala; conferir não adianta.")
     cm = f"{distancia * 100:.0f} cm"
     log(f"Marque no chão, com trena: a origem, {cm} em +x e {cm} em +y. Motores desligados.")
-    r = perguntar("Altura de uma caixa em cm, para conferir o z (Enter pula): ").strip().replace(",", ".")
+    r = "" if drone.sim else perguntar("Altura de uma caixa em cm, para conferir o z (Enter pula): ").strip()
+    r = r.replace(",", ".")
     caixa = float(r) / 100 if r else None
     pontos = [("na origem", [0, 0, 0]), (f"a {cm} em +x", [distancia, 0, 0]), (f"a {cm} em +y", [0, distancia, 0])]
     if caixa:
@@ -236,7 +259,8 @@ def conferir(drone, perguntar=input, log=print, distancia=C.conferencia.distanci
 
     registro = []
     for i, (onde, esperado) in enumerate(pontos, 1):
-        perguntar(f"\n[{i}/{len(pontos)}] Drone {onde}, nariz para +x, parado. Tire a mão e Enter ... ")
+        _por(drone, perguntar, f"\n[{i}/{len(pontos)}] Drone {onde}, nariz para +x, parado. Tire a mão e Enter ... ",
+             (esperado[0], esperado[1], 0.0))
         time.sleep(1.5)
         drone.reiniciar_estimador()
         medido, variacao, psi, estacoes = _parado(drone)
@@ -251,18 +275,18 @@ def conferir(drone, perguntar=input, log=print, distancia=C.conferencia.distanci
         registro.append(dict(onde=onde, esperado=esperado, medido=medido.tolist(), erro_m=erro, ok=bool(ok)))
 
     config.REGISTROS.mkdir(parents=True, exist_ok=True)
-    CONFERENCIA.write_text(json.dumps(dict(quando=_agora().isoformat(timespec="seconds"), drone=drone.uri,
+    _conferencia().write_text(json.dumps(dict(quando=_agora().isoformat(timespec="seconds"), drone=drone.uri,
                                            mapa_sha256=hash_mapa(), aprovado=not problemas, problemas=problemas,
                                            pontos=registro), indent=2, ensure_ascii=False))
-    log(f"\nRegistro: {CONFERENCIA}")
+    log(f"\nRegistro: {_conferencia()}")
     return problemas
 
 
 def conferencia_pendente():
     """None se o mapa da sala atual passou na conferência há pouco; senão, o motivo."""
-    if not CONFERENCIA.exists():
+    if not _conferencia().exists():
         return "o mapa nunca foi conferido: rode 'python -m estagio conferir'"
-    c = json.loads(CONFERENCIA.read_text())
+    c = json.loads(_conferencia().read_text())
     if c["mapa_sha256"] != hash_mapa():
         return "o mapa mudou desde a última conferência: rode 'python -m estagio conferir'"
     if not c["aprovado"]:

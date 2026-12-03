@@ -1,0 +1,431 @@
+diff --git a/sitl_make/CMakeLists.txt b/sitl_make/CMakeLists.txt
+index 337e4bd..9990b9f 100644
+--- a/sitl_make/CMakeLists.txt
++++ b/sitl_make/CMakeLists.txt
+@@ -62,6 +62,9 @@ add_custom_target(version_cf ALL DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../version.
+ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O0 -Wno-unused-variable -std=gnu11 -g3 -Wall -Wno-maybe-uninitialized -Wno-error=maybe-uninitialized -Wmissing-braces -fno-strict-aliasing -ffunction-sections -fdata-sections -Wdouble-promotion -Wno-deprecated-declarations")
+ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DESTIMATOR=StateEstimatorType${ESTIMATOR} -DCONTROLLER=ControllerType${CONTROLLER} -DCONFIG_SENSORS_SITL -DSENSORS_FORCE=SensorImplementation_sitl")
+ 
++# Lighthouse deck, fed with sweep angles by the simulator (SENSOR_LH_SIM)
++set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DCONFIG_DECK_LIGHTHOUSE -DCONFIG_DECK_LIGHTHOUSE_MAX_N_BS=4")
++
+ #set (CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} --specs=nano.specs -T ${CF2_SITL_SRCS_DIR}/../tools/make/F405/linker/FLASH.ld")
+ # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11 -Wno-deprecated-declarations")
+ set(CMAKE_BUILD_TYPE Release)
+@@ -101,6 +104,7 @@ set (CF2_SITL_INCLUDE_DIRS
+   ${CF2_SITL_SRCS_DIR}/modules/interface/estimator
+   ${CF2_SITL_SRCS_DIR}/modules/interface/kalman_core
+   ${CF2_SITL_SRCS_DIR}/modules/interface/outlierfilter
++  ${CF2_SITL_SRCS_DIR}/modules/interface/lighthouse
+ 
+   #Verification
+   ${INCL_VERIF}
+@@ -231,6 +235,18 @@ set(SRCS
+   ${CF2_SITL_SRCS_DIR}/utils/src/cfassert.c
+   ${CF2_SITL_SRCS_DIR}/utils/src/rateSupervisor.c
+   ${CF2_SITL_SRCS_DIR}/utils/src/statsCnt.c
++
++  # Lighthouse
++  ${CF2_SITL_SRCS_DIR}/utils/src/lighthouse/lighthouse_calibration.c
++  ${CF2_SITL_SRCS_DIR}/utils/src/lighthouse/lighthouse_geometry.c
++  ${CF2_SITL_SRCS_DIR}/utils/src/lighthouse/ootx_decoder.c
++  ${CF2_SITL_SRCS_DIR}/utils/src/lighthouse/pulse_processor.c
++  ${CF2_SITL_SRCS_DIR}/utils/src/lighthouse/pulse_processor_v1.c
++  ${CF2_SITL_SRCS_DIR}/utils/src/lighthouse/pulse_processor_v2.c
++  ${CF2_SITL_SRCS_DIR}/modules/src/lighthouse/lighthouse_core.c
++  ${CF2_SITL_SRCS_DIR}/modules/src/lighthouse/lighthouse_position_est.c
++  ${CF2_SITL_SRCS_DIR}/modules/src/lighthouse/lighthouse_storage.c
++  ${CF2_SITL_SRCS_DIR}/modules/src/lighthouse/lighthouse_throttle.c
+   ${CF2_SITL_SRCS_DIR}/utils/src/kve/kve.c
+   ${CF2_SITL_SRCS_DIR}/utils/src/kve/kve_storage.c
+ 
+diff --git a/src/deck/drivers/src/deck_sitl.c b/src/deck/drivers/src/deck_sitl.c
+index b08664a..c7ff2e1 100644
+--- a/src/deck/drivers/src/deck_sitl.c
++++ b/src/deck/drivers/src/deck_sitl.c
+@@ -26,3 +26,9 @@ PARAM_ADD_CORE(PARAM_UINT8 | PARAM_RONLY, bcMultiranger, &bcMultiranger)
+ PARAM_ADD_CORE(PARAM_UINT8 | PARAM_RONLY, bcColorLedBot, &bcColorLedBot)
+ PARAM_ADD_CORE(PARAM_UINT8 | PARAM_RONLY, bcColorLedTop, &bcColorLedTop)
+ PARAM_GROUP_STOP(deck)
++
++// Called when the simulator starts sending Lighthouse sweep angles
++void deckSitlLighthouseAttached(void)
++{
++  bcLighthouse4 = 1;
++}
+diff --git a/src/hal/src/sensors_sitl.c b/src/hal/src/sensors_sitl.c
+index 68bb3a9..862b789 100644
+--- a/src/hal/src/sensors_sitl.c
++++ b/src/hal/src/sensors_sitl.c
+@@ -73,6 +73,9 @@ extern int8_t simPmState;
+ #define GYRO_VARIANCE_THRESHOLD_Y                         (GYRO_VARIANCE_BASE)
+ #define GYRO_VARIANCE_THRESHOLD_Z                         (GYRO_VARIANCE_BASE)
+ 
++#include "lighthouse_core.h"
++void deckSitlLighthouseAttached(void);
++
+ // Sensor type (first byte of crtp packet)
+ enum SensorTypeSim_e {
+   SENSOR_GYRO_ACC_SIM           = 0,
+@@ -82,6 +85,7 @@ enum SensorTypeSim_e {
+   SENSOR_BATT_SIM               = 4,
+   SENSOR_TOF_SIM                = 5,
+   SENSOR_FLOW_SIM               = 6,
++  SENSOR_LH_SIM                 = 7,
+ };
+ 
+ typedef struct
+@@ -256,6 +260,12 @@ static void sensorsTask(void *param)
+         estimatorEnqueueFlow(&flowData);
+         break;
+       }
++      case SENSOR_LH_SIM:
++        // Lighthouse sweep angles: the first packet "plugs in" the Lighthouse deck
++        lighthouseCoreSimInit();
++        deckSitlLighthouseAttached();
++        lighthouseCoreSimEnqueue(&p.data[1]);
++        break;
+       case SENSOR_BATT_SIM:
+       {
+         float voltage;
+diff --git a/src/hal/src/storage.c b/src/hal/src/storage.c
+index 78d6978..7bc2cc8 100644
+--- a/src/hal/src/storage.c
++++ b/src/hal/src/storage.c
+@@ -120,12 +120,56 @@ static kveMemory_t kve = {
+   .flush = flushEeprom,
+ };
+ #else
+-// TODO: Can we implement persistent storage without EEPROM?
++// SITL: the EEPROM is a file (eeprom.bin) in the working directory of cf2, so stored data
++// (Lighthouse geometry and calibration) survives a restart of the simulated Crazyflie.
++#include <stdio.h>
++#define SIM_EEPROM_FILE "eeprom.bin"
++static uint8_t simEeprom[KVE_PARTITION_LENGTH];
++
++static void simEepromLoad(void)
++{
++  memset(simEeprom, 0xff, sizeof(simEeprom));
++  FILE* f = fopen(SIM_EEPROM_FILE, "rb");
++  if (f) {
++    size_t n = fread(simEeprom, 1, sizeof(simEeprom), f);
++    (void)n;
++    fclose(f);
++  }
++}
++
++static size_t readSimEeprom(size_t address, void* data, size_t length)
++{
++  if (address + length > sizeof(simEeprom)) {
++    return 0;
++  }
++  memcpy(data, &simEeprom[address], length);
++  return length;
++}
++
++static size_t writeSimEeprom(size_t address, const void* data, size_t length)
++{
++  if (address + length > sizeof(simEeprom)) {
++    return 0;
++  }
++  memcpy(&simEeprom[address], data, length);
++  FILE* f = fopen(SIM_EEPROM_FILE, "wb");
++  if (!f) {
++    return 0;
++  }
++  size_t n = fwrite(simEeprom, 1, sizeof(simEeprom), f);
++  fclose(f);
++  return (n == sizeof(simEeprom)) ? length : 0;
++}
++
++static void flushSimEeprom(void)
++{
++}
++
+ static kveMemory_t kve = {
+   .memorySize = KVE_PARTITION_LENGTH,
+-  .read = NULL,
+-  .write = NULL,
+-  .flush = NULL,
++  .read = readSimEeprom,
++  .write = writeSimEeprom,
++  .flush = flushSimEeprom,
+ };
+ #endif
+ // Public API
+@@ -135,6 +179,12 @@ static bool isInit = false;
+ void storageInit()
+ {
+   storageMutex = xSemaphoreCreateMutex();
++#ifdef CONFIG_PLATFORM_SITL
++  simEepromLoad();
++  if (!kveCheck(&kve)) {
++    kveFormat(&kve);
++  }
++#endif
+ 
+   isInit = true;
+ }
+diff --git a/src/modules/interface/lighthouse/lighthouse_core.h b/src/modules/interface/lighthouse/lighthouse_core.h
+index 516197d..8b3929d 100644
+--- a/src/modules/interface/lighthouse/lighthouse_core.h
++++ b/src/modules/interface/lighthouse/lighthouse_core.h
+@@ -45,6 +45,12 @@ typedef struct {
+ void lighthouseCoreInit();
+ void lighthouseCoreTask(void *param);
+ 
++#ifdef CONFIG_PLATFORM_SITL
++// SITL: start the Lighthouse task, and queue sweep angles (a SENSOR_LH_SIM payload) from the simulator
++void lighthouseCoreSimInit(void);
++void lighthouseCoreSimEnqueue(const uint8_t* data);
++#endif
++
+ /**
+  * @brief Set calibration data for one base station of the system
+  *
+diff --git a/src/modules/src/lighthouse/lighthouse_core.c b/src/modules/src/lighthouse/lighthouse_core.c
+index 74adfe2..c017997 100644
+--- a/src/modules/src/lighthouse/lighthouse_core.c
++++ b/src/modules/src/lighthouse/lighthouse_core.c
+@@ -46,14 +46,18 @@
+ 
+ #define DEBUG_MODULE "LH"
+ #include "debug.h"
++#ifndef CONFIG_PLATFORM_SITL
+ #include "uart1.h"
++#endif
+ #include "crtp_localization_service.h"
+ 
+ #include "pulse_processor.h"
+ #include "pulse_processor_v1.h"
+ #include "pulse_processor_v2.h"
+ 
++#ifndef CONFIG_PLATFORM_SITL
+ #include "lighthouse_deck_flasher.h"
++#endif
+ #include "lighthouse_position_est.h"
+ #include "lighthouse_core.h"
+ 
+@@ -64,7 +68,9 @@
+ #include "test_support.h"
+ #include "static_mem.h"
+ 
++#ifndef CONFIG_PLATFORM_SITL
+ #include "lighthouse_transmit.h"
++#endif
+ 
+ static const uint32_t MAX_WAIT_TIME_FOR_HEALTH_MS = 4000;
+ 
+@@ -231,6 +237,7 @@ void lighthouseCoreSetSystemType(const lighthouseBaseStationType_t type)
+   lighthouseUpdateSystemType();
+ }
+ 
++#ifndef CONFIG_PLATFORM_SITL
+ #define OPTIMIZE_UART1_ACCESS 1
+ TESTABLE_STATIC bool getUartFrameRaw(lighthouseUartFrame_t *frame) {
+   static char data[UART_FRAME_LENGTH];
+@@ -309,6 +316,11 @@ void lighthouseCoreSetLeds(lighthouseCoreLedState_t red, lighthouseCoreLedState_
+ 
+   uart1SendData(2, commandBuffer);
+ }
++#else
++void lighthouseCoreSetLeds(lighthouseCoreLedState_t red, lighthouseCoreLedState_t orange, lighthouseCoreLedState_t green)
++{
++}
++#endif
+ 
+ bool findOtherBaseStation(const pulseProcessorResult_t* angles, const int baseStation, int* otherBaseStation) {
+   for (int candidate = baseStation + 1; candidate != baseStation; candidate++) {
+@@ -535,6 +547,7 @@ static void updateSystemStatus(const uint32_t now_ms) {
+   }
+ }
+ 
++#ifndef CONFIG_PLATFORM_SITL
+ void lighthouseCoreTask(void *param) {
+   bool isUartFrameValid = false;
+ 
+@@ -594,6 +607,103 @@ void lighthouseCoreTask(void *param) {
+     uartSynchronized = false;
+   }
+ }
++#else
++/*
++ * SITL: the simulator sends the sweep angles of each base station (SENSOR_LH_SIM packets on the
++ * simulation port) instead of the deck sending pulses over UART1. Each rotation of a base station
++ * arrives as two halves (sensors 0-1 and 2-3) with the two raw LH2 sweep angles per sensor, the same
++ * values pulseProcessorV2 would compute from the pulses. From there on, the real path is used:
++ * calibration, geometry, throttling, the estimator, statistics, storage and the cflib memory interface.
++ * Calibration data is "received over the air" the first time a base station is seen (ideal, all zero).
++ */
++#include "queue.h"
++#include "usec_time.h"
++
++typedef struct {
++  uint8_t baseStation;
++  uint8_t half;
++  float angles[2][PULSE_PROCESSOR_N_SWEEPS];
++} __attribute__((packed)) lighthouseSimHalf_t;
++
++static xQueueHandle simQueue;
++static bool simIsInit = false;
++
++void lighthouseCoreSimInit(void) {
++  if (simIsInit) {
++    return;
++  }
++  simQueue = xQueueCreate(32, sizeof(lighthouseSimHalf_t));
++  lighthouseCoreInit();
++  xTaskCreate(lighthouseCoreTask, LIGHTHOUSE_TASK_NAME, LIGHTHOUSE_TASK_STACKSIZE, NULL, LIGHTHOUSE_TASK_PRI, NULL);
++  simIsInit = true;
++}
++
++void lighthouseCoreSimEnqueue(const uint8_t* data) {
++  lighthouseSimHalf_t half;
++  memcpy(&half, data, sizeof(half));
++  if (simIsInit) {
++    xQueueSend(simQueue, &half, 0);
++  }
++}
++
++static void simReceiveCalibration(pulseProcessor_t *appState, const int baseStation) {
++  const uint32_t uid = 0x51A00000u + baseStation;
++  modifyBit(&baseStationCalibConfirmedMap, baseStation, true);
++
++  lighthouseCalibration_t* current = &appState->bsCalibration[baseStation];
++  if (current->valid && current->uid == uid) {
++    return;
++  }
++
++  const bool wasValid = current->valid;
++  lighthouseCalibration_t ideal;
++  memset(&ideal, 0, sizeof(ideal));
++  ideal.uid = uid;
++  ideal.valid = true;
++  DEBUG_PRINT("Got calibration from %08X on channel %d\n", (unsigned int)uid, baseStation + 1);
++  lighthouseCoreSetCalibrationData(baseStation, &ideal);
++  lighthouseStoragePersistCalibDataBackground(baseStation);
++  modifyBit(&baseStationCalibUpdatedMap, baseStation, wasValid);
++}
++
++void lighthouseCoreTask(void *param) {
++  systemWaitStart();
++
++  lighthouseStorageVerifySetStorageVersion();
++  lighthouseStorageInitializeGeoDataFromStorage();
++  lighthouseStorageInitializeCalibDataFromStorage();
++
++  lighthouseSimHalf_t half;
++  while(1) {
++    if (xQueueReceive(simQueue, &half, M2T(50)) == pdTRUE) {
++      const uint32_t now_ms = T2M(xTaskGetTickCount());
++      const int baseStation = half.baseStation;
++      lighthouseUpdateSystemType();
++
++      if (baseStation < CONFIG_DECK_LIGHTHOUSE_MAX_N_BS && half.half < 2 && systemType == lighthouseBsTypeV2) {
++        for (int i = 0; i < 2; i++) {
++          pulseProcessorSensorMeasurement_t* m = &angles.baseStationMeasurementsLh2[baseStation].sensorMeasurements[half.half * 2 + i];
++          m->angles[0] = half.angles[i][0];
++          m->angles[1] = half.angles[i][1];
++          m->validCount = 2;
++        }
++
++        if (half.half == 1) {
++          angles.measurementType = lighthouseBsTypeV2;
++          angles.lastUsecTimestamp[baseStation] = usecTimestamp();
++          if (baseStation < 2) {
++            STATS_CNT_RATE_EVENT_DEBUG(bsRates[baseStation]);
++          }
++          simReceiveCalibration(&lighthouseCoreState, baseStation);
++          usePulseResult(&lighthouseCoreState, &angles, baseStation, sweepIdSecond, now_ms);
++        }
++      }
++    }
++
++    updateSystemStatus(T2M(xTaskGetTickCount()));
++  }
++}
++#endif
+ 
+ void lighthouseCoreSetCalibrationData(const uint8_t baseStation, const lighthouseCalibration_t* calibration) {
+   if (baseStation < CONFIG_DECK_LIGHTHOUSE_MAX_N_BS) {
+diff --git a/src/modules/src/system.c b/src/modules/src/system.c
+index d9e1656..2df520f 100644
+--- a/src/modules/src/system.c
++++ b/src/modules/src/system.c
+@@ -43,6 +43,9 @@
+ #endif
+ 
+ #include "system.h"
++#ifdef CONFIG_PLATFORM_SITL
++#include "lighthouse_core.h"
++#endif
+ #include "platform.h"
+ #include "storage.h"
+ #include "configblock.h"
+@@ -148,8 +151,8 @@ void systemInit(void)
+   workerInit();
+   buzzerInit();
+   ledseqInit();
++  storageInit();       // SITL: eeprom.bin in the working directory (storage.c)
+   #ifndef CONFIG_PLATFORM_SITL
+-  storageInit();
+   adcInit();
+   pmInit();
+   peerLocalizationInit();
+@@ -224,6 +227,9 @@ void systemTask(void *arg)
+   #else
+   // SITL: no deck driver, use CMake ESTIMATOR setting as initial default
+   estimator = ESTIMATOR;
++  // SITL: the Lighthouse task is started here (memory handlers must register before crtpMemInit);
++  // it stays idle until the simulator sends sweep angles (SENSOR_LH_SIM)
++  lighthouseCoreSimInit();
+   #endif
+   stabilizerInit(estimator);
+   #ifndef CONFIG_PLATFORM_SITL
+diff --git a/src/utils/interface/cf_math.h b/src/utils/interface/cf_math.h
+index 78d07a8..8429c0f 100644
+--- a/src/utils/interface/cf_math.h
++++ b/src/utils/interface/cf_math.h
+@@ -122,6 +122,29 @@ typedef struct{
+   float *pData;
+ } Matrixf; 
+ 
++// CMSIS-DSP vector functions used by the Lighthouse geometry (lighthouse_geometry.c)
++static inline void arm_add_f32(const float32_t* a, const float32_t* b, float32_t* dst, uint32_t n)
++{
++  for (uint32_t i = 0; i < n; i++) { dst[i] = a[i] + b[i]; }
++}
++
++static inline void arm_sub_f32(const float32_t* a, const float32_t* b, float32_t* dst, uint32_t n)
++{
++  for (uint32_t i = 0; i < n; i++) { dst[i] = a[i] - b[i]; }
++}
++
++static inline void arm_scale_f32(const float32_t* a, float32_t scale, float32_t* dst, uint32_t n)
++{
++  for (uint32_t i = 0; i < n; i++) { dst[i] = a[i] * scale; }
++}
++
++static inline void arm_dot_prod_f32(const float32_t* a, const float32_t* b, uint32_t n, float32_t* result)
++{
++  float32_t sum = 0.0f;
++  for (uint32_t i = 0; i < n; i++) { sum += a[i] * b[i]; }
++  *result = sum;
++}
++
+ 
+ static inline void mat_trans(const arm_matrix_instance_f32 * pSrc, arm_matrix_instance_f32 * pDst)
+ { 
+diff --git a/src/utils/src/lighthouse/lighthouse_geometry.c b/src/utils/src/lighthouse/lighthouse_geometry.c
+index ff55c86..ce2d989 100644
+--- a/src/utils/src/lighthouse/lighthouse_geometry.c
++++ b/src/utils/src/lighthouse/lighthouse_geometry.c
+@@ -160,7 +160,7 @@ void lighthouseGeometryGetSensorPosition(const vec3d cfPos, const arm_matrix_ins
+   arm_matrix_instance_f32 LOCAL_POS = {3, 1, sensorPosition};
+ 
+   vec3d rotatedPos = {0};
+-  arm_matrix_instance_f32 ROTATED_POS = {1, 3, rotatedPos};
++  arm_matrix_instance_f32 ROTATED_POS = {3, 1, rotatedPos};
+   mat_mult(R, &LOCAL_POS, &ROTATED_POS);
+ 
+   vec_add(cfPos, rotatedPos, pos);

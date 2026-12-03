@@ -19,6 +19,13 @@ DRONE_PADRAO = DRONES.pop("padrao")
 C = _ns(_dados)
 
 
+def usar_simulador():
+    """No CrazySim, o mapa da sala e os registros ficam à parte: o simulador nunca troca o mapa do laboratório."""
+    global MAPA_SALA, REGISTROS
+    REGISTROS = PASTA.parent / "out" / "voo_sim"
+    MAPA_SALA = REGISTROS / "mapa_sala.yaml"
+
+
 def uri(drone=None):
     """Nome (cf1, ...), URI (radio://, udp://) ou None (o padrão) → URI."""
     drone = drone or DRONE_PADRAO

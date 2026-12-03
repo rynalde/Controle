@@ -8,7 +8,7 @@ from simulador.malha_externa import atitude_do_firmware
 from . import config
 from .config import C
 
-# Cada bloco cabe num pacote de rádio. Variáveis que o firmware não tem (o CrazySim não tem o Lighthouse) ficam de fora.
+# Cada bloco cabe num pacote de rádio. Variáveis que o firmware não tem (deck Lighthouse ausente) ficam de fora.
 REGISTROS = [
     (10, ["stateEstimate.x", "stateEstimate.y", "stateEstimate.z",
           "stateEstimate.vx", "stateEstimate.vy", "stateEstimate.vz"]),
@@ -55,6 +55,7 @@ class Drone:
                                and str(self.cf.param.get_value("deck.bcLighthouse4")) == "1")
         self.tem_teste_helices = _existe(self.cf.param.toc, "health.startPropTest")
 
+        self.sim = None                   # o Simulador do CrazySim, quando é ele (põe o drone nos pontos)
         self.dados, self.em_emergencia = {}, False
         self.instante_ultimo_dado = self.instante_lighthouse_ok = time.time()
         self.estimador_saltou, self._anterior, self._empuxos = False, None, []

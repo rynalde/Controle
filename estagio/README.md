@@ -1,7 +1,8 @@
 # Estágio: voo do Crazyflie pelo rádio, com Lighthouse
 
 Base para testar o drone com segurança: geometria das estações pelo procedimento da Bitcraze, conferência
-do mapa com trena, pré-voo e hover pelo firmware. O mesmo código roda no CrazySim (`--sim`), sem Lighthouse.
+do mapa com trena, pré-voo e hover pelo firmware. O mesmo código roda no CrazySim (`--sim`), com as estações
+Lighthouse simuladas.
 
 | Arquivo | O que faz |
 |---|---|
@@ -81,8 +82,25 @@ e pousa, tudo pelo firmware. Opções: `--drone cf1|cf2|cf3`, `--altura`, `--tem
 ## No CrazySim
 
 ```bash
+uv run python -m estagio geometria --sim --apagar-flash
+```
+
+```bash
+uv run python -m estagio conferir --sim
+```
+
+```bash
 uv run python -m estagio voar --sim
 ```
 
-`verificar --sim` também funciona; `--sem-janela` roda sem o visualizador. As checagens de Lighthouse e de
-hélices aparecem como "não se aplica".
+O simulador faz duas estações Lighthouse V2 (as de `simulador/lighthouse_sala.yaml`, cópia do mapa do
+laboratório) e manda ao firmware os ângulos de varredura dos 4 sensores do deck. O firmware segue o caminho do
+drone real: calibração, mapa na "flash" (que fica guardado entre execuções; `--apagar-flash` começa sem mapa),
+Kalman só com as estações (a pose verdadeira do CrazySim é bloqueada). Nos passos de `geometria` e `conferir`, o
+simulador põe o drone em cada ponto e responde por você.
+
+O mapa e os registros do simulador ficam em `out/voo_sim/`: o `mapa_sala.yaml` do laboratório nunca é trocado
+pelo simulador. Para testar as travas, mude o simulador por código (`Simulador.lighthouse`): `origens[0]` mexe uma
+estação depois da geometria (o `conferir` reprova); `tapadas = {1}` tapa a estação 2 em voo (pouso) e
+`tapadas = {0, 1}` tapa as duas (descida às cegas). O teste de hélices não existe no simulador ("não se aplica").
+Sem visualizador: a janela do CrazySim não tem o Lighthouse.

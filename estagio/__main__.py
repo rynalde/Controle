@@ -6,7 +6,9 @@ Sessão no drone real, nesta ordem:
     uv run python -m estagio verificar    pré-voo, motores desligados
     uv run python -m estagio voar         pré-voo, decolagem, hover pelo firmware, pouso
 
-No CrazySim (sem drone, sem Lighthouse): verificar --sim, voar --sim [--sem-janela]
+No CrazySim, com as estações Lighthouse simuladas (simulador/lighthouse_sala.yaml): os mesmos comandos com --sim.
+O simulador põe o drone em cada ponto; a "flash" do drone simulado guarda o mapa entre execuções.
+O mapa e os registros do simulador ficam em out/voo_sim/, à parte do mapa_sala.yaml do laboratório.
 """
 import argparse
 from contextlib import contextmanager, nullcontext
@@ -16,15 +18,15 @@ from .config import C
 
 
 @contextmanager
-def crazysim(janela):
-    from simulador.crazysim import URI_BASE, CrazySim, Simulador, instalado
+def crazysim(apagar_flash):
+    from simulador.crazysim import URI_BASE, Simulador, instalado
     if not instalado():
         raise SystemExit("CrazySim não instalado: uv run python -c \"from simulador.crazysim import instalar; instalar()\"")
-    sim = CrazySim() if janela else Simulador()
-    if not janela:
-        sim.conectado.wait(20)
+    config.usar_simulador()
+    sim = Simulador(lighthouse=True, apagar_flash=apagar_flash)
+    sim.conectado.wait(20)
     try:
-        yield f"udp://127.0.0.1:{URI_BASE}"
+        yield f"udp://127.0.0.1:{URI_BASE}", sim
     finally:
         sim.fechar()
 
@@ -34,21 +36,20 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("comando", choices=["geometria", "conferir", "verificar", "voar"])
     ap.add_argument("--drone", help=f"cf1, cf2, cf3 ou uma URI radio://... (padrão: {config.DRONE_PADRAO})")
-    ap.add_argument("--sim", action="store_true", help="no CrazySim (verificar e voar)")
-    ap.add_argument("--sem-janela", action="store_true", help="com --sim, sem o visualizador")
+    ap.add_argument("--sim", action="store_true", help="no CrazySim, com o Lighthouse simulado")
+    ap.add_argument("--apagar-flash", action="store_true", help="com --sim, o drone simulado começa sem mapa")
     ap.add_argument("--altura", type=float, default=C.voo.altura, help="voar: m")
     ap.add_argument("--tempo", type=float, default=C.voo.tempo_hover, help="voar: s de hover")
     ap.add_argument("--sem-teste-helices", action="store_true", help="voar: pula o teste de hélices")
     ap.add_argument("--eixo-x", type=float, default=C.geometria.eixo_x, help="geometria: m da amostra do eixo X")
     ap.add_argument("--distancia", type=float, default=C.conferencia.distancia, help="conferir: m dos pontos +x e +y")
     a = ap.parse_args()
-    if a.sim and a.comando in ("geometria", "conferir"):
-        ap.error(f"'{a.comando}' precisa do Lighthouse, que o CrazySim não simula")
 
     from . import checagens, mapa, voo
     from .drone import Drone
-    with (crazysim(not a.sem_janela) if a.sim else nullcontext(a.drone)) as alvo:
+    with (crazysim(a.apagar_flash) if a.sim else nullcontext((a.drone, None))) as (alvo, sim):
         drone = Drone(alvo)
+        drone.sim = sim
         try:
             if a.comando == "geometria":
                 mapa.nova_geometria(drone, eixo_x=a.eixo_x)

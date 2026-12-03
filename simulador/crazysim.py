@@ -27,6 +27,7 @@ from pathlib import Path
 import numpy as np
 import mujoco
 
+from .lighthouse import PERIODO as PERIODO_LH, Estacoes, SocketSemPose
 from .modelo import ALTURA, SAIDA, trajetoria
 from .malha_externa import F_CTRL, atitude_do_firmware
 
@@ -78,8 +79,19 @@ def _adaptar_macos(rodar):
     rodar("git", "apply", PATCHES_MACOS / "simulacao.patch", cwd=FW / "tools" / "crazyflie-simulation")
 
 
+# Deck Lighthouse no firmware SITL, alimentado pelos ângulos de simulador/lighthouse.py; a geometria vai para a
+# "flash" (eeprom.bin na pasta do drone). Inclui a correção de lighthouse_geometry.c (matriz 1×3 no lugar de 3×1,
+# que a CMSIS do drone real não confere e o SITL confere).
+PATCH_LIGHTHOUSE = Path(__file__).parent / "lighthouse.patch"
+
+
+def _com_lighthouse():
+    return subprocess.run(["git", "apply", "--reverse", "--check", str(PATCH_LIGHTHOUSE)], cwd=FW,
+                          capture_output=True).returncode == 0
+
+
 def instalado():
-    return (SIMDIR / "crazysim.py").exists() and CF2.exists()
+    return (SIMDIR / "crazysim.py").exists() and CF2.exists() and _com_lighthouse()
 
 
 def instalar(log=print):
@@ -101,6 +113,9 @@ def instalar(log=print):
               "simulator_files/mujoco/drone-models", cwd=FW)
         if MACOS:
             _adaptar_macos(rodar)
+    if not _com_lighthouse():                   # instalação nova ou anterior ao Lighthouse: aplica e recompila
+        rodar("git", "apply", PATCH_LIGHTHOUSE, cwd=FW)
+        CF2.unlink(missing_ok=True)
     if not CF2.exists():
         build = FW / "sitl_make" / "build"
         build.mkdir(parents=True, exist_ok=True)
@@ -134,9 +149,13 @@ class Simulador:
     Um drone por posição de 'spawn'; o drone i usa o firmware na porta PORTA + i e o cflib em
     udp://127.0.0.1:19850+i (como o sitl_multiagent_square.sh do upstream). eficiencia[i] multiplica
     a força de cada rotor do drone i (perda física de empuxo).
+
+    lighthouse: um lighthouse.Estacoes (ou True, a sala de lighthouse_sala.yaml). O firmware recebe os
+    ângulos das estações no lugar da pose verdadeira. A "flash" de cada drone (eeprom.bin, com o mapa do
+    Lighthouse) fica entre execuções, como no drone real; apagar_flash=True começa com ela vazia.
     """
 
-    def __init__(self, spawn=((0.0, 0.0),), massa=None, log=print):
+    def __init__(self, spawn=((0.0, 0.0),), massa=None, log=print, lighthouse=None, apagar_flash=False):
         if not instalado():
             raise RuntimeError("CrazySim não instalado: use o botão 'Instalar CrazySim' (ou instalar()).")
         if subprocess.run(["pgrep", "-x", "cf2"], capture_output=True).returncode == 0:
@@ -145,6 +164,8 @@ class Simulador:
         self.log, self.fws = log, []
         for i in range(len(spawn)):
             pasta = CF2.parent / str(i); pasta.mkdir(exist_ok=True)
+            if apagar_flash:
+                (pasta / "eeprom.bin").unlink(missing_ok=True)
             fw = subprocess.Popen([str(CF2), str(PORTA + i)], cwd=pasta,
                                   stdout=open(pasta / "out.log", "w"), stderr=open(pasta / "error.log", "w"))
             atexit.register(fw.kill)            # não deixa o firmware órfão se o programa fechar no meio
@@ -159,6 +180,13 @@ class Simulador:
                                      noise_model=cs.SensorNoiseModel(dt=DT), ground_effect=True, downwash=self.multi)
         self.m, self.d, self.agentes = self.sim.model, self.sim.data, self.sim.agents
         self.agente = self.agentes[0]
+        self._qpos0 = self.d.qpos.copy()         # drones parados no chão, para colocar()
+        if lighthouse is True:
+            lighthouse = Estacoes()
+        self.lighthouse = lighthouse
+        if lighthouse is not None:
+            for a in self.agentes:
+                a._sock = SocketSemPose(a._sock)
         self.eficiencia = [1.0] * len(spawn)
         self.atraso_max = 0.0                    # s, maior atraso de um passo em relação ao tempo real
         self.lock = threading.Lock()
@@ -198,6 +226,8 @@ class Simulador:
                 mujoco.mj_step(self.m, self.d)
                 for a in self.agentes:
                     a.send_sensor_data()
+                if self.lighthouse is not None:
+                    self._lighthouse(k)
             k += 1
             self._apos_passo(k)
             espera = inicio + k * DT - time.perf_counter()
@@ -205,6 +235,28 @@ class Simulador:
                 time.sleep(espera)
             else:
                 self.atraso_max = max(self.atraso_max, -espera)
+
+    def _lighthouse(self, k):
+        """A cada volta de cada estação (as estações defasadas), os ângulos dela para cada drone."""
+        passos = round(PERIODO_LH / DT)
+        for j, bs in enumerate(self.lighthouse.ids):
+            if (k + j * passos // len(self.lighthouse.ids)) % passos:
+                continue
+            for a in self.agentes:
+                if a._firmware_addr:
+                    R = self.d.xmat[a._body_id].reshape(3, 3)
+                    for pacote in self.lighthouse.pacotes(bs, self.d.xpos[a._body_id], R):
+                        a._sock._sock.sendto(pacote, a._firmware_addr)
+
+    def colocar(self, x, y, yaw=0.0, i=0):
+        """Põe o drone i parado no chão em (x, y), com a guinada dada (rad): as mãos de quem calibra."""
+        with self.lock:
+            corpo = self.m.body(f"cf{i}_drone")
+            q, v = self.m.jnt_qposadr[corpo.jntadr[0]], self.m.jnt_dofadr[corpo.jntadr[0]]
+            self.d.qpos[q:q + 3] = [x, y, self._qpos0[q + 2]]
+            self.d.qpos[q + 3:q + 7] = [np.cos(yaw / 2), 0.0, 0.0, np.sin(yaw / 2)]
+            self.d.qvel[v:v + 6] = 0.0
+            mujoco.mj_forward(self.m, self.d)
 
     def _apos_passo(self, k):
         """Gancho chamado depois de cada passo da física, fora da trava (o MEIA usa para a janela)."""
