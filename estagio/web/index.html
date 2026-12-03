@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1720">
+<title>Calibração Lighthouse</title>
+<style>
+:root {
+  --bg: #f4f6f8; --card: #ffffff; --ink: #14202b; --muted: #5b6b79; --line: #dde3e8;
+  --accent: #0b7a75; --accent-ink: #ffffff; --accent-soft: #dff1ef;
+  --ok: #1a7f37; --ok-soft: #dcf3e2; --warn: #9a6700; --warn-soft: #fff1cc; --bad: #c62828; --bad-soft: #fde2e1;
+  --shadow: 0 1px 2px rgba(16,24,32,.06), 0 2px 8px rgba(16,24,32,.05);
+  --r: 14px; --nav-h: 64px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1720; --card: #17222d; --ink: #e8eef3; --muted: #93a4b3; --line: #263442;
+    --accent: #3cc2b9; --accent-ink: #062523; --accent-soft: #123a38;
+    --ok: #4ccb6e; --ok-soft: #133524; --warn: #e6b341; --warn-soft: #3a2e10; --bad: #ff7a72; --bad-soft: #3f1a1a;
+    --shadow: none;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); overflow-x: clip; }
+body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); min-height: 100dvh; }
+.num { font-variant-numeric: tabular-nums; }
+
+header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px; display: flex; align-items: center; gap: 10px;
+  border-bottom: 1px solid var(--line); }
+header h1 { font-size: 17px; margin: 0; flex: 1; letter-spacing: .1px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 5px 10px; border-radius: 99px;
+  background: var(--card); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.pill.on i { background: var(--ok); } .pill.err i { background: var(--bad); }
+
+#busy { display: none; margin: 10px 16px 0; padding: 12px 14px; border-radius: var(--r); background: var(--accent-soft);
+  color: var(--ink); font-weight: 600; align-items: center; gap: 10px; }
+#busy.show { display: flex; }
+.spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--accent); border-right-color: transparent;
+  animation: girar .8s linear infinite; flex: none; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+main { padding: 12px 16px 170px; max-width: 640px; margin: 0 auto; }
+section[data-aba] { display: none; } section[data-aba].ativa { display: block; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 18px 4px 8px; font-weight: 650; }
+.card { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); border: 1px solid var(--line);
+  padding: 14px; margin-bottom: 10px; }
+.card p { margin: 0 0 10px; } .card p:last-child { margin-bottom: 0; }
+.muted { color: var(--muted); font-size: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.met { background: var(--bg); border-radius: 10px; padding: 10px; text-align: center; }
+.met b { display: block; font-size: 22px; font-weight: 700; }
+.met span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--bg); padding: 4px; border-radius: 12px; margin-bottom: 10px; }
+.seg button { border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 600; padding: 10px 0; border-radius: 9px; min-height: 44px; }
+.seg button.sel { background: var(--card); box-shadow: var(--shadow); color: var(--accent); }
+
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; border-radius: 12px;
+  border: 0; font: inherit; font-weight: 650; font-size: 16px; background: var(--accent); color: var(--accent-ink); padding: 0 16px; }
+.btn.sec { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+.btn.perigo { background: var(--bad); color: #fff; }
+.btn:disabled { opacity: .45; }
+.btn + .btn { margin-top: 8px; }
+.link { background: none; border: 0; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; padding: 12px 4px; min-height: 44px; }
+
+.barra { margin: 10px 0; }
+.barra .topo { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px; }
+.barra .trilho { height: 10px; background: var(--bg); border-radius: 99px; overflow: hidden; position: relative; }
+.barra .cheio { height: 100%; border-radius: 99px; transition: width .4s; }
+.barra .marca { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--muted); opacity: .6; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+
+
+.chip { display: inline-block; white-space: nowrap; font-size: 12.5px; font-weight: 650; padding: 3px 9px; border-radius: 99px; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); } .chip.bad { background: var(--bad-soft); color: var(--bad); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); } .chip.neu { background: var(--bg); color: var(--muted); }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+td, th { padding: 7px 4px; text-align: left; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); font-size: 12.5px; }
+td.r, th.r { text-align: right; }
+tr:last-child td { border-bottom: 0; }
+
+.veredito { text-align: center; padding: 18px 14px; }
+.veredito b { display: block; font-size: 24px; }
+.veredito.ok { background: var(--ok-soft); color: var(--ok); } .veredito.bad { background: var(--bad-soft); color: var(--bad); }
+
+input[type=number] { width: 100%; min-height: 50px; font: inherit; font-size: 18px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.dist { display: grid; grid-template-columns: 1fr 64px 64px; gap: 6px; }
+.dist button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-weight: 650;
+  border-radius: 12px; min-height: 50px; }
+.dist button.sel { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.aviso { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 8px 10px; font-size: 14px; font-weight: 600; }
+label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+
+.acoes { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 4;
+  padding: 10px 16px; background: linear-gradient(to top, var(--bg) 75%, transparent); }
+.acoes > div { max-width: 640px; margin: 0 auto; }
+.acoes:empty { display: none; }
+
+nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--card); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: env(safe-area-inset-bottom); }
+nav button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 600;
+  height: var(--nav-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+nav button svg { width: 24px; height: 24px; }
+nav button.ativa { color: var(--accent); }
+
+#toast { position: fixed; left: 16px; right: 16px; top: calc(64px + env(safe-area-inset-top)); z-index: 10; padding: 12px 14px;
+  border-radius: 12px; background: var(--bad); color: #fff; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25);
+  transform: translateY(-140%); opacity: 0; transition: .25s; max-width: 608px; margin: 0 auto; }
+#toast.show { transform: none; opacity: 1; }
+#toast.ok { background: var(--ok); }
+
+.log { font-size: 13.5px; }
+.log span, td, .card p, .card li { overflow-wrap: anywhere; }
+.log span { min-width: 0; }
+.log div { padding: 6px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px; }
+.log div:last-child { border-bottom: 0; }
+.log time { color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+.log .erro { color: var(--bad); } .log .ok { color: var(--ok); }
+.vista { position: relative; padding: 0; overflow: hidden; }
+.vista canvas { display: block; width: 100%; height: min(92vw, 440px); touch-action: none; cursor: grab; }
+.vista .leg { position: absolute; left: 10px; bottom: 68px; font-size: 12.5px; line-height: 1.5; pointer-events: none;
+  background: color-mix(in srgb, var(--card) 80%, transparent); padding: 6px 8px; border-radius: 8px; }
+.vista .leg b { font-variant-numeric: tabular-nums; }
+.vistas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
+.vistas button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px;
+  font-weight: 600; min-height: 42px; border-radius: 10px; }
+.vistas button.sel { border-color: var(--accent); color: var(--accent); }
+@media (min-width: 700px) { main { padding-top: 20px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Calibração Lighthouse</h1>
+  <span class="pill" id="pill"><i></i><span>…</span></span>
+</header>
+<div id="busy"><div class="spin"></div><span></span></div>
+<div id="toast"></div>
+
+<main>
+  <!-- ======================================================= DRONE -->
+  <section data-aba="drone" class="ativa">
+    <h2>Drone</h2>
+    <div class="card">
+      <div class="seg" id="seg-drones"></div>
+      <div id="btn-conexao"></div>
+    </div>
+    <div id="drone-vivo"></div>
+  </section>
+
+  <!-- ======================================================= GEOMETRIA -->
+  <section data-aba="geometria">
+    <div id="geo-inicio">
+      <h2>Geometria das estações</h2>
+      <div class="card">
+        <p>Refaça a geometria quando uma estação for movida ou remontada. Ponha o drone parado na <b>origem</b>, plano, com o
+        <b>nariz para +x</b>, e toque em medir: cada estação é resolvida pelos 4 sensores do deck.</p>
+        <p class="muted">Nada é gravado no drone até você confirmar. Depois de gravar, faça a conferência com trena.</p>
+      </div>
+    </div>
+    <div id="geo"></div>
+  </section>
+
+  <!-- ======================================================= CONFERÊNCIA -->
+  <section data-aba="conferencia">
+    <div id="conf-inicio">
+      <h2>Conferência com trena</h2>
+      <div class="card">
+        <p>Marque no chão: a <b>origem</b>, <b class="dist-txt">50 cm</b> em +x e <b class="dist-txt">50 cm</b> em +y. Em cada ponto o drone fica parado, com o nariz para +x.
+          O erro tem de ficar abaixo de <b class="num" id="tol">3</b> cm.</p>
+        <label for="dist-conf">Distância do ponto em +x (e em +y), em cm</label>
+        <div class="dist">
+          <input id="dist-conf" class="dist-in" type="number" inputmode="decimal" min="20" max="150" step="0.1">
+          <button type="button" data-cm="50">50</button><button type="button" data-cm="60">60</button>
+        </div>
+        <label for="caixa" style="margin-top:12px">Altura da caixa (cm), para conferir o z — opcional</label>
+        <input id="caixa" type="number" inputmode="decimal" min="2" max="150" step="0.1" placeholder="ex.: 30">
+      </div>
+    </div>
+    <div id="conf"></div>
+  </section>
+
+  <!-- ======================================================= MAPA -->
+  <section data-aba="mapa">
+    <h2>Vista 3D</h2>
+    <div class="card vista">
+      <canvas id="cena" aria-label="Vista 3D das estações e do drone"></canvas>
+      <div class="leg" id="leg"></div>
+      <div class="vistas"><button data-v="3d" class="sel">3D</button><button data-v="topo">Topo</button><button data-v="frente">Frente</button></div>
+    </div>
+    <p class="muted" style="margin:-2px 4px 0">Um dedo gira, dois dedos aproximam. Linha cheia: estação vista pelo drone.</p>
+    <div id="sala"></div>
+    <h2>Registro</h2>
+    <div class="card log" id="log"></div>
+  </section>
+</main>
+
+<div class="acoes" id="acoes"></div>
+
+<nav>
+  <button data-ir="drone" class="ativa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8 8l2.5 2.5M16 8l-2.5 2.5M8 16l2.5-2.5M16 16l-2.5-2.5"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>Drone</button>
+  <button data-ir="geometria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20l8-16 8 16"/><path d="M7.5 13h9"/><circle cx="12" cy="4" r="1.3"/></svg>Geometria</button>
+  <button data-ir="conferencia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M7 8v3M11 8v4M15 8v3M19 8v2"/></svg>Conferência</button>
+  <button data-ir="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>Mapa</button>
+</nav>
+
+<script>
+const codigo = new URLSearchParams(location.search).get("c") || "";
+let E = null, aba = "drone", droneEscolhido = null, falhas = 0;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const poe = (el, html) => { el = typeof el === "string" ? $(el) : el; if (el._h !== html) { el._h = html; el.innerHTML = html; } };
+const fx = (v, n = 2) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(n);
+
+// distância do ponto em +x: a mesma nas duas abas, lembrada neste aparelho
+let distCm = null;
+try { distCm = localStorage.getItem("distCm"); } catch (e) {}
+function porDist(v) {
+  distCm = String(v);
+  try { localStorage.setItem("distCm", distCm); } catch (e) {}
+  document.querySelectorAll(".dist-in").forEach(i => { if (document.activeElement !== i) i.value = distCm; });
+  document.querySelectorAll(".dist button").forEach(b => b.classList.toggle("sel", b.dataset.cm === distCm));
+  document.querySelectorAll(".dist-txt").forEach(b => b.textContent = `${distCm || "?"} cm`);
+}
+document.querySelectorAll(".dist-in").forEach(i => i.oninput = () => porDist(i.value));
+document.querySelectorAll(".dist button").forEach(b => b.onclick = () => porDist(b.dataset.cm));
+
+// ------------------------------------------------------------- rede
+async function api(caminho, corpo) {
+  const r = await fetch(caminho, { method: corpo === undefined ? "GET" : "POST",
+    headers: { "X-Codigo": codigo, "Content-Type": "application/json" },
+    body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  const j = await r.json().catch(() => ({ erro: "resposta inválida" }));
+  if (!r.ok) throw new Error(j.erro || r.statusText);
+  return j;
+}
+async function acao(caminho, corpo = {}, confirmar) {
+  if (confirmar && !confirm(confirmar)) return;
+  try { await api(caminho, corpo); atualizar(); }
+  catch (e) { toast(e.message); }
+}
+function toast(texto, ok) {
+  const t = $("#toast"); t.textContent = texto; t.className = "show" + (ok ? " ok" : "");
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = "", 4500);
+}
+async function atualizar() {
+  try { E = await api("/api/estado"); falhas = 0; desenhar(); }
+  catch (e) { if (++falhas > 2) pill("sem servidor", "err"); }
+}
+let ultimaLeitura = 0;
+setInterval(() => { const agora = Date.now();
+  if (!document.hidden && agora - ultimaLeitura >= (aba === "mapa" ? 250 : 700)) { ultimaLeitura = agora; atualizar(); } }, 125);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) atualizar(); });
+
+// ------------------------------------------------------------- navegação
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => irPara(b.dataset.ir));
+function irPara(a) {
+  aba = a;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("ativa", b.dataset.ir === a));
+  document.querySelectorAll("section[data-aba]").forEach(s => s.classList.toggle("ativa", s.dataset.aba === a));
+  scrollTo(0, 0); if (E) desenhar();
+  if (a === "mapa") cena.iniciar(); else cena.parar();
+}
+
+// ------------------------------------------------------------- desenho
+function pill(texto, cls) { const p = $("#pill"); p.className = "pill " + (cls || ""); p.lastElementChild.textContent = texto; }
+
+function desenhar() {
+  const d = E.drone;
+  if (d) pill(`${d.nome} · ${d.bateria.toFixed(2)} V`, d.mudo ? "err" : "on"); else pill("sem drone");
+  const b = $("#busy"); b.classList.toggle("show", !!E.ocupado); b.lastElementChild.textContent = E.ocupado ? E.ocupado + "…" : "";
+  $("#tol").textContent = E.limites.tolerancia_cm.toFixed(0);
+  if (!desenhar.distPosta) { desenhar.distPosta = true; porDist(distCm || Math.round(E.limites.distancia_cm)); }
+  desenharDrone(); desenharGeometria(); desenharConferencia(); desenharSala(); desenharAcoes();
+}
+
+function barra(rotulo, valor, max, min, ativo) {
+  const pct = Math.min(100, valor / max * 100), cor = valor >= min ? "var(--ok)" : valor >= min / 2 ? "var(--warn)" : "var(--bad)";
+  return `<div class="barra"><div class="topo"><span><span class="dot" style="background:${ativo ? "var(--ok)" : "var(--bad)"}"></span>${rotulo}</span>
+    <span class="num"><b>${valor}</b> /s</span></div>
+    <div class="trilho"><div class="cheio" style="width:${pct}%;background:${cor}"></div><div class="marca" style="left:${min / max * 100}%"></div></div></div>`;
+}
+
+function desenharDrone() {
+  const d = E.drone;
+  if (!droneEscolhido) droneEscolhido = d ? d.nome : E.drones[0];
+  poe("#seg-drones", E.drones.map(n =>
+    `<button class="${n === (d ? d.nome : droneEscolhido) ? "sel" : ""}" ${d ? "disabled" : ""} onclick="droneEscolhido='${n}';desenhar()">${n}</button>`).join(""));
+  poe("#btn-conexao", d
+    ? `<button class="btn sec" onclick="acao('/api/desconectar')" ${E.ocupado ? "disabled" : ""}>Desconectar</button>`
+    : `<button class="btn" onclick="acao('/api/conectar',{drone:droneEscolhido})" ${E.ocupado ? "disabled" : ""}>Conectar ao ${droneEscolhido}</button>`);
+  if (!d) { poe("#drone-vivo", `<p class="muted" style="padding:0 4px">Ligue o drone, tire o USB e conecte. As estações precisam de ~20 s com o drone à vista.</p>`); return; }
+  const [x, y, z] = d.posicao, min = E.limites.taxa_min;
+  poe("#drone-vivo", `
+    <h2>Posição estimada</h2>
+    <div class="card"><div class="grid3 num">
+      <div class="met"><b>${fx(x)}</b><span>x (m)</span></div>
+      <div class="met"><b>${fx(y)}</b><span>y (m)</span></div>
+      <div class="met"><b>${fx(z)}</b><span>z (m)</span></div></div>
+      <div class="grid2 num" style="margin-top:8px">
+      <div class="met"><b>${fx(d.psi, 0)}°</b><span>guinada ψ</span></div>
+      <div class="met"><b>${d.bateria.toFixed(2)} V</b><span>${d.usb ? "no USB" : "bateria"}</span></div></div>
+      ${d.mudo ? `<p class="chip bad" style="margin-top:10px">sem dados do rádio</p>` : ""}</div>
+    <h2>Estações</h2>
+    <div class="card">
+      ${barra("Estação 1", d.taxas[0], 400, min, d.estacoes[0])}
+      ${barra("Estação 2", d.taxas[1], 400, min, d.estacoes[1])}
+      <p class="muted">Medições/s que o estimador usa. A marca é o mínimo para voar (${min}/s). Com o drone parado, as duas devem ficar acima dela.</p>
+    </div>`);
+}
+
+function desenharGeometria() {
+  const g = E.geometria;
+  $("#geo-inicio").style.display = g ? "none" : "";
+  poe("#geo", !g ? "" : `<h2>Estações medidas</h2><div class="card">
+      <table class="num"><tr><th>Estação</th><th class="r">x</th><th class="r">y</th><th class="r">z (m)</th></tr>
+      ${g.estacoes.map(b => `<tr><td>${b.id}</td>${b.origem.map(v => `<td class="r">${fx(v)}</td>`).join("")}</tr>`).join("")}</table>
+      <button class="link" onclick="acao('/api/geometria/cancelar',{})">Descartar e medir de novo</button>
+    </div>`);
+}
+
+function desenharConferencia() {
+  const c = E.conferencia;
+  $("#conf-inicio").style.display = c ? "none" : "";
+  if (!c) { poe("#conf", E.drone ? "" : `<p class="muted" style="padding:0 4px">Conecte um drone na aba Drone.</p>`); return; }
+  const i = c.pontos.length;
+  const linhas = c.previstos.map((p, k) => {
+    const m = c.pontos[k];
+    const st = m ? (m.ok ? `<span class="chip ok">${(m.erro_m * 100).toFixed(1)} cm</span>` : `<span class="chip bad">${(m.erro_m * 100).toFixed(1)} cm</span>`)
+      : k === i ? `<span class="chip warn">agora</span>` : `<span class="chip neu">—</span>`;
+    return `<tr><td class="num">${k + 1}</td><td>${esc(p.onde.split(",")[0])}</td><td class="r">${st}</td></tr>`;
+  }).join("");
+  let topo;
+  if (c.fim) {
+    const ok = !c.problemas.length;
+    topo = `<div class="card veredito ${ok ? "ok" : "bad"}"><b>${ok ? "Mapa aprovado" : "Mapa reprovado"}</b>
+      ${ok ? "Pode seguir para o pré-voo (verificar)." : "Refaça a geometria e confira de novo."}</div>
+      ${ok ? "" : `<div class="card"><ul style="margin:0;padding-left:18px">${c.problemas.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>`}`;
+  } else {
+    const p = c.previstos[i];
+    topo = `<h2>Ponto ${i + 1} de ${c.previstos.length}</h2><div class="card"><p style="font-size:18px;font-weight:650">Ponha o drone ${esc(p.onde)}.</p>
+      <p class="muted">Solte, tire a mão e então meça. Esperado: <span class="num">(${p.esperado.map(v => v.toFixed(2)).join(", ")}) m</span>.</p>
+      ${c.problemas.length && !c.pontos.length ? `<p class="chip bad">${esc(c.problemas[0])}</p>` : ""}</div>`;
+  }
+  const ult = c.pontos[i - 1];
+  const det = ult ? `<p class="muted num">Último: medido (${ult.medido.map(v => v.toFixed(3)).join(", ")}) m · variação ${(ult.variacao_m * 100).toFixed(1)} cm ·
+    ψ ${fx(ult.psi_graus, 0)}° · ${ult.estacoes} estações · pior ${ult.taxa_pior_estacao.toFixed(0)}/s</p>` : "";
+  poe("#conf", `${topo}<h2>Pontos</h2><div class="card"><table>${linhas}</table>${det}
+    ${c.fim ? "" : `<button class="link" onclick="acao('/api/conferencia/cancelar',{},'Cancelar a conferência?')">Cancelar conferência</button>`}</div>`);
+}
+
+function desenharSala() {
+  const s = E.sala, c = s.conferencia;
+  const est = s.estacoes.length ? `<table class="num"><tr><th>Estação</th><th class="r">x</th><th class="r">y</th><th class="r">z (m)</th></tr>
+    ${s.estacoes.map(b => `<tr><td>${b.id}</td>${b.origem.map(v => `<td class="r">${fx(v)}</td>`).join("")}</tr>`).join("")}</table>`
+    : `<p class="muted">Sem mapa da sala.</p>`;
+  const quando = s.modificado ? new Date(s.modificado * 1000).toLocaleString("pt-BR") : "—";
+  poe("#sala", `<h2>Mapa da sala</h2><div class="card">${est}<p class="muted" style="margin-top:8px">Gravado em ${quando}</p></div>
+    <h2>Última conferência</h2><div class="card">
+    ${s.pendencia ? `<p><span class="chip warn">pendente</span> ${esc(s.pendencia)}</p>` : `<p><span class="chip ok">válida</span> o pré-voo aceita este mapa</p>`}
+    ${c ? `<p class="muted">${new Date(c.quando).toLocaleString("pt-BR")} · ${esc(c.drone.slice(-2))}${c.mapa_atual ? "" : " · feita com o mapa anterior, não vale para o atual"}</p>
+      <table>${c.pontos.map((p, k) => `<tr><td class="num">${k + 1}</td><td>${esc(p.onde.split(",")[0])}</td>
+      <td class="r"><span class="chip ${!c.mapa_atual ? "neu" : p.ok ? "ok" : "bad"} num">${p.erro_cm} cm</span></td></tr>`).join("")}</table>` : ""}</div>`);
+  poe("#log", E.mensagens.length ? E.mensagens.map(m =>
+    `<div><time>${new Date(m.t * 1000).toLocaleTimeString("pt-BR")}</time><span class="${m.tipo}">${esc(m.texto)}</span></div>`).join("")
+    : `<span class="muted">Nada ainda.</span>`);
+}
+
+function desenharAcoes() {
+  const d = E.drone, oc = !!E.ocupado, g = E.geometria, c = E.conferencia;
+  let h = "";
+  if (aba === "geometria") {
+    h = !g ? `<button class="btn" ${d && !oc ? "" : "disabled"} onclick="acao('/api/geometria/nova',{})">${d ? "Drone na origem · medir" : "Conecte um drone primeiro"}</button>`
+      : `<button class="btn" ${oc ? "disabled" : ""} onclick="acao('/api/geometria/gravar',{},'Gravar esta geometria no drone e torná-la o mapa da sala? O mapa atual vai para out/voo_real/.')">Gravar no drone e na sala</button>`;
+  } else if (aba === "conferencia") {
+    if (!c) h = `<button class="btn" ${d && !oc ? "" : "disabled"} onclick="acao('/api/conferencia/nova',{caixa_cm:$('#caixa').value,distancia_cm:distCm})">Drone na origem · começar</button>`;
+    else if (!c.fim) h = `<button class="btn" ${oc ? "disabled" : ""} onclick="acao('/api/conferencia/medir')">Medir ponto ${c.pontos.length + 1}</button>`;
+    else h = `<button class="btn sec" onclick="acao('/api/conferencia/cancelar')">Nova conferência</button>`;
+  }
+  poe("#acoes", h ? `<div>${h}</div>` : "");
+}
+
+// ------------------------------------------------------------- vista 3D (canvas, sem bibliotecas)
+const cena = (() => {
+  const cv = $("#cena"), ctx = cv.getContext("2d");
+  const VISTAS = { "3d": [-125, 28], topo: [-90, 89.5], frente: [-90, 4] };
+  let az = -125, el = 28, dist = 7, alvo = [0, 0, 1], rodando = false, dronePos = null, droneVis = null, rastro = [];
+  let ptrs = new Map(), pinca = null;
+
+  function cor(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const crz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const nor = a => { const n = Math.hypot(...a) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
+
+  function camera(W, H) {
+    const ra = az * Math.PI / 180, re = el * Math.PI / 180;
+    const pos = [alvo[0] + dist * Math.cos(re) * Math.cos(ra), alvo[1] + dist * Math.cos(re) * Math.sin(ra), alvo[2] + dist * Math.sin(re)];
+    const f = nor(sub(alvo, pos)), r = nor(crz(f, [0, 0, 1])), u = crz(r, f);
+    const foco = Math.min(W, H) * 1.25;
+    return p => { const d = sub(p, pos), z = dot(d, f);
+      return z < 0.05 ? null : [W / 2 + foco * dot(d, r) / z, H / 2 - foco * dot(d, u) / z, z]; };
+  }
+  function linha(P, a, b, estilo, larg = 1, tracejado) {
+    const A = P(a), B = P(b); if (!A || !B) return;
+    ctx.beginPath(); ctx.setLineDash(tracejado || []); ctx.strokeStyle = estilo; ctx.lineWidth = larg;
+    ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function texto(P, p, t, estilo, dx = 6, dy = -6) {
+    const A = P(p); if (!A) return; ctx.fillStyle = estilo; ctx.fillText(t, A[0] + dx, A[1] + dy);
+  }
+  function seta(P, a, dir, comp, estilo, larg) {
+    const b = [a[0] + dir[0] * comp, a[1] + dir[1] * comp, a[2] + dir[2] * comp];
+    linha(P, a, b, estilo, larg);
+    const A = P(a), B = P(b); if (!A || !B) return;
+    const ang = Math.atan2(B[1] - A[1], B[0] - A[0]), k = 8;
+    ctx.beginPath(); ctx.fillStyle = estilo; ctx.moveTo(B[0], B[1]);
+    ctx.lineTo(B[0] - k * Math.cos(ang - .45), B[1] - k * Math.sin(ang - .45));
+    ctx.lineTo(B[0] - k * Math.cos(ang + .45), B[1] - k * Math.sin(ang + .45)); ctx.fill();
+  }
+
+  function quadro() {
+    if (!rodando) return;
+    requestAnimationFrame(quadro);
+    const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    ctx.font = "600 12px system-ui, sans-serif";
+    if (!E) return;
+    const P = camera(W, H), ink = cor("--ink"), muted = cor("--muted"), line = cor("--line");
+    const est = E.sala.estacoes, d = E.drone;
+
+    // chão: grade de 0,5 m que cobre as estações
+    const extra = d && Math.hypot(...d.posicao) < 10 ? [d.posicao] : [];
+    const xs = est.map(e => e.origem[0]).concat([-1, 1], extra.map(p => p[0])), ys = est.map(e => e.origem[1]).concat([-1, 1], extra.map(p => p[1]));
+    const x0 = Math.floor(Math.min(...xs) * 2) / 2 - .5, x1 = Math.ceil(Math.max(...xs) * 2) / 2 + .5;
+    const y0 = Math.floor(Math.min(...ys) * 2) / 2 - .5, y1 = Math.ceil(Math.max(...ys) * 2) / 2 + .5;
+    for (let x = x0; x <= x1 + 1e-6; x += .5) linha(P, [x, y0, 0], [x, y1, 0], line, Number.isInteger(x) ? 1.2 : .6);
+    for (let y = y0; y <= y1 + 1e-6; y += .5) linha(P, [x0, y, 0], [x1, y, 0], line, Number.isInteger(y) ? 1.2 : .6);
+
+    // eixos da sala (1 m)
+    seta(P, [0, 0, 0], [1, 0, 0], 1, "#e5484d", 2.2); texto(P, [1.08, 0, 0], "x", "#e5484d");
+    seta(P, [0, 0, 0], [0, 1, 0], 1, "#30a46c", 2.2); texto(P, [0, 1.08, 0], "y", "#30a46c");
+    seta(P, [0, 0, 0], [0, 0, 1], 1, "#3e8ed0", 2.2); texto(P, [0, 0, 1.08], "z", "#3e8ed0");
+
+    // drone (suavizado entre leituras)
+    if (d) {
+      const alvoD = [...d.posicao, d.psi];
+      droneVis = droneVis ? droneVis.map((v, i) => v + (alvoD[i] - v) * (i === 3 ? 1 : .25)) : alvoD;
+      if (!dronePos || Math.hypot(...sub(alvoD, dronePos)) > .01) { dronePos = alvoD.slice(0, 3); rastro = rastro.concat([dronePos]).slice(-80); }
+    } else droneVis = null;
+
+    // estações: posição, prumo até o chão, eixo óptico e raio até o drone
+    est.forEach((e, i) => {
+      const o = e.origem, vista = d && d.estacoes[i];
+      linha(P, o, [o[0], o[1], 0], muted, 1, [3, 4]);
+      if (droneVis) linha(P, o, droneVis.slice(0, 3), vista ? cor("--ok") : cor("--bad"), vista ? 1.6 : 1, vista ? [] : [5, 5]);
+      seta(P, o, e.direcao, .6, cor("--accent"), 2);
+      const A = P(o); if (!A) return;
+      const s = Math.max(7, 90 / A[2]);
+      ctx.fillStyle = cor("--card"); ctx.strokeStyle = ink; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(A[0] - s / 2, A[1] - s / 2, s, s, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = ink; ctx.fillText(`E${e.id}`, A[0] + s / 2 + 4, A[1] - s / 2);
+      if (d) { ctx.fillStyle = muted; ctx.fillText(`${d.taxas[i]}/s`, A[0] + s / 2 + 4, A[1] + 9); }
+    });
+
+    if (droneVis) {
+      const [x, y, z, psi] = droneVis, p = [x, y, z];
+      for (let k = 1; k < rastro.length; k++) linha(P, rastro[k - 1], rastro[k], cor("--accent"), 1.2);
+      linha(P, p, [x, y, 0], ink, 1, [2, 3]);
+      const S = P([x, y, 0]); if (S) { ctx.fillStyle = muted; ctx.beginPath(); ctx.ellipse(S[0], S[1], 6, 3, 0, 0, 7); ctx.fill(); }
+      const r = psi * Math.PI / 180; seta(P, p, [Math.cos(r), Math.sin(r), 0], .3, ink, 2.4);
+      const A = P(p);
+      if (A) { const s = Math.max(5, 40 / A[2]);
+        ctx.fillStyle = d.mudo ? cor("--bad") : cor("--accent"); ctx.strokeStyle = cor("--card"); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(A[0], A[1], s, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = ink; ctx.fillText(d.nome, A[0] + s + 4, A[1] + 4); }
+    }
+    poe("#leg", d ? `<b>${d.nome}</b> x <b>${fx(d.posicao[0])}</b> y <b>${fx(d.posicao[1])}</b> z <b>${fx(d.posicao[2])}</b> m<br>ψ <b>${fx(d.psi, 0)}°</b> · estações ${d.estacoes.map((v, i) => `E${i + 1} ${v ? "✓" : "✗"}`).join(" ")}`
+      : "sem drone conectado");
+  }
+
+  function escolher(v) {
+    [az, el] = VISTAS[v];
+    document.querySelectorAll(".vistas button").forEach(b => b.classList.toggle("sel", b.dataset.v === v));
+  }
+  document.querySelectorAll(".vistas button").forEach(b => b.onclick = () => escolher(b.dataset.v));
+  cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); });
+  cv.addEventListener("pointermove", e => {
+    if (!ptrs.has(e.pointerId)) return;
+    const ant = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 1) {
+      az -= (e.clientX - ant[0]) * .4; el = Math.max(2, Math.min(89.5, el + (e.clientY - ant[1]) * .3));
+      document.querySelectorAll(".vistas button").forEach(b => b.classList.remove("sel"));
+    } else if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinca) dist = Math.max(2, Math.min(20, dist * pinca / dd)); pinca = dd;
+    }
+  });
+  const soltar = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinca = null; };
+  cv.addEventListener("pointerup", soltar); cv.addEventListener("pointercancel", soltar);
+  cv.addEventListener("wheel", e => { e.preventDefault(); dist = Math.max(2, Math.min(20, dist * Math.exp(e.deltaY * .001))); }, { passive: false });
+
+  return {
+    iniciar() {
+      if (E && E.sala.estacoes.length) {   // centra a vista entre as estações e o chão
+        const o = E.sala.estacoes.map(e => e.origem).concat(E.drone && Math.hypot(...E.drone.posicao) < 10 ? [E.drone.posicao] : []);
+        alvo = [o.reduce((s, p) => s + p[0], 0) / o.length, o.reduce((s, p) => s + p[1], 0) / o.length, 1];
+        dist = Math.max(4, 2.6 * Math.max(...o.map(p => Math.hypot(p[0] - alvo[0], p[1] - alvo[1]))) + 3);
+      }
+      if (!rodando) { rodando = true; requestAnimationFrame(quadro); }
+    },
+    parar() { rodando = false; },
+  };
+})();
+
+atualizar();
+</script>
+</body>
+</html>
