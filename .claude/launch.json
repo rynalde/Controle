@@ -14,20 +14,6 @@
         "3210"
       ],
       "port": 3210
-    },
-    {
-      "name": "calibracao-web",
-      "runtimeExecutable": "env",
-      "runtimeArgs": [
-        "ESTAGIO_WEB_CODIGO=teste",
-        "uv",
-        "run",
-        "python",
-        "-m",
-        "estagio",
-        "web"
-      ],
-      "port": 8765
     }
   ]
 }
