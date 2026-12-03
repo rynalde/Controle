@@ -1,3 +1,105 @@
+diff --git a/simulator_files/mujoco/crazysim.py b/simulator_files/mujoco/crazysim.py
+index d4a7eb9..8c4a680 100644
+--- a/simulator_files/mujoco/crazysim.py
++++ b/simulator_files/mujoco/crazysim.py
+@@ -1334,39 +1334,61 @@ class CrazySimMuJoCo:
+                 _rtf_wall_start = wall_now
+                 _rtf_sim_start = self.data.time
+ 
++        # Pacing by deadline: sleep until start + k*dt. Sleeping dt - elapsed on every
++        # step never makes up lost time (sleep overshoots ~0.2 ms on macOS, plus render
++        # stalls), so the physics ran at ~0.75x real time against a real-time firmware.
++        _pace_start = time.perf_counter()
++        _pace_k = 0
++
++        def _pace():
++            nonlocal _pace_start, _pace_k
++            _pace_k += 1
++            sleep_t = _pace_start + _pace_k * self.dt - time.perf_counter()
++            if sleep_t > 0:
++                time.sleep(sleep_t)
++            elif sleep_t < -0.1:          # more than 100 ms behind: drop the debt
++                _pace_start = time.perf_counter()
++                _pace_k = 0
++
+         if self.visualize:
++            # Physics in its own thread, the viewer loop only renders. v.set_texts() blocks
++            # until the GUI thread draws (14-19 ms per frame on macOS/mjpython); in the same
++            # loop as mj_step it dragged the physics down to ~0.14x real time.
+             _render_interval = 1.0 / 60.0  # 60 FPS render rate
+             with mujoco.viewer.launch_passive(self.model, self.data,
+                                               show_left_ui=False,
+                                               show_right_ui=False) as v:
+-                # Force initial camera: look from behind drone toward +X.
+-                _cam_init_frames = 5
+-                _last_render = 0.0
++                def _physics():
++                    while self._running:
++                        with v.lock():
++                            _step_and_send()
++                        _update_rtf()
++                        _pace()
++
++                with v.lock():
++                    # Force initial camera: look from behind drone toward +X.
++                    v.cam.type = mujoco.mjtCamera.mjCAMERA_FREE
++                    v.cam.azimuth = 0.0
++                    v.cam.elevation = -20.0
++                    v.cam.distance = 3.0
++                    v.cam.lookat[:] = [0.0, 0.0, 0.5]
++                _pace_start = time.perf_counter()
++                physics = threading.Thread(target=_physics, daemon=True)
++                physics.start()
+                 while v.is_running() and self._running:
+                     t0 = time.perf_counter()
+-                    with v.lock():
+-                        _step_and_send()
+-                        if _cam_init_frames > 0:
+-                            v.cam.type = mujoco.mjtCamera.mjCAMERA_FREE
+-                            v.cam.azimuth = 0.0
+-                            v.cam.elevation = -20.0
+-                            v.cam.distance = 3.0
+-                            v.cam.lookat[:] = [0.0, 0.0, 0.5]
+-                            _cam_init_frames -= 1
+-                    _update_rtf()
+-                    if t0 - _last_render >= _render_interval:
+-                        v.set_texts((
+-                            mujoco.mjtFontScale.mjFONTSCALE_150,
+-                            mujoco.mjtGridPos.mjGRID_BOTTOMRIGHT,
+-                            f'RTF: {_rtf_value:.2f}x',
+-                            f't={self.data.time:.1f}s',
+-                        ))
+-                        v.sync()
+-                        _last_render = t0
+-                    elapsed = time.perf_counter() - t0
+-                    sleep_t = self.dt - elapsed
++                    v.set_texts((
++                        mujoco.mjtFontScale.mjFONTSCALE_150,
++                        mujoco.mjtGridPos.mjGRID_BOTTOMRIGHT,
++                        f'RTF: {_rtf_value:.2f}x',
++                        f't={self.data.time:.1f}s',
++                    ))
++                    v.sync()
++                    sleep_t = _render_interval - (time.perf_counter() - t0)
+                     if sleep_t > 0:
+                         time.sleep(sleep_t)
++                self._running = False
++                physics.join(timeout=2)
+             self._running = False
+         else:
+             try:
+@@ -1374,10 +1396,7 @@ class CrazySimMuJoCo:
+                     t0 = time.perf_counter()
+                     _step_and_send()
+                     _update_rtf()
+-                    elapsed = time.perf_counter() - t0
+-                    sleep_t = self.dt - elapsed
+-                    if sleep_t > 0:
+-                        time.sleep(sleep_t)
++                    _pace()
+             except KeyboardInterrupt:
+                 pass
+ 
 diff --git a/simulator_files/mujoco/launch/sitl_singleagent.sh b/simulator_files/mujoco/launch/sitl_singleagent.sh
 index ea7c5e7..7af8d12 100755
 --- a/simulator_files/mujoco/launch/sitl_singleagent.sh

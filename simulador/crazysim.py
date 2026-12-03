@@ -67,7 +67,8 @@ def _adaptar_macos(rodar):
     """O firmware SITL do CrazySim só compila e roda no Linux. No macOS:
     FreeRTOS V11.1.0, cuja porta POSIX suporta macOS (a 10.4.1 trava as tarefas), e os patches de
     simulador/macos/: seções do linker no formato Mach-O, wake time em TickType_t (64 bits), envio
-    para 127.0.0.1 em vez de 0.0.0.0, pilha fixa de pthread e o visualizador via mjpython."""
+    para 127.0.0.1 em vez de 0.0.0.0, pilha fixa de pthread, o visualizador via mjpython e, com janela,
+    a física numa thread própria com ritmo por prazo (o set_texts do mjpython travava a física em ~0,14x)."""
     rtos = FW / "vendor" / "FreeRTOS"
     rodar("git", "fetch", "-q", "--depth", "1", "https://github.com/FreeRTOS/FreeRTOS-Kernel.git",
           FREERTOS_MACOS, cwd=rtos)
