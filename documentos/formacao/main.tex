@@ -1,0 +1,355 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[top=3cm,left=3cm,right=2cm,bottom=2cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,array}
+\usepackage[font=small,labelfont=bf,labelsep=endash]{caption}
+\usepackage{indentfirst}
+\usepackage{fancyhdr}
+\usepackage[authoryear,round]{natbib}
+\usepackage[hidelinks,pdfauthor={Rynalde Gabriel Silva Serejo},
+  pdftitle={Controle de trajetória e formação multiagente para o Crazyflie 2.X}]{hyperref}
+
+\setlength{\parindent}{1.25cm}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\headheight}{15pt}
+\setcounter{tocdepth}{2}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\bibsection}{\tituloSN{Referências}}
+\addto\captionsbrazil{\renewcommand{\contentsname}{\makebox[\linewidth][c]{SUMÁRIO}}}
+\newcommand{\tituloSN}[1]{%
+  \section*{\centering\MakeUppercase{#1}}%
+  \phantomsection\addcontentsline{toc}{section}{#1}}
+\newcommand{\titulo}{Controle de trajetória e formação multiagente para o Crazyflie 2.X}
+\newcommand{\subtitulo}{DLQR em cascata e verificação formal em Lean 4}
+\newcommand{\autor}{Rynalde Gabriel Silva Serejo}
+\newcommand{\resumo}{Este relatório técnico descreve o controle cooperativo de dois ou três microveículos aéreos Crazyflie 2.X com posicionamento Lighthouse. A arquitetura combina geração de referência por planicidade diferencial, regulador linear quadrático discreto em cascata com ação integral e acoplamento relativo entre agentes. A formalização em Lean 4 cobre a condição centrípeta de uma trajetória circular, a limitação de comandos e integradores, a convergência sob contração uniforme, o erro nulo na geometria nominal e a separação entre pares sob cotas de rastreamento. O diagnóstico numérico identifica o raio espectral do regulador de estado completo para duas escolhas de pesos. O protocolo CrazySim descreve a avaliação da cascata com estimador, saturação e firmware em malha fechada. A aplicação da garantia de separação à missão depende de demonstrar as cotas de rastreamento no intervalo de interesse.}
+\newcommand{\chaves}{Crazyflie. Controle de formação. Controle ótimo discreto. Verificação formal.}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\pagenumbering{gobble}
+\begin{center}
+  \textbf{INSTITUTO FEDERAL DO MARANHÃO}\\
+  Campus Santa Inês\\[.4em]
+  \textbf{UNIVERSIDADE FEDERAL DO MARANHÃO}\\
+  Laboratório de Controle de Processos
+  \vfill
+  \MakeUppercase{\autor}
+  \vfill
+  {\Large\bfseries \MakeUppercase{\titulo}\par}
+  \medskip
+  {\large \subtitulo\par}
+  \vfill
+  São Luís\\
+  2026
+\end{center}
+\clearpage
+\pagenumbering{arabic}
+\hypersetup{pageanchor=true}
+\pagestyle{empty}
+
+\begin{center}
+  \MakeUppercase{\autor}
+  \vfill
+  {\Large\bfseries \MakeUppercase{\titulo}\par}
+  \medskip
+  {\large \subtitulo\par}
+\end{center}
+\vspace{2em}
+\begin{flushright}
+\begin{minipage}{.54\textwidth}
+Relatório técnico de estágio apresentado ao Instituto Federal do Maranhão, Campus Santa Inês. Trabalho desenvolvido no Laboratório de Controle de Processos da Universidade Federal do Maranhão.
+
+\medskip
+Supervisão: Prof. Dr. João Viana da Fonseca Neto (LCP/UFMA).
+
+\medskip
+Orientação: Prof. Dr. Ernesto Franklin Marçal Ferreira (IFMA).
+\end{minipage}
+\end{flushright}
+\vfill
+\begin{center}
+São Luís\\
+2026
+\end{center}
+\clearpage
+
+\section*{\centering RESUMO}
+\noindent\resumo
+
+\medskip
+\noindent\textbf{Palavras-chave:} \chaves
+\clearpage
+\tableofcontents
+\clearpage
+\pagestyle{fancy}
+
+\section{Introdução}
+
+Este relatório documenta a arquitetura de seguimento de trajetória e formação cooperativa de dois ou três microveículos aéreos Crazyflie 2.X no Laboratório de Controle de Processos (LCP/UFMA). O objetivo é deslocar o centroide de uma formação virtual acompanhando uma referência, limitar os comandos enviados ao firmware e avaliar a separação entre aeronaves. A operação física prevista utiliza o firmware Bitcraze e posicionamento Lighthouse. A validação descrita neste relatório é feita em simulação, com o firmware compilado para execução no computador (\textit{software-in-the-loop}, SITL).
+
+O trabalho toma como referência o modelo de trajetória do repositório e as implementações em \path{simulador/modelo.py}, \path{simulador/malha_externa.py} e \path{estagio/formacao.py}. A análise reúne identidades e invariantes matemáticos verificados em Lean 4, diagnóstico numérico do regulador de projeto e resultados de ensaios da cascata no CrazySim.
+
+\section{Arquitetura de controle}
+
+Quadricópteros Crazyflie são usados como plataforma de pesquisa e ensino em controle \citep{giernacki}. A cascata segue a arquitetura de rastreamento para nanoquadricópteros discutida por \citet{luis}. No drone, o filtro de Kalman estendido (EKF) estima pose e velocidade com dados da unidade inercial e do Lighthouse. O firmware usa controladores proporcionais, integrais e derivativos (PID) para atitude e taxa angular e distribui o esforço entre motores. No computador, a malha externa usa a telemetria de posição, velocidade e guinada para gerar comandos de rolagem, arfagem, taxa de guinada e empuxo. A interface física prevista é o Crazyradio PA. O ensaio SITL usa \texttt{cflib} sobre UDP e inclui adaptações locais do simulador para o Lighthouse.
+
+A Tabela~\ref{tab:arquitetura} lista as cadências de projeto. A primeira coluna indica onde cada cálculo é executado. Os valores representam as cadências de referência, sem caracterizar a latência de execução, o atraso de transporte ou o tempo efetivo de cada atualização do EKF.
+
+\begin{table}[htbp]
+\centering
+\caption{Subsistemas da arquitetura em cascata}
+\label{tab:arquitetura}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.32\linewidth}p{.14\linewidth}X@{}}
+\toprule
+Subsistema & Cadência & Entradas e saídas\\
+\midrule
+Firmware: EKF e Lighthouse & Embarcada & Medições inerciais e ângulos de varredura para pose e velocidade\\
+Computador: referência e formação & 50 Hz & Tempo e deslocamentos para estado e entrada de referência\\
+Computador: malha externa & 50 Hz & Estado estimado e referências para atitude e empuxo\\
+Firmware: atitude, taxa e alocação & 500 Hz & Comandos e estado estimado para sinais dos motores\\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+\raggedright\footnotesize Fonte: elaboração própria com base no plano técnico e em \path{simulador/malha_externa.py}.
+\end{table}
+
+\section{Modelagem e referência}
+
+\subsection{Dinâmica e linearização}
+
+No referencial adotado, $x$ aponta para frente, $y$ para a esquerda e $z$ para cima na orientação de guinada nula. O modelo de projeto usa a posição $(x,y,z)$, as respectivas velocidades, os ângulos de Euler $(\phi,\theta,\psi)$ e suas taxas, totalizando 12 estados. As entradas virtuais são $u=(F/m,\ddot\phi,\ddot\theta,\ddot\psi)^{\mathsf T}$, com empuxo total $F$ e massa $m$. A dinâmica simplificada em $\psi=0$ e o uso de planicidade seguem a abordagem de \citet{cowling,mellinger}:
+\begin{equation}
+\begin{aligned}
+  \ddot x &= u_1\cos\phi\sin\theta,&
+  \ddot y &= -u_1\sin\phi,&
+  \ddot z &= u_1\cos\phi\cos\theta-g,\\
+  \ddot\phi &= u_2,&
+  \ddot\theta &= u_3,&
+  \ddot\psi &= u_4.
+\end{aligned}
+\end{equation}
+
+Em voo pairado, a posição é livre, os demais estados são nulos e $u_e=(g,0,0,0)^{\mathsf T}$. A linearização fornece $\delta\dot x=A\delta x+B\delta u$, com $\delta\ddot x=g\,\delta\theta$, $\delta\ddot y=-g\,\delta\phi$ e $\delta\ddot z=\delta u_1$. Os canais horizontais formam cadeias de quatro integradores, com funções $g/s^4$ e $-g/s^4$. Altitude e guinada formam cadeias de dois integradores, ambas com função $1/s^2$. Portanto, o polinômio característico em malha aberta é $\lambda^{12}$.
+
+\subsection{Trajetórias e planicidade diferencial}
+
+A posição de referência do agente $i$ é $p_{r,i}(t)=c(t)+D_i$, em que $c$ é a trajetória do centroide e $D_i$ é seu deslocamento constante. O polinômio de grau sete usado nos trechos de \textit{waypoints} é
+\begin{equation}
+  S(s)=35s^4-84s^5+70s^6-20s^7,\qquad
+  s=(t-t_0)/T\in[0,1],\quad T>0.
+\end{equation}
+Para um trecho entre $p_a$ e $p_b$, usa-se $c(t)=p_a+(p_b-p_a)S(s)$. O polinômio percorre de zero a um e tem velocidade, aceleração e derivada terceira (\textit{jerk}) nulas nas extremidades. A geração de trajetórias suaves para múltiplos Crazyflie também é abordada por \citet{preiss}. O círculo e o oito são parametrizados com fase suave no código. Como $D_i$ é constante, os agentes compartilham as derivadas da referência. A inversão para guinada nula, com $u_{1,r}>0$ e $g+a_z>0$, fornece
+\begin{equation}
+\begin{aligned}
+  u_{1,r}&=\sqrt{a_x^2+a_y^2+(g+a_z)^2},\\
+  \phi_r&=\arcsin(-a_y/u_{1,r}),&
+  \theta_r&=\operatorname{atan2}(a_x,g+a_z),
+\end{aligned}
+\end{equation}
+em que $(a_x,a_y,a_z)=\ddot c(t)$. As taxas de referência decorrem de derivadas até o \textit{jerk}, e as acelerações angulares, de derivadas até a quarta ordem (\textit{snap}). O código avalia as derivadas por diferenças finitas nas amostras da trajetória.
+
+Em altitude constante, a inclinação total da direção do empuxo é $\arctan(a_h/g)$, com $a_h$ a norma da aceleração horizontal. Para $g>0$ e $0\leq\alpha_{\max}<\pi/2$, uma condição suficiente para respeitar o limite de inclinação total é $a_h\leq g\tan\alpha_{\max}$. Em um círculo de raio $r>0$ e velocidade tangencial constante $v\geq0$, isso se reduz a $v^2\leq r g\tan\alpha_{\max}$. Durante rampas de velocidade deve-se incluir a aceleração tangencial. A avaliação de referências sob saturação é discutida por \citet{nguyen}.
+
+\section{Síntese do DLQR e ação integral}
+
+\subsection{Regulador discreto}
+
+Com período $\Delta t=1/f_c$, a discretização da planta usa retenção de ordem zero (ZOH). O custo discreto do projeto adota $Q_d=Q\Delta t$ e $R_d=R\Delta t$:
+\begin{equation}
+ A_d=e^{A\Delta t},\qquad B_d=\int_0^{\Delta t} e^{A\tau}B\,d\tau .
+\end{equation}
+Para a solução $P$ da equação algébrica de Riccati discreta, o ganho e a lei de controle de estado completo são
+\begin{equation}
+ K_d=(R_d+B_d^{\mathsf T}PB_d)^{-1}B_d^{\mathsf T} P A_d,\qquad
+ u_k=u_{r,k}-K_d(x_k-x_{r,k}).
+\end{equation}
+A multiplicação de $Q$ e $R$ por um mesmo escalar positivo conserva o ganho do problema discreto com esses pesos relativos.
+
+\subsection{Extração de comandos da cascata}
+
+Os canais horizontais são fatorados pelas colunas de atitude de $K_d$. Denote por $K_x,K_{\dot x},K_\theta$ os coeficientes da linha de $u_3$ e por $K_y,K_{\dot y},K_\phi$ os da linha de $u_2$. Denote por $K_z,K_{\dot z}$ os coeficientes da linha de empuxo. Para $K_\theta,K_\phi\neq0$, a malha externa implementada calcula, antes da rotação de guinada e dos limites de saída,
+\begin{equation}
+\begin{aligned}
+ \theta_c &=\theta_r-(K_x e_x+K_{\dot x}e_{\dot x})/K_\theta-k_{I,xy} I_x,\\
+ \phi_c &=\phi_r-(K_y e_y+K_{\dot y}e_{\dot y})/K_\phi+k_{I,xy} I_y,\\
+ u_{1,c}&=u_{1,r}-K_z e_z-K_{\dot z}e_{\dot z}-k_{I,z}I_z.
+\end{aligned}
+\label{eq:cascata}
+\end{equation}
+O erro de posição vem da formação e sua componente horizontal tem a norma limitada antes de entrar no ganho. O erro de velocidade é individual. Os ganhos integrais são ajustados separadamente. Aqui, DLQR com ação integral designa o regulador discreto empregado na cascata acrescido de integradores limitados.
+
+A Tabela~\ref{tab:ganhos} apresenta os coeficientes efetivos da Equação~\eqref{eq:cascata}, extraídos da função de ganho usada pelo laço de formação a 50 Hz. Os numeradores horizontais de $K_d$ são normalizados pelas colunas de atitude antes de serem aplicados. A linha de guinada de $K_d$ pertence ao regulador de estado completo. A interface da cascata envia taxa de guinada nula.
+
+\begin{table}[htbp]
+\centering
+\caption{Ganhos efetivos da malha externa de formação}
+\label{tab:ganhos}
+\small
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+Canal & Posição & Velocidade & Ação integral na equação\\
+\midrule
+$x\to\theta_c$ & $ 0{,}345753$ & $ 0{,}285042$ & $-0{,}300000\,I_x$\\
+$y\to\phi_c$   & $-0{,}345753$ & $-0{,}285042$ & $+0{,}300000\,I_y$\\
+$z\to u_{1,c}$ & $ 4{,}738173$ & $ 3{,}390704$ & $-2{,}000000\,I_z$\\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\raggedright\footnotesize Fonte: recomputação por \path{estagio.formacao.ganho} e \path{simulador.malha_externa.MalhaExterna}.
+\end{table}
+
+Quando habilitada, a atualização integral usa
+\begin{equation}
+ I_{k+1}=\operatorname{sat}(I_k+\Delta t\, e_k,-I_{\max},I_{\max}).
+\end{equation}
+A atualização horizontal é congelada quando a rolagem ou arfagem atingem o limite e a vertical é congelada quando há recorte de empuxo. Essa regra limita o acúmulo do estado integral. Após a rotação de guinada, cada comando de ângulo é recortado em $\pm19^\circ$ e convertido para graus. O valor de \texttt{pitch} no \textit{setpoint} conserva o sinal de $\theta_c$. A inversão de sinal se aplica à leitura do \texttt{pitch} da telemetria. O comando usa taxa de guinada nula e converte $u_{1,c}$ em PWM pelo mapa linear de \path{simulador/malha_externa.py}, com recorte e conversão para inteiro.
+
+\section{Controle cooperativo de formação}
+
+O coordenador usa um grafo completo para dois ou três agentes. O arranjo nominal é uma linha transversal ou um triângulo equilátero. A arquitetura de coordenação de múltiplos Crazyflie pode ser relacionada ao trabalho de \citet{honig}. Para o agente $i$, o erro de posição aplicado em \eqref{eq:cascata} é
+\begin{equation}
+ e_{p,i}=p_i-(c+D_i)+
+ \sum_{j\ne i}\gamma_{ij}\big[(p_i-p_j)-(D_i-D_j)\big]
+ +\sum_{j\ne i} f_{ij},
+\label{eq:formacao}
+\end{equation}
+com $\gamma_{ij}\geq0$. O código usa um peso comum a todos os pares. Definindo $d_{ij}=\lVert p_i-p_j\rVert$, o termo de repulsão implementado é
+\begin{equation}
+ f_{ij}=\begin{cases}
+ -k_{\rm rep}(d_{\rm seg}-d_{ij})(p_i-p_j)/d_{ij},
+     &\varepsilon<d_{ij}<d_{\rm seg},\\
+ 0,&\text{nos demais casos}.
+ \end{cases}
+\end{equation}
+A guarda $\varepsilon>0$ evita a divisão por distância próxima de zero. O limiar $d_{\rm seg}$ ativa a repulsão. A lógica de aborto usa outro limiar, $d_{\rm abort}$, conforme a configuração. Como o termo atua por realimentação e os comandos passam por saturação, o limite geométrico precisa de uma cota independente para o erro de rastreamento.
+
+Quando a repulsão está inativa, seja $e_i^r=p_i-(c+D_i)$ e seja $\bar e^r$ a média desses erros. A soma do consenso em grafo completo, com peso uniforme $\gamma$, é $\gamma N(e_i^r-\bar e^r)$. O erro composto preserva o componente médio e multiplica o desvio da média por $1+N\gamma$. Com o ganho configurado $\gamma=0{,}3$, os fatores são $1{,}6$ e $1{,}9$ para dois e três drones.
+
+\section{Verificação formal em Lean 4}
+
+O arquivo \path{lean/CrazyflieFormacao.lean} formaliza as propriedades em aritmética real e espaços métricos da Mathlib. O projeto compilou com Lean 4.24.0 e Mathlib 4.24.0. A auditoria com \texttt{\#print axioms} registrou apenas \texttt{propext}, \path{Classical.choice} e \path{Quot.sound} para os oito teoremas auditados. A Tabela~\ref{tab:formal} relaciona os resultados às hipóteses de demonstração.
+
+\begin{table}[htbp]
+\centering
+\caption{Propriedades e hipóteses da formalização em Lean 4}
+\label{tab:formal}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.44\linewidth}X@{}}
+\toprule
+Teorema & Propriedade demonstrada\\
+\midrule
+\texttt{viabilidade\_circulo} & Equivalência entre a cota de aceleração centrípeta e a cota em $v^2$ para $r>0$.\\
+\texttt{comando\_atitude\_seguro} & Cada saída do recorte pertence ao intervalo fechado, para limite não negativo.\\
+\texttt{integrador\_limitado} & O recorte e o congelamento preservam um intervalo que contém o estado integral inicial.\\
+\texttt{estabilidade\_por\_contracao} & Uma medida não negativa com contração uniforme converge a zero.\\
+\texttt{erro\_nominal\_nulo} & O erro composto se anula nas posições de referência quando a geometria desativa a repulsão.\\
+\texttt{separacao\_formacao} & As cotas de rastreamento e a folga nominal implicam a separação de todos os pares.\\
+\texttt{margem\_geometrias} & A folga exigida com cota hipotética de 8 cm por agente cabe nos dois arranjos propostos.\\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+\raggedright\footnotesize Fonte: elaboração própria com base em \path{lean/CrazyflieFormacao.lean}.
+\end{table}
+
+\subsection{Convergência condicional}
+
+Para uma medida não negativa $E_k$, as hipóteses $E_{k+1}\leq qE_k$ e $0\leq q<1$ dão $E_k\leq q^k E_0$ por indução e $E_k\to0$ pela convergência da sequência geométrica. O teorema \path{estabilidade_dinamica_contrativa} aplica essa cota à distância de uma órbita ao equilíbrio. A aplicação ao controlador efetivo exige demonstrar uma contração do erro ou de uma função de Lyapunov que também controle o erro de estado. A malha fechada linear ideal $A_d-B_dK_d$ admite análise espectral separada. Para aplicar um certificado à formação em cascata seria preciso incorporar a dinâmica da malha interna, o integrador, as saturações, o acoplamento e as condições de operação.
+
+\subsection{Geometria nominal e cota de separação}
+\label{sec:cota-separacao}
+
+A prova de erro nominal nulo substitui $p_i=c+D_i$ em \eqref{eq:formacao}. O erro individual cancela, as diferenças relativas coincidem com as prescritas e a hipótese de distância nominal maior ou igual a $d_{\rm seg}$ desativa a repulsão. O resultado é algébrico, com posições de referência dadas em cada instante. A invariância dinâmica exigiria provar que a evolução de estado preserva essa condição.
+
+Para quaisquer dois agentes, a desigualdade triangular fornece
+\begin{equation}
+ \begin{aligned}
+ d(p_i,p_j)&\geq d(c+D_i,c+D_j)-d(p_i,c+D_i)-d(p_j,c+D_j)\\
+           &\geq d(D_i,D_j)-2e_{\max}
+ \end{aligned}
+\end{equation}
+quando cada agente tem erro individual de no máximo $e_{\max}$. Portanto, $d(D_i,D_j)\geq d_{\rm seg}+2e_{\max}$ garante a distância $d_{\rm seg}$ nos instantes aos quais se aplica a hipótese de rastreamento. Para $d_{\rm seg}=0{,}35\,\mathrm m$ e $e_{\max}=0{,}08\,\mathrm m$, a distância de referência precisa ser de pelo menos $0{,}51\,\mathrm m$. A cota de 8 cm é uma hipótese de projeto. Garantia entre amostras requer demonstrar a cota de rastreamento também nesses instantes, por exemplo com um limite validado de deslocamento. O erro composto do monitor de voo e o erro RMS medido nos registros são grandezas distintas dessa cota individual uniforme.
+
+\subsection{Diagnóstico numérico do regulador ideal}
+
+A recomputação a 50 Hz usa \path{discretizar} e \path{dlqr}, do módulo \path{simulador/modelo.py}, e \path{ganho}, de \path{estagio/formacao.py}. O resultado foi $\rho(A_d-B_dK_d)\approx0{,}934040$ para os pesos padrão e $\rho(A_d-B_dK_d)\approx0{,}965988$ para os pesos de \path{estagio/config.toml}. Para os pesos de formação, a norma matricial induzida pela norma euclidiana é aproximadamente $3{,}601847$. O raio espectral calculado numericamente indica estabilidade assintótica da dinâmica linear ideal autônoma. A norma induzida maior que um mostra que, nesse modelo e nessas coordenadas de estado, há erros iniciais com crescimento euclidiano em um passo.
+
+\section{Protocolo de avaliação no CrazySim}
+
+O CrazySim executa instâncias SITL com dinâmica de corpo rígido no MuJoCo e Lighthouse simulado. Cada drone da formação tem uma instância física em processo próprio. As interações entre agentes ocorrem pelo coordenador e pela supervisão de distância. Contato físico e interação aerodinâmica entre drones estão fora do modelo usado nesses ensaios. A CLI carrega a configuração em \path{estagio/config.toml}, verifica a geometria e usa endereços UDP locais. O perfil padrão aplica rajadas, turbulência leve e variação de massa entre drones. O ensaio em círculo pode ser executado a partir da raiz do projeto com
+\begin{quote}\small
+\verb|uv run python -m estagio formacao --sim --n 3 --trajetoria circulo|
+\end{quote}
+O procedimento compreende três fases:
+
+\begin{enumerate}
+\item \textbf{Pré-voo e decolagem.} Conferir telemetria, geometria, separação inicial e estado de cada agente. Acionar a decolagem pelo comandante embarcado e medir o empuxo em voo pairado.
+\item \textbf{Rastreamento.} Executar a malha externa com posição, velocidade e guinada estimadas, usando voo pairado, círculo, oito ou \textit{waypoints}. Registrar posição, referência, erro composto e comandos por agente.
+\item \textbf{Abortagem e pouso.} Encerrar a malha externa quando houver saída do envelope de voo. A configuração consultada usa $0{,}8\,\mathrm m$ de erro composto, $0{,}25\,\mathrm m$ de distância entre agentes e $25^\circ$ de inclinação como limiares de abortagem, juntamente com verificações de altura, bateria, rádio e Lighthouse.
+\end{enumerate}
+
+Para $M$ amostras, as métricas incluem o erro quadrático médio em raiz (RMS) de rastreamento individual, o erro de geometria dos pares e a distância mínima observada. Usando $e_i^r[k]=p_i[k]-p_{r,i}[k]$,
+\begin{equation}
+ \mathrm{RMS}_i=\sqrt{\frac1M\sum_{k=1}^M \lVert e_i^r[k]\rVert^2},
+ \qquad e_{ij}^{\rm geom}[k]=(p_i[k]-p_j[k])-(D_i-D_j).
+\end{equation}
+A comparação com e sem ação integral horizontal usa \verb|--sem-integral| e deve manter constantes a trajetória, a geometria, a configuração e as condições iniciais. Os registros podem ser avaliados com \path{estagio.formacao.metricas}. A literatura sobre estimação e controle do Crazyflie oferece contexto para interpretar desvios observados no rastreamento \citep{greiff}.
+
+\subsection{Dois ensaios de formação circular perturbada}
+
+A Tabela~\ref{tab:voos} resume dois registros de três drones com ação integral horizontal e o perfil padrão de perturbações. Cada registro contém 650 amostras durante o rastreamento, com tempo nominal de $0$ a $12{,}98$ s. As posições são as estimativas do EKF. Os dois ensaios apresentaram separação estimada superior a $d_{\rm seg}$ nas amostras, enquanto o maior erro individual de rastreamento excedeu a hipótese de 8 cm da Seção~\ref{sec:cota-separacao}. Isso delimita o alcance da prova de separação sob aquela hipótese. Os registros usam a grade nominal do controlador. A medição do intervalo real entre comandos exige marcas temporais de execução.
+
+\begin{table}[htbp]
+\centering
+\caption{Rastreamento e separação estimados em dois ensaios no CrazySim}
+\label{tab:voos}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Registro (UTC) & RMS individual & RMS geométrico & Erro individual máx. & Distância mín.\\
+              & (cm) & (cm) & (cm) & (cm)\\
+\midrule
+19:47:40 & 16,66 a 17,63 & 7,54 & 25,44 & 55,25\\
+19:48:34 & 16,45 a 18,31 & 9,40 & 27,30 & 60,90\\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\raggedright\footnotesize Fonte: registros de 3 de dezembro de 2026 em \path{out/voo_sim/}, identificados no README do relatório. RMS geométrico calculado sobre todos os pares e amostras.
+\end{table}
+
+\section{Considerações finais}
+
+A arquitetura combina uma referência compartilhada pelo grupo, realimentação individual de velocidade, acoplamento de posição e uma interface de baixo nível compatível com o firmware. A verificação formal estabelece limites dos comandos e integradores, erro composto nulo na geometria nominal, convergência sob contração uniforme e uma condição de separação expressa em função do erro individual de rastreamento. O diagnóstico espectral aplica-se ao regulador de estado completo do modelo de projeto. A conclusão sobre estabilidade da cascata e separação ao longo de uma missão depende de certificar as hipóteses de contração e rastreamento para a dinâmica efetivamente implementada.
+
+\clearpage
+\input{referencias}
+
+\clearpage
+\tituloSN{Formulário de identificação}
+\noindent\begin{tabularx}{\linewidth}{@{}p{.29\linewidth}X@{}}
+\toprule
+Tipo & Relatório técnico de estágio\\
+Título & \titulo\\
+Subtítulo & \subtitulo\\
+Autor & \autor\\
+Instituição de ensino & Instituto Federal do Maranhão, Campus Santa Inês\\
+Instituição executora & Laboratório de Controle de Processos, Universidade Federal do Maranhão\\
+Supervisão & Prof. Dr. João Viana da Fonseca Neto\\
+Orientação & Prof. Dr. Ernesto Franklin Marçal Ferreira\\
+Local e ano & São Luís, 2026\\
+Palavras-chave & \chaves\\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\noindent\textbf{Resumo.} \resumo
+\end{document}

@@ -3,17 +3,24 @@
   "configurations": [
     {
       "name": "caderno",
-      "runtimeExecutable": "npm",
+      "runtimeExecutable": "bash",
       "runtimeArgs": [
-        "--prefix",
-        "caderno",
-        "run",
-        "dev",
-        "--",
-        "--port",
-        "3210"
+        "-c",
+        "[ -s \"$HOME/.nvm/nvm.sh\" ] && . \"$HOME/.nvm/nvm.sh\"; exec npm --prefix caderno run dev -- --port 3210"
       ],
       "port": 3210
+    },
+    {
+      "name": "apresentacao-drone",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "documentos/trajetoria/apresentacao"],
+      "port": 8765
+    },
+    {
+      "name": "apresentacao-levitador",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8766", "--bind", "127.0.0.1", "--directory", "levitador/apresentacao"],
+      "port": 8766
     }
   ]
 }

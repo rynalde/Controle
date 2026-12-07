@@ -6,6 +6,8 @@
 //! Estilo: projeção e linhas finas do iso-figure (github.com/MrBongoC/ai-iso-skill), âmbar do iso-glow
 //! (isoglow.dev) só nas partes acesas. Ícones: Lucide (ISC), em assets/icons.
 
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod cena;
 mod gemeo;
 mod planta;
@@ -30,6 +32,8 @@ use std::rc::Rc;
 use std::time::Instant;
 
 const JANELA_S: f64 = 20.0; // segundos visíveis nos gráficos em tempo real
+const MEDIANA_N: usize = 5; // leituras da bancada na mediana da bola desenhada (~0,1 s a 50 Hz)
+const TAU_BOLA_S: f64 = 0.12; // constante de tempo do filtro visual da bola real [s]
 
 // ---------------------------------------------------------------------------- ícones
 struct Icones;
@@ -164,6 +168,8 @@ struct Levitador {
     acum: f64,
     fase_ar: f64,
     fase_helice: f64,
+    /// altura real só para desenhar a bola: mediana das últimas leituras + filtro de 1ª ordem
+    hb_vis: Option<f64>,
     hist: VecDeque<Amostra>,
     registro: Vec<[f64; 4]>,
     vista: Vista,

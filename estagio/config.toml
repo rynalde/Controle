@@ -10,7 +10,7 @@ cf3 = "radio://0/80/2M/E7E7E7E701"
 [voo]
 altura = 0.5                    # m
 tempo_hover = 5.0               # s parado no ar
-tempo_decolagem = 5.0           # s (0,1 m/s)
+tempo_decolagem = 2.0           # s (0,25 m/s; padrão Bitcraze 1–2 s para sair rápido do efeito solo)
 tempo_pouso = 3.0               # s
 pwm_hover_padrao = 42000        # usado só na descida às cegas, se o hover ainda não foi medido
 
@@ -18,23 +18,30 @@ pwm_hover_padrao = 42000        # usado só na descida às cegas, se o hover ain
 inclinacao_max = 12.0           # graus → pouso
 desvio_horizontal_max = 0.25    # m do ponto de decolagem → pouso
 altura_max = 0.80               # m → pouso
-bateria_min = 3.3               # V em voo → pouso
 radio_silencio_max = 0.3        # s sem dados → pouso
 z_impossivel = -0.15            # m; posição não confiável → descida às cegas
-empuxo_sem_subir = 55000        # PWM ainda no chão por...
+altura_corte_direto = 0.08      # m; perda de Lighthouse abaixo disto corta os motores sem descer às cegas
+empuxo_sem_subir = 55000        # PWM (empuxo ou média dos motores) ainda no chão por...
 tempo_sem_subir = 0.5           # s → hélice, motor ou bateria: corta os motores
+bateria_critica = 3.15          # V sob carga (antes de cair < 3,0 V e apagar o deck Lighthouse) por...
+bateria_critica_tempo = 0.4     # s → pouso (picos curtos na partida não disparam)
 
 [lighthouse]
 estacoes_min = 2
 perdido_apos = 0.2              # s sem nenhuma estação → descida às cegas
-salto_max = 0.15                # m entre amostras de 10 ms = estimador saltou → descida às cegas
+ausente_max = 0.5               # s com uma estação a menos → pouso (falhas de um instante são normais)
+salto_max = 0.15                # m entre amostras (combinado com salto_vel_max para tolerar perda de pacotes)
+salto_vel_max = 5.0             # m/s; salto só conta se Δp > max(salto_max, salto_vel_max · Δt)
 taxa_min_estacao = 100.0        # medições/s que o estimador usa de cada estação
+amostras_min_geometria = 20     # amostras mínimas por estação numa medição de geometria
 calibracoes_falsas = [1234, 9876]   # uids que o gawane.py grava; o drone não pode voar com elas
 
 [geometria]                     # procedimento da Bitcraze (cfclient, aba Lighthouse)
 eixo_x = 1.0                    # m da origem até a amostra do eixo X (a Bitcraze usa 1 m; ela dá a escala)
 erro_max = 0.02                 # m; maior erro dos feixes cruzados aceito numa amostra
 tempo_amostra = 5.0             # s esperando as médias dos ângulos
+distancia_min_estacoes = 0.5    # m; candidatas com as estações mais perto que isto são soluções-espelho
+altura_min_estacao = 1.0        # m acima do drone; geometria --simples recusa estação mais baixa
 
 [conferencia]                   # mapa conferido com trena, em pontos marcados no chão
 distancia = 0.5                 # m; pontos em +x e +y
@@ -43,13 +50,15 @@ variacao_max = 0.02             # m que a posição pode variar com o drone para
 tempo_medida = 2.0              # s parado em cada ponto
 validade_h = 12                 # h; depois disso, conferir de novo
 
-[pre_voo]                       # motores desligados, drone no ponto de decolagem
+[pre_voo]                       # motores desligados (exceto teste de hélices/bateria no voar)
 bateria_min = 3.8               # V
+bateria_sag_max = 0.95          # V de queda máxima aceita no teste sob carga (health.startBatTest)
 altura_no_chao_max = 0.05       # m
 inclinacao_no_chao_max = 5.0    # graus
 guinada_no_chao_max = 15.0      # graus; o nariz aponta para +x da sala
 distancia_origem_max = 1.5      # m
-kalman_espera_max = 10.0        # s
+kalman_espera_max = 12.0        # s
+kalman_passo_s = 0.5            # s; janela oficial da cflib (reset_estimator): 10 amostras × 0,5 s = 5 s
 kalman_variacao_max = 0.001     # variância da posição estável = convergiu
 tempo_estacoes = 2.5            # s observando as estações
 
@@ -59,3 +68,33 @@ ganho = 4.0                     # (m/s²)/(m/s)
 empuxo_min = 0.85               # × empuxo de hover
 empuxo_max = 1.0                # × empuxo de hover
 tempo_max = 4.0                 # s; a vz só da IMU deriva
+
+[formacao]                      # 2 ou 3 drones; plano técnico, seções 4 e 6. Por enquanto só no CrazySim (--sim)
+altura = 0.6                    # m do centroide em hover e no início da trajetória
+lado_linha = 0.6                # m entre os 2 drones (linha em y)
+lado_triangulo = 0.7            # m, triângulo equilátero dos 3 drones
+# Malha externa (Eq. 5): LQR discreto a 50 Hz com pesos de Bryson (simulador.modelo.pesos), mais suaves que os do
+# documento (0,1 m; 0,5 m/s; 0,5 g). Na altura, os do documento deixam ~3° de margem de fase com os motores do
+# CrazySim (τ = 0,145 s): oscila. No plano, com o consenso (ganho 1 + γ(n−1) no erro diferencial), oscilaram a ~1 Hz.
+peso_pos_xy = 0.3               # m
+peso_vel_xy = 1.0               # m/s
+peso_pos_z = 0.3                # m
+peso_vel_z = 1.0                # m/s
+peso_empuxo = 0.15              # × g
+ki_z = 2.0                      # (m/s²)/(m·s), integrador de altura
+gamma = 0.3                     # peso do consenso γij (grafo completo)
+d_seg = 0.35                    # m; abaixo disso entra o termo repulsivo
+k_rep = 1.0                     # ganho do termo repulsivo (m de erro por m de invasão)
+ki_xy = 0.3                     # rad/(m·s), integrador horizontal (LQI); 0 = sem
+integrador_xy_max = 0.1         # m·s (anti-windup)
+erro_max = 0.8                  # m de erro composto ‖e_p,i‖ → pouso de todos
+distancia_min = 0.25            # m entre dois drones → pouso de todos
+inclinacao_max = 25.0           # graus → pouso de todos (o firmware satura em 20°)
+altura_max = 1.5                # m → pouso de todos
+
+[realismo]                      # só no CrazySim (formacao --sim), além do ruído de sensores e do efeito solo; --ideal desliga
+vento = 0.0                     # m/s, vento constante (o mesmo para todos)
+direcao_vento = 0.0             # graus a partir de +x
+rajadas = 0.3                   # m/s, desvio das rajadas (Ornstein-Uhlenbeck, τ = 4 s), independentes em cada drone
+turbulencia = "light"           # none, light, moderate, severe (Dryden do CrazySim), independente em cada drone
+variacao_massa = 0.05           # o drone 2 é 5 % mais pesado e o 3, 5 % mais leve que o modelo cf2x_L250

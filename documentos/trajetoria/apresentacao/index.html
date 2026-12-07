@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Como controlar um drone — Controle de drone com o Crazyflie 2.X (LCP/UFMA)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>Engenharia de Controle · LCP/UFMA · Drone Crazyflie 2.X</span>
+    </div>
+    <div class="top-actions">
+      <button class="chip-btn" id="btn-theme" title="Alternar tema (Tecla T)">Tema: Claro (Projetor)</button>
+      <button class="chip-btn" id="btn-fullscreen" title="Tela cheia (Tecla F)">Tela cheia</button>
+    </div>
+  </header>
+
+  <main class="deck" id="deck">
+
+    <!-- ==================== 1: CAPA ==================== -->
+    <section class="slide active">
+      <div class="hero-grid">
+        <div class="col" style="justify-content:center; gap: 14px;">
+          <div class="eyebrow">Engenharia de Controle · LCP/UFMA</div>
+          <h1>Como <span class="c-blue">controlar</span> um <span class="c-amber">drone</span>?</h1>
+          <p class="subtitle">
+            O <strong>Crazyflie 2.X</strong> cabe na palma da mão, não tem piloto e mesmo assim voa sozinho por caminhos que a gente desenha.
+            Vamos ver como ele sabe onde está, como se move e como um computador corrige o voo <strong>50 vezes por segundo</strong>.
+          </p>
+          <div class="hero-tags">
+            <span class="pill pill-blue">Roll · Pitch · Yaw</span>
+            <span class="pill pill-crimson">Física de Newton</span>
+            <span class="pill pill-purple">12 números (estados)</span>
+            <span class="pill pill-green">Cérebro LQR</span>
+            <span class="pill pill-amber">Voo em equipe</span>
+          </div>
+          <div class="author">
+            <div class="author-name">Rynalde Gabriel Silva Serejo</div>
+            <div class="author-line">Mestrando em Engenharia de Inteligência Artificial (MEIA) · ISEP</div>
+            <div class="author-line">Graduando em Engenharia de Computação · IFMA Campus Santa Inês</div>
+            <div class="author-line">Associate Degree em Cyber Security Fundamentals · Mesa Community College (Arizona)</div>
+          </div>
+          <div class="hero-meta">
+            <span>Simulação ao vivo com o modelo do projeto</span>
+            <span><strong>← →</strong> navegar · <strong>T</strong> tema escuro</span>
+          </div>
+        </div>
+        <div class="stage" style="height: 100%; max-height: 76vh;">
+          <canvas id="c-hero"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2: ANATOMIA ==================== -->
+    <section class="slide">
+      <div class="eyebrow">01 · Do que o drone é feito</div>
+      <h2>Igual a um <span class="c-blue">corpo humano</span>: olhos, cérebro e músculos</h2>
+      <p class="subtitle">Clique em cada parte para destacá-la no drone.</p>
+      <div class="split">
+        <div class="col" style="justify-content:center;">
+          <div class="clean-list">
+            <div class="item-row selected" data-part="olhos">
+              <div class="item-num" style="background: var(--blue);">1</div>
+              <div>
+                <h3>Olhos · Lighthouse + sensores de movimento</h3>
+                <p>Duas torres na sala varrem o ar com <strong>luz infravermelha</strong>. Os sensores em cima do drone percebem a luz e calculam <strong>onde ele está</strong>. Um giroscópio sente para onde ele está inclinando.</p>
+              </div>
+            </div>
+            <div class="item-row" data-part="cerebro">
+              <div class="item-num" style="background: var(--purple);">2</div>
+              <div>
+                <h3>Cérebro · dois "cérebros" trabalhando juntos</h3>
+                <p>Um <strong>computador</strong> na mesa decide para onde ir (50×/s) e manda a ordem por rádio. O <strong>chip do drone</strong> cuida do equilíbrio (500×/s).</p>
+              </div>
+            </div>
+            <div class="item-row" data-part="motores">
+              <div class="item-num" style="background: var(--amber);">3</div>
+              <div>
+                <h3>Músculos · 4 motores e 4 hélices</h3>
+                <p>Cada hélice empurra o ar para baixo e o drone para cima. <strong>Mudando a velocidade de cada uma</strong>, o drone inclina, gira e anda.</p>
+              </div>
+            </div>
+            <div class="item-row" data-part="corpo">
+              <div class="item-num" style="background: var(--green);">4</div>
+              <div>
+                <h3>Corpo · 30 gramas e 9 cm</h3>
+                <p>Pesa menos que um celular. Leve e pequeno: qualquer ventinho mexe nele, por isso precisa ser <strong>corrigido o tempo todo</strong>.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="stage">
+          <canvas id="c-anat"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3: ROLL PITCH YAW ==================== -->
+    <section class="slide">
+      <div class="eyebrow">02 · Os 3 giros do drone</div>
+      <h2><span class="c-crimson">Roll</span>, <span class="c-green">Pitch</span> e <span class="c-blue">Yaw</span>: como o drone vira</h2>
+      <p class="subtitle">Para andar, o drone primeiro <strong>gira o corpo</strong>, e para girar ele só muda a velocidade das hélices. Clique em cada movimento:</p>
+      <div class="split">
+        <div class="col" style="justify-content:center; gap:12px;">
+          <div class="clean-list">
+            <div class="item-row" data-mov="roll">
+              <div class="item-num" style="background: var(--crimson);">φ</div>
+              <div>
+                <h3>Roll (rolagem) · <span class="c-crimson">inclinar para o lado</span></h3>
+                <p>Motores da esquerda mais rápidos → inclina para a direita → <strong>anda de lado</strong>.</p>
+              </div>
+            </div>
+            <div class="item-row" data-mov="pitch">
+              <div class="item-num" style="background: var(--green);">θ</div>
+              <div>
+                <h3>Pitch (arfagem) · <span class="c-green">abaixar o nariz</span></h3>
+                <p>Motores de trás mais rápidos → nariz desce → <strong>anda para a frente</strong>.</p>
+              </div>
+            </div>
+            <div class="item-row" data-mov="yaw">
+              <div class="item-num" style="background: var(--blue);">ψ</div>
+              <div>
+                <h3>Yaw (guinada) · <span class="c-blue">girar como um pião</span></h3>
+                <p>Duas hélices giram num sentido e duas no outro. Acelerando um par diagonal, o corpo gira no <strong>sentido contrário</strong>.</p>
+              </div>
+            </div>
+            <div class="item-row" data-mov="sobe">
+              <div class="item-num" style="background: var(--amber);">↑</div>
+              <div>
+                <h3>Empuxo · <span class="c-amber">subir e descer</span></h3>
+                <p>Os 4 mais rápidos → sobe. Os 4 mais devagar → desce.</p>
+              </div>
+            </div>
+          </div>
+          <div class="note-strip">
+            <strong>Com a cabeça:</strong> balançar "sim" é <strong>pitch</strong>, balançar "não" é <strong>yaw</strong>, encostar a orelha no ombro ("sei lá") é <strong>roll</strong>.
+          </div>
+</div>
+        <div class="stage">
+          <canvas id="c-mov"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4: FÍSICA ==================== -->
+    <section class="slide">
+      <div class="eyebrow">03 · A Física (2ª Lei de Newton)</div>
+      <h2>Inclinar é o jeito de <span class="c-cyan">andar</span></h2>
+      <p class="subtitle">As hélices só empurram numa direção: para "cima" do drone. Inclinado, esse empurrão se divide em duas partes:</p>
+      <div class="split">
+        <div class="col" style="justify-content:center; gap: 16px;">
+          <div class="formula-annotated">
+            <div class="f-term c-cyan bg-blue">
+              <div class="sym">m·a<sub>frente</sub> = F·sen θ</div>
+              <div class="brace"></div>
+              <div class="meaning">Parte que empurra para a frente</div>
+              <div class="sub">faz o drone andar</div>
+            </div>
+            <div class="f-term c-crimson bg-crimson">
+              <div class="sym">m·a<sub>cima</sub> = F·cos θ − m·g</div>
+              <div class="brace"></div>
+              <div class="meaning">Parte que segura o peso</div>
+              <div class="sub">se faltar, o drone cai</div>
+            </div>
+          </div>
+          <div class="note-strip">
+            <strong>Repare:</strong> quanto mais inclina, menos força sobra para segurar o peso. O chip do drone nunca deixa passar de <strong>20°</strong>,
+            então ele acelera no máximo <strong>g·tan 20° ≈ 3,6 m/s²</strong>.
+          </div>
+          <div class="divider"></div>
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Teste ao vivo · Inclinação (pitch <span class="c-green">θ</span>)</span>
+              <span class="mono-val c-green" id="val-th">0°</span>
+            </div>
+            <input type="range" id="sl-th" min="-20" max="20" step="0.5" value="0" />
+          </div>
+          <div class="controls">
+            <button class="btn" id="btn-th-tras">Para trás (−10°)</button>
+            <button class="btn primary" id="btn-th-zero">Parado (0°)</button>
+            <button class="btn amber" id="btn-th-frente">Para a frente (+10°)</button>
+          </div>
+          <div id="fis-status" style="font-size:16px; font-weight:800;"></div>
+        </div>
+        <div class="stage">
+          <canvas id="c-fis"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5: CADEIA ==================== -->
+    <section class="slide">
+      <div class="eyebrow">04 · O modelo matemático</div>
+      <h2>Para andar, o drone passa por <span class="c-purple">4 degraus</span></h2>
+      <p class="subtitle">O computador não manda "vá para a frente". Ele só mexe nos motores, e o efeito vai passando de degrau em degrau:</p>
+      <div class="split-wide-right">
+        <div class="col" style="justify-content:center; gap:14px;">
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <div class="rule-row"><span class="rule-tag pill-amber">1. Motores</span><span>diferença de força faz o drone <strong class="c-amber">começar a girar</strong></span></div>
+            <div class="rule-row"><span class="rule-tag pill-green">2. Giro</span><span>girando, a <strong class="c-green">inclinação θ</strong> vai mudando</span></div>
+            <div class="rule-row"><span class="rule-tag pill-purple">3. Inclinação</span><span>inclinado, a <strong class="c-purple">velocidade</strong> vai mudando</span></div>
+            <div class="rule-row"><span class="rule-tag pill-blue">4. Velocidade</span><span>com velocidade, a <strong class="c-blue">posição x</strong> vai mudando</span></div>
+          </div>
+          <div class="formula-annotated">
+            <div class="f-term c-purple bg-purple">
+              <div class="sym">ẍ = g · θ</div>
+              <div class="brace"></div>
+              <div class="meaning">Inclinou → acelera</div>
+              <div class="sub">vale para ângulos pequenos</div>
+            </div>
+            <div class="f-term c-amber bg-amber">
+              <div class="sym">θ̈ = u</div>
+              <div class="brace"></div>
+              <div class="meaning">Motores → giro</div>
+              <div class="sub">u = comando dos motores</div>
+            </div>
+          </div>
+          <div class="note-strip">
+            <strong>A pegadinha:</strong> dê um "toque" nos motores. O drone inclina e volta a ficar reto, mas <strong>continua andando para sempre</strong>!
+            Sem alguém olhando e corrigindo, ele nunca para sozinho.
+          </div>
+          <div class="controls">
+            <button class="btn primary" id="btn-toque">Dar um toque nos motores</button>
+            <button class="btn" id="btn-toque-reset">Recomeçar</button>
+          </div>
+        </div>
+        <div class="stage">
+          <canvas id="c-cadeia"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 6: ESPAÇO DE ESTADOS ==================== -->
+    <section class="slide">
+      <div class="eyebrow">05 · Espaço de Estados</div>
+      <h2><span class="c-purple">12 números</span> descrevem tudo sobre o drone</h2>
+      <p class="subtitle">Para prever o próximo instante, não basta saber onde ele está: é preciso saber também a velocidade, a inclinação e o quanto está girando, nas 3 direções.</p>
+      <div class="split-wide-right">
+        <div class="col" style="justify-content:center; gap:14px;">
+          <div class="state-grid">
+            <div class="state-group bg-blue">
+              <h4 class="c-blue">Posição</h4>
+              <div class="sv"><span>x</span><span id="sv-x">0</span></div>
+              <div class="sv"><span>y</span><span id="sv-y">0</span></div>
+              <div class="sv"><span>z</span><span id="sv-z">0</span></div>
+            </div>
+            <div class="state-group bg-purple">
+              <h4 class="c-purple">Velocidade</h4>
+              <div class="sv"><span>ẋ</span><span id="sv-vx">0</span></div>
+              <div class="sv"><span>ẏ</span><span id="sv-vy">0</span></div>
+              <div class="sv"><span>ż</span><span id="sv-vz">0</span></div>
+            </div>
+            <div class="state-group bg-amber">
+              <h4 class="c-amber">Ângulos</h4>
+              <div class="sv"><span>φ</span><span id="sv-ph">0</span></div>
+              <div class="sv"><span>θ</span><span id="sv-th">0</span></div>
+              <div class="sv"><span>ψ</span><span id="sv-ps">0</span></div>
+            </div>
+            <div class="state-group bg-green">
+              <h4 class="c-green">Giro</h4>
+              <div class="sv"><span>φ̇</span><span id="sv-p">0</span></div>
+              <div class="sv"><span>θ̇</span><span id="sv-q">0</span></div>
+              <div class="sv"><span>ψ̇</span><span id="sv-r">0</span></div>
+            </div>
+          </div>
+          <div class="note-strip">
+            <strong>Estado = a "foto completa"</strong> do drone num instante. Com o estado de agora e o comando dos motores, as equações dizem qual será o estado daqui a 0,02 s.
+          </div>
+          <div class="controls">
+            <button class="btn danger" id="btn-est-empurra">Empurrar o drone!</button>
+            <button class="btn primary" id="btn-est-gira">Mandar girar (yaw)</button>
+            <button class="btn ghost" id="btn-toggle-matrix">Ver como matriz</button>
+          </div>
+          <div class="matrix-drawer" id="matrix-drawer">
+            <span>d/dt</span>
+            <div class="matrix-wrap"><div class="matrix cols-1">
+              <span class="c-blue">posição</span><span class="c-purple">velocidade</span><span class="c-amber">ângulos</span><span class="c-green">giro</span>
+            </div></div>
+            <span>=</span>
+            <div class="matrix-wrap"><div class="matrix" style="grid-template-columns: repeat(4, auto);">
+              <span>0</span><span class="c-purple">I</span><span>0</span><span>0</span>
+              <span>0</span><span>0</span><span class="c-amber">g·S</span><span>0</span>
+              <span>0</span><span>0</span><span>0</span><span class="c-green">I</span>
+              <span>0</span><span>0</span><span>0</span><span>0</span>
+            </div></div>
+            <div class="matrix-wrap"><div class="matrix cols-1">
+              <span class="c-blue">p</span><span class="c-purple">v</span><span class="c-amber">ang</span><span class="c-green">ω</span>
+            </div></div>
+            <span>+ B·u</span>
+            <div style="width:100%; text-align:center; font-family:var(--font-sans); font-size:14px; color:var(--muted);">
+              ẋ = A·x + B·u : a matriz A diz como cada número muda por causa dos outros; B diz o que os motores mudam.
+            </div>
+          </div>
+        </div>
+        <div class="stage">
+          <canvas id="c-estado"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 7: MALHA ABERTA vs FECHADA ==================== -->
+    <section class="slide">
+      <div class="eyebrow">06 · Por que precisamos de Controle?</div>
+      <h2><span class="c-crimson">Olhos vendados</span> vs. <span class="c-green">olhando e corrigindo</span></h2>
+      <p class="subtitle">Os dois drones começam iguais, parados a 1 m de altura. Mande uma rajada de vento nos dois e compare:</p>
+      <div class="controls" style="margin-top: 10px;">
+        <button class="btn danger" id="btn-rajada">Rajada de vento!</button>
+        <button class="btn" id="btn-reset-malhas">Recomeçar os dois</button>
+      </div>
+      <div class="split-equal">
+        <div class="stage">
+          <div class="stage-head">
+            <span class="c-crimson">Malha aberta (sem saber a posição)</span>
+            <span class="pill pill-crimson">só fica reto</span>
+          </div>
+          <canvas id="c-aberta"></canvas>
+        </div>
+        <div class="stage">
+          <div class="stage-head">
+            <span class="c-green">Malha fechada (Lighthouse + controlador)</span>
+            <span class="pill pill-green">volta sozinho</span>
+          </div>
+          <canvas id="c-fechada"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 8: CASCATA ==================== -->
+    <section class="slide">
+      <div class="eyebrow">07 · Dois cérebros em cascata</div>
+      <h2>O <span class="c-purple">computador</span> decide o caminho, o <span class="c-amber">chip</span> cuida do equilíbrio</h2>
+      <p class="subtitle">É como andar de bicicleta: você decide <em>para onde</em> ir, e seu corpo cuida de <em>não cair</em> sem você pensar nisso.</p>
+      <div class="split">
+        <div class="col" style="justify-content:center; gap:12px;">
+          <div class="clean-list">
+            <div class="item-row selected" data-casc="ext">
+              <div class="item-num" style="background: var(--purple);">1</div>
+              <div>
+                <h3>Malha externa · computador · <span class="c-purple">50 vezes por segundo</span></h3>
+                <p>Recebe a posição medida, compara com o caminho desejado e calcula <strong>quanto inclinar</strong> (roll e pitch) e <strong>quanta força</strong> usar. Manda por rádio.</p>
+              </div>
+            </div>
+            <div class="item-row" data-casc="int">
+              <div class="item-num" style="background: var(--amber);">2</div>
+              <div>
+                <h3>Malha interna · chip do drone · <span class="c-amber">500 vezes por segundo</span></h3>
+                <p>Recebe "incline 10°" e acerta a velocidade dos 4 motores até o ângulo chegar lá. É 10× mais rápida que a externa.</p>
+              </div>
+            </div>
+            <div class="item-row" data-casc="olhos">
+              <div class="item-num" style="background: var(--blue);">3</div>
+              <div>
+                <h3>Olhos · Lighthouse + filtro de Kalman</h3>
+                <p>Junta a luz das torres com o giroscópio e estima a posição e a velocidade. Essa estimativa volta para o computador, fechando a malha.</p>
+              </div>
+            </div>
+          </div>
+          <div class="note-strip">
+            <strong>Malha</strong> é o caminho em círculo da informação: <strong>medir → comparar → corrigir → medir de novo</strong>.
+          </div>
+        </div>
+        <div class="stage">
+          <canvas id="c-cascata"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 9: LQR ==================== -->
+    <section class="slide">
+      <div class="eyebrow">08 · O cérebro LQR (Regulador Linear Quadrático)</div>
+      <h2>Um jogo de <span class="c-blue">pontos</span>: errar custa, exagerar também</h2>
+      <p class="subtitle">O LQR é a "melhor resposta possível" para uma regra de pontos que nós escolhemos. A cada instante ele soma:</p>
+      <div class="split-wide-right">
+        <div class="col" style="justify-content:center; gap:14px;">
+          <div class="formula-annotated">
+            <div class="f-term c-blue bg-blue">
+              <div class="sym">Q · erro²</div>
+              <div class="brace"></div>
+              <div class="meaning">Castigo por estar longe</div>
+              <div class="sub">do caminho desejado</div>
+            </div>
+            <div class="f-op">+</div>
+            <div class="f-term c-amber bg-amber">
+              <div class="sym">R · esforço²</div>
+              <div class="brace"></div>
+              <div class="meaning">Castigo por exagerar</div>
+              <div class="sub">nos motores e na inclinação</div>
+            </div>
+          </div>
+          <div class="note-strip">
+            <strong>Como escolher Q?</strong> Dizemos qual erro aceitamos. Aceitar só 3 cm deixa o drone <strong>apressado</strong>; aceitar 50 cm deixa ele <strong>preguiçoso</strong>.
+            O computador resolve uma equação (de Riccati) e devolve os ganhos K: <strong>u = −K · (estado − alvo)</strong>.
+          </div>
+          <div class="divider"></div>
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Erro de posição que eu aceito</span>
+              <span class="mono-val c-blue" id="val-tol">10 cm</span>
+            </div>
+            <input type="range" id="sl-tol" min="0" max="100" step="1" value="43" />
+          </div>
+          <div style="font-family:var(--font-mono); font-size:14px; color:var(--muted);" id="ganhos-k"></div>
+          <div class="controls">
+            <button class="btn" data-tol="0.03">Apressado (3 cm)</button>
+            <button class="btn primary" data-tol="0.1">Equilibrado (10 cm)</button>
+            <button class="btn" data-tol="0.5">Preguiçoso (50 cm)</button>
+          </div>
+        </div>
+        <div class="stage">
+          <canvas id="c-lqr"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 10: FORMAÇÃO ==================== -->
+    <section class="slide">
+      <div class="eyebrow">09 · Trajetória e voo em equipe</div>
+      <h2>Três drones, <span class="c-green">um só desenho</span> no céu</h2>
+      <p class="subtitle">Um centro imaginário percorre o caminho e cada drone mantém seu lugar no triângulo (lado 0,7 m). Os drones também <strong>olham uns para os outros</strong>.</p>
+      <div class="split-wide-right">
+        <div class="col" style="justify-content:center; gap:12px;">
+          <div class="big-check">
+            <div>• <strong class="c-blue">Caminho suave:</strong> a trajetória é feita com polinômios que começam e terminam sem trancos.</div>
+            <div>• <strong class="c-purple">Planicidade:</strong> a partir do caminho, calculamos de antemão a inclinação certa para fazer cada curva.</div>
+            <div>• <strong class="c-green">Consenso:</strong> se um drone leva um empurrão, os outros ajustam um pouco para o triângulo não deformar.</div>
+            <div>• <strong class="c-crimson">Distância segura:</strong> se dois ficam a menos de 35 cm, um "ímã ao contrário" afasta um do outro.</div>
+          </div>
+          <div class="controls">
+            <button class="btn active-tab" data-form="circulo">Círculo</button>
+            <button class="btn" data-form="oito">Oito</button>
+            <button class="btn" data-form="waypoints">Quadrado</button>
+          </div>
+          <div class="controls">
+            <button class="btn danger" id="btn-form-rajada">Empurrar o drone 1</button>
+            <button class="btn" id="btn-form-consenso">Consenso: ligado</button>
+          </div>
+        </div>
+        <div class="stage">
+          <div class="stage-head"><span>Vista de cima da sala</span><span class="pill pill-green" id="form-dist">distância mínima: — </span></div>
+          <canvas id="c-form"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 11: SEGURANÇA ==================== -->
+    <section class="slide">
+      <div class="eyebrow">10 · Segurança e prova matemática</div>
+      <h2>Rápido demais na curva? O drone <span class="c-crimson">não consegue</span></h2>
+      <p class="subtitle">Para fazer uma curva, o drone precisa inclinar. Como a inclinação para em 20°, existe uma velocidade máxima para cada raio:</p>
+      <div class="split-wide-right">
+        <div class="col" style="justify-content:center; gap:14px;">
+          <div class="formula-annotated">
+            <div class="f-term c-green bg-green">
+              <div class="sym">v² / r ≤ g · tan 20°</div>
+              <div class="brace"></div>
+              <div class="meaning">Força da curva ≤ o que a inclinação dá</div>
+              <div class="sub">círculo de 0,5 m → v ≤ 1,34 m/s</div>
+            </div>
+          </div>
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Velocidade no círculo de raio 0,5 m</span>
+              <span class="mono-val c-green" id="val-vel">1,00 m/s</span>
+            </div>
+            <input type="range" id="sl-vel" min="0.4" max="2.2" step="0.02" value="1.0" />
+          </div>
+          <div id="seg-status" style="font-size:16px; font-weight:800;"></div>
+          <div class="divider"></div>
+          <div class="big-check">
+            <div><strong>Provado no computador (Lean 4):</strong> antes de voar de verdade, escrevemos as regras de segurança num programa que <strong>confere cada passo da demonstração</strong>, como um professor que nunca se cansa:</div>
+          </div>
+<div class="code-lean"><span class="kw">theorem</span> comando_atitude_seguro :
+  −19° ≤ satura(θ_cmd) ∧ satura(θ_cmd) ≤ 19°   <span class="cm">-- abaixo do limite de 20°</span>
+<span class="kw">theorem</span> seguranca_formacao_sem_colisao   <span class="cm">-- drones nunca a menos de 35 cm</span></div>
+        </div>
+        <div class="stage">
+          <canvas id="c-seg"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 12: SUA VEZ ==================== -->
+    <section class="slide">
+      <div class="eyebrow">11 · Sua vez de pilotar (sem controle remoto!)</div>
+      <h2>Clique na sala e o drone <span class="c-blue">vai sozinho</span> até lá</h2>
+      <div class="split-wide-right" style="margin-top:10px;">
+        <div class="stage">
+          <div class="stage-head"><span>Vista de cima · clique para escolher o alvo</span><span class="pill pill-blue" id="lab-info">—</span></div>
+          <canvas id="c-lab" style="cursor: crosshair;"></canvas>
+        </div>
+        <div class="col" style="gap:14px;">
+          <div class="stage" style="flex: 1.2;">
+            <canvas id="c-lab-drone"></canvas>
+          </div>
+          <div class="controls">
+            <span style="font-weight:800; font-size:14px;">Altura:</span>
+            <button class="btn" data-alt="0.5">0,5 m</button>
+            <button class="btn active-tab" data-alt="1.0">1,0 m</button>
+            <button class="btn" data-alt="1.5">1,5 m</button>
+            <button class="btn danger" id="btn-lab-rajada">Rajada!</button>
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Erro aceito pelo LQR</span><span class="mono-val c-blue" id="lab-tol-v">10 cm</span></div>
+            <input type="range" id="sl-lab-tol" min="0" max="100" step="1" value="43" />
+          </div>
+          <div class="big-check">
+            <div>Repare nas setas: para começar a ir para um lado, os motores <strong>daquele lado</strong> giram mais devagar e o drone inclina para lá. Para frear, o contrário.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer-nav">
+    <div class="nav-dots" id="nav-dots"></div>
+    <div class="nav-hint">← → navegar · 1–9 pular · T tema · F tela cheia</div>
+    <div class="nav-arrows">
+      <button class="chip-btn" id="btn-prev">← Anterior</button>
+      <span class="slide-counter" id="slide-counter">01 / 12</span>
+      <button class="chip-btn active" id="btn-next">Próximo →</button>
+    </div>
+  </footer>
+
+  <script src="drone.js"></script>
+  <script src="slides.js"></script>
+</body>
+</html>

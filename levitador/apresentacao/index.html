@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Como Fazer uma Bola Flutuar com Matemática? — Levitador Pneumático (LABSECI)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>Engenharia de Controle · LABSECI · Levitador Pneumático</span>
+    </div>
+    <div class="top-actions">
+      <button class="chip-btn" id="btn-theme" title="Alternar tema (Tecla T)">Tema: Claro (Projetor)</button>
+      <button class="chip-btn" id="btn-fullscreen" title="Tela cheia (Tecla F)">Tela cheia</button>
+    </div>
+  </header>
+
+  <main class="deck" id="deck">
+
+    <!-- ==================== SLIDE 1: CAPA ==================== -->
+    <section class="slide active" data-slide="0">
+      <div class="hero-grid">
+        <div class="col" style="justify-content:center; gap: 14px;">
+          <div class="eyebrow">Curso de Engenharia de Controle · LABSECI</div>
+          <h1>Como fazer uma bola <span class="c-blue">flutuar</span> usando <span class="c-amber">Matemática</span>?</h1>
+          <p class="subtitle">
+            Um passeio visual pelo <strong>Levitador Pneumático</strong>: como usamos a física da escola,
+            transformamos o movimento em números e ensinamos um computador a equilibrar a bola no ar 50 vezes por segundo.
+          </p>
+          <div class="hero-tags">
+            <span class="pill pill-blue">Física (Newton)</span>
+            <span class="pill pill-crimson">Truque do Zoom</span>
+            <span class="pill pill-purple">3 Números (Estados)</span>
+            <span class="pill pill-green">Cérebro PID</span>
+            <span class="pill pill-amber">Simulador ao Vivo</span>
+          </div>
+          <div class="author">
+            <div class="author-name">Rynalde Gabriel Silva Serejo</div>
+            <div class="author-line">Mestrando em Engenharia de Inteligência Artificial (MEIA) · ISEP</div>
+            <div class="author-line">Graduando em Engenharia de Computação · IFMA Campus Santa Inês</div>
+            <div class="author-line">Associate Degree em Cyber Security Fundamentals · Mesa Community College (Arizona)</div>
+          </div>
+          <div class="hero-meta">
+            <span>Gêmeo Digital rodando a física real do projeto</span>
+            <span><strong>← →</strong> navegar · <strong>T</strong> tema 3B1B</span>
+          </div>
+        </div>
+        <div class="stage" style="height: 100%; max-height: 76vh;">
+          <canvas id="c-hero"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: ANATOMIA ==================== -->
+    <section class="slide" data-slide="1">
+      <div class="eyebrow">01 · Como o Levitador é feito</div>
+      <h2>Funciona exatamente como o <span class="c-blue">corpo humano</span></h2>
+      <p class="subtitle">Clique em cada parte para destacar no gêmeo digital o papel dela no equilíbrio da bola.</p>
+      <div class="split">
+        <div class="col" style="justify-content:center;">
+          <div class="clean-list">
+            <div class="item-row selected" data-part="sensor">
+              <div class="item-num" style="background: var(--blue);">1</div>
+              <div>
+                <h3>Olhos · Sensor Ultrassônico</h3>
+                <p>Manda um pulso de som de cima do tubo e mede o eco — assim descobre a <strong>altura da bola</strong> em centímetros.</p>
+              </div>
+            </div>
+            <div class="item-row" data-part="brain">
+              <div class="item-num" style="background: var(--purple);">2</div>
+              <div>
+                <h3>Cérebro · Microcontrolador (Arduino)</h3>
+                <p>Compara onde a bola está com onde queremos que ela fique e calcula a correção <strong>50 vezes por segundo</strong>.</p>
+              </div>
+            </div>
+            <div class="item-row" data-part="fan">
+              <div class="item-num" style="background: var(--amber);">3</div>
+              <div>
+                <h3>Músculo · Ventoinha (Motor CC)</h3>
+                <p>Recebe o comando elétrico (de 0 a 255) e gira a hélice mais rápido ou mais devagar para mudar o vento.</p>
+              </div>
+            </div>
+            <div class="item-row" data-part="ball">
+              <div class="item-num" style="background: var(--green);">4</div>
+              <div>
+                <h3>Objeto · Bola no Tubo de Acrílico</h3>
+                <p>Uma bola bem leve (~3 g) que sobe ou desce dentro do tubo conforme a disputa entre o vento e a gravidade.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="stage">
+          <canvas id="c-anatomy"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: FÍSICA ==================== -->
+    <section class="slide" data-slide="2">
+      <div class="eyebrow">02 · A Física (2ª Lei de Newton)</div>
+      <h2>Um <span class="c-cyan">cabo de guerra</span> invisível no ar</h2>
+      <p class="subtitle">A equação do levitador é só a boa e velha <strong>Força Resultante = massa × aceleração</strong>:</p>
+      <div class="split">
+        <div class="col" style="justify-content:center; gap: 18px;">
+          <!-- Fórmula anotada ligada diretamente aos fenômenos físicos -->
+          <div class="formula-annotated">
+            <div class="f-term">
+              <div class="sym">m · a</div>
+              <div class="brace"></div>
+              <div class="meaning">Aceleração da bola</div>
+              <div class="sub">sobe, cai ou para</div>
+            </div>
+            <div class="f-op">=</div>
+            <div class="f-term c-cyan bg-blue">
+              <div class="sym">k · (V<sub>ar</sub> − v<sub>bola</sub>)<sup>2</sup></div>
+              <div class="brace"></div>
+              <div class="meaning">Empurrão do vento</div>
+              <div class="sub">vento relativo ao quadrado</div>
+            </div>
+            <div class="f-op">−</div>
+            <div class="f-term c-crimson bg-crimson">
+              <div class="sym">m · g</div>
+              <div class="brace"></div>
+              <div class="meaning">Peso da bola</div>
+              <div class="sub">gravidade puxa p/ baixo</div>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:6px; font-size:15.5px; color:var(--muted);">
+            <div>• <strong class="c-cyan">Por que ao quadrado?</strong> Se o vento dobra de velocidade, o empurrão fica <strong>4× mais forte</strong>.</div>
+            <div>• <strong class="c-purple">Por que (V<sub>ar</sub> − v<sub>bola</sub>)?</strong> Se a bola já está subindo junto com o vento, o ar empurra menos.</div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Teste ao vivo · Velocidade do vento (<span class="c-cyan">V<sub>ar</sub></span>)</span>
+              <span class="mono-val c-cyan" id="val-vw">4.05 m/s</span>
+            </div>
+            <input type="range" id="sl-vw" min="2.2" max="5.8" step="0.01" value="4.05" />
+          </div>
+          <div class="controls">
+            <button class="btn" id="btn-vw-drop">Vento fraco (3,2)</button>
+            <button class="btn primary" id="btn-vw-eq">Equilíbrio (4,05 m/s)</button>
+            <button class="btn amber" id="btn-vw-up">Vento forte (4,9)</button>
+          </div>
+          <div id="physics-status" style="font-size:16px; font-weight:800;">
+            Equilíbrio! Empurrão do vento = Peso → bola pode pairar
+          </div>
+        </div>
+        <div class="stage">
+          <canvas id="c-physics"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: LINEARIZAÇÃO (ZOOM 3B1B) ==================== -->
+    <section class="slide" data-slide="3">
+      <div class="eyebrow">03 · O Truque Matemático (Linearização)</div>
+      <h2>De perto, uma <span class="c-blue">curva</span> vira uma <span class="c-crimson">linha reta</span>!</h2>
+      <p class="subtitle">O "ao quadrado" do vento cria uma <strong>parábola</strong> difícil de calcular. Mas perto de onde a bola paira, um zoom simplifica tudo!</p>
+      <div class="split-wide-right">
+        <div class="col" style="justify-content:center; gap: 18px;">
+          <div class="formula-annotated">
+            <div class="f-term c-blue bg-blue">
+              <div class="sym">Força ∝ V<sup>2</sup></div>
+              <div class="brace"></div>
+              <div class="meaning">Física real (curva)</div>
+              <div class="sub">difícil de projetar</div>
+            </div>
+            <div class="f-op">→</div>
+            <div class="f-term c-crimson bg-crimson">
+              <div class="sym">a ≈ 4,84 · ΔV</div>
+              <div class="brace"></div>
+              <div class="meaning">Perto do equilíbrio</div>
+              <div class="sub">regra de 3 simples (reta!)</div>
+            </div>
+          </div>
+
+          <div class="note-strip">
+            <strong>Pense no planeta Terra:</strong> ela é uma esfera curva, mas no pátio da escola parece perfeitamente plana.
+            Com a bola é igual: perto do vento de equilíbrio (<strong>4,05 m/s</strong>), a curva se comporta como uma reta!
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Zoom no ponto de equilíbrio (Série de Taylor)</span>
+              <span class="mono-val c-crimson" id="val-zoom">1.0×</span>
+            </div>
+            <input type="range" id="sl-zoom" min="1" max="14" step="0.05" value="1" />
+          </div>
+          <div class="controls">
+            <button class="btn primary" id="btn-zoom-anim">Animar Zoom (estilo 3B1B)</button>
+            <button class="btn" id="btn-zoom-reset">Voltar para 1×</button>
+          </div>
+        </div>
+        <div class="stage">
+          <canvas id="c-linear"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: ESPAÇO DE ESTADOS ==================== -->
+    <section class="slide" data-slide="4">
+      <div class="eyebrow">04 · Espaço de Estados</div>
+      <h2>Só <span class="c-purple">3 números</span> contam a história toda</h2>
+      <p class="subtitle">Uma foto congelada não mostra se a bola está subindo ou caindo. Para prever o próximo instante, o computador acompanha 3 estados:</p>
+      <div class="split-wide-right">
+        <div class="col" style="justify-content:center; gap:14px;">
+          <!-- As 3 regras físicas em português claro -->
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <div class="rule-row">
+              <span class="rule-tag pill-blue">1. Altura (z)</span>
+              <span>muda conforme a <strong class="c-purple">velocidade</strong></span>
+            </div>
+            <div class="rule-row">
+              <span class="rule-tag pill-purple">2. Velocidade (v)</span>
+              <span>muda na disputa <strong class="c-amber">vento</strong> vs. <strong>peso</strong></span>
+            </div>
+            <div class="rule-row">
+              <span class="rule-tag pill-amber">3. Vento (V<sub>ar</sub>)</span>
+              <span>muda com o <strong class="c-green">comando do motor</strong></span>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Medidores ao vivo sem card extra -->
+          <div class="meter-list">
+            <div class="meter-item">
+              <div class="meter-head"><span class="c-blue">Altura (z)</span><span class="mono-val c-blue" id="v-z">20.0 cm</span></div>
+              <div class="meter-bar"><div class="meter-fill" id="m-z" style="width:46%; background:var(--blue);"></div></div>
+            </div>
+            <div class="meter-item">
+              <div class="meter-head"><span class="c-purple">Velocidade (v)</span><span class="mono-val c-purple" id="v-v">0.0 cm/s</span></div>
+              <div class="meter-bar"><div class="meter-fill" id="m-v" style="width:50%; background:var(--purple);"></div></div>
+            </div>
+            <div class="meter-item">
+              <div class="meter-head"><span class="c-amber">Vento no tubo (V<sub>ar</sub>)</span><span class="mono-val c-amber" id="v-vw">4.05 m/s</span></div>
+              <div class="meter-bar"><div class="meter-fill" id="m-vw" style="width:55%; background:var(--amber);"></div></div>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button class="btn danger" id="btn-state-push">Dar um empurrão na bola!</button>
+            <button class="btn primary" id="btn-state-step">Trocar altura alvo</button>
+            <button class="btn ghost" id="btn-toggle-matrix">Ver como matriz</button>
+          </div>
+
+          <!-- Matriz opcional recolhida por padrão para não assustar -->
+          <div class="matrix-drawer" id="matrix-drawer">
+            <div class="matrix-wrap"><div class="matrix cols-1">
+              <span class="c-blue">ż</span><span class="c-purple">z̈</span><span class="c-amber">V̇<sub>w</sub></span>
+            </div></div>
+            <span>=</span>
+            <div class="matrix-wrap"><div class="matrix cols-3">
+              <span>0</span><span class="c-purple">1</span><span>0</span>
+              <span>0</span><span class="c-purple">−β</span><span class="c-amber">β</span>
+              <span>0</span><span>0</span><span class="c-amber">−1/τ</span>
+            </div></div>
+            <div class="matrix-wrap"><div class="matrix cols-1">
+              <span class="c-blue">z</span><span class="c-purple">ż</span><span class="c-amber">V<sub>w</sub></span>
+            </div></div>
+            <span>+</span>
+            <div class="matrix-wrap"><div class="matrix cols-1">
+              <span>0</span><span>0</span><span class="c-green">K/τ</span>
+            </div></div>
+            <span class="c-green">v<sub>a</sub></span>
+          </div>
+        </div>
+
+        <div class="split-equal" style="margin-top:0; gap:14px;">
+          <div class="stage">
+            <canvas id="c-state-lev"></canvas>
+          </div>
+          <div class="stage">
+            <div class="stage-head"><span>Espiral do Equilíbrio (z × v)</span></div>
+            <canvas id="c-phase"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: MALHA ABERTA vs FECHADA ==================== -->
+    <section class="slide" data-slide="5">
+      <div class="eyebrow">05 · Por que precisamos de Controle?</div>
+      <h2><span class="c-crimson">Olhos vendados</span> vs. <span class="c-green">Olhando e corrigindo</span></h2>
+      <p class="subtitle">Sem sensor (malha aberta), qualquer brisa derruba ou joga a bola no teto. Aperte o botão para testar nos dois!</p>
+      <div class="controls" style="margin-top: 10px;">
+        <button class="btn danger" id="btn-disturb">Aplicar perturbação (sopro de ar!)</button>
+        <button class="btn" id="btn-reset-loops">Reiniciar os dois</button>
+      </div>
+      <div class="split-equal">
+        <div class="stage">
+          <div class="stage-head">
+            <span class="c-crimson">Malha Aberta (sem sensor)</span>
+            <span class="pill pill-crimson">Vento fixo</span>
+          </div>
+          <canvas id="c-open"></canvas>
+        </div>
+        <div class="stage">
+          <div class="stage-head">
+            <span class="c-green">Malha Fechada (sensor + PID)</span>
+            <span class="pill pill-green">Corrige sozinho</span>
+          </div>
+          <canvas id="c-closed"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: CONTROLADOR PID ==================== -->
+    <section class="slide" data-slide="6">
+      <div class="eyebrow">06 · O Cérebro (Controlador PID)</div>
+      <h2>Olhando o <span class="c-blue">Presente</span>, o <span class="c-green">Passado</span> e o <span class="c-purple">Futuro</span></h2>
+      <p class="subtitle">A cada 20 ms o Arduino mede o <strong>erro</strong> (quanto falta até o alvo) e soma 3 reações simples:</p>
+      <div class="split">
+        <div class="col" style="justify-content:center; gap: 16px;">
+          <!-- Fórmula PID anotada em linguagem humana -->
+          <div class="formula-annotated">
+            <div class="f-term c-blue bg-blue">
+              <div class="sym">P · erro</div>
+              <div class="brace"></div>
+              <div class="meaning">Presente · Mola</div>
+              <div class="sub">longe → sopra forte</div>
+            </div>
+            <div class="f-op">+</div>
+            <div class="f-term c-green bg-green">
+              <div class="sym">I · soma</div>
+              <div class="brace"></div>
+              <div class="meaning">Passado · Memória</div>
+              <div class="sub">zera erro que sobra</div>
+            </div>
+            <div class="f-op">−</div>
+            <div class="f-term c-purple bg-purple">
+              <div class="sym">D · veloc.</div>
+              <div class="brace"></div>
+              <div class="meaning">Futuro · Freio</div>
+              <div class="sub">evita passar do ponto</div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="meter-list">
+            <div style="font-size:13px; font-weight:800; color:var(--muted); text-transform:uppercase;">Quanto cada ação está empurrando agora</div>
+            <div class="meter-item">
+              <div class="meter-head"><span class="c-blue">P — Presente (mola)</span><span class="mono-val c-blue" id="txt-p">0</span></div>
+              <div class="meter-bar"><div class="meter-fill" id="bar-p" style="width:50%; background:var(--blue);"></div></div>
+            </div>
+            <div class="meter-item">
+              <div class="meter-head"><span class="c-green">I — Passado (memória)</span><span class="mono-val c-green" id="txt-i">0</span></div>
+              <div class="meter-bar"><div class="meter-fill" id="bar-i" style="width:50%; background:var(--green);"></div></div>
+            </div>
+            <div class="meter-item">
+              <div class="meter-head"><span class="c-purple">D — Futuro (freio)</span><span class="mono-val c-purple" id="txt-d">0</span></div>
+              <div class="meter-bar"><div class="meter-fill" id="bar-d" style="width:50%; background:var(--purple);"></div></div>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button class="btn" data-pid="p">Só P (oscila e erra)</button>
+            <button class="btn" data-pid="pi">P + I (passa do ponto)</button>
+            <button class="btn active-tab" data-pid="pid">PID Completo</button>
+            <button class="btn primary" id="btn-pid-step">Repetir degrau</button>
+          </div>
+        </div>
+        <div class="stage">
+          <canvas id="c-pid"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: SINTONIA DIDÁTICA ==================== -->
+    <section class="slide" data-slide="7">
+      <div class="eyebrow">07 · Como achamos os números P, I e D?</div>
+      <h2>3 jeitos de <span class="c-blue">afinar o controle</span> (do mais simples ao mais preciso)</h2>
+      <p class="subtitle">Nossa meta: a bola deve subir rápido, passar <strong>menos de 10% do alvo</strong> e acalmar em <strong>menos de 5 s</strong>. Clique em cada método:</p>
+      <div class="split-wide-right">
+        <div class="col" style="justify-content:center; gap:12px;">
+          <div class="clean-list">
+            <div class="item-row" data-method="zn">
+              <div class="item-num" style="background: var(--crimson);">1</div>
+              <div>
+                <h3>Ziegler-Nichols · <span class="c-crimson">"Testar até balançar"</span></h3>
+                <p>Aumentamos a força até a bola ficar balançando num ritmo fixo (como um balanço) e usamos uma <strong>receita pronta</strong>. Fácil, mas <strong>passa 62% do alvo</strong> e leva 10 s para acalmar.</p>
+              </div>
+            </div>
+            <div class="item-row" data-method="rl">
+              <div class="item-num" style="background: var(--amber);">2</div>
+              <div>
+                <h3>Lugar das Raízes · <span class="c-amber">"Mapa de caminhos"</span></h3>
+                <p>A matemática desenha o caminho que o balanço da bola faz conforme giramos o ganho, escolhendo um ponto mais calmo. <strong>Passa 33% do alvo</strong> e acalma em 5,7 s.</p>
+              </div>
+            </div>
+            <div class="item-row" data-method="ap">
+              <div class="item-num" style="background: var(--green);">3</div>
+              <div>
+                <h3>Alocação de Polos · <span class="c-green">"Escolher antes!"</span></h3>
+                <p>Em vez de testar, decidimos direto <em>"quero subir rápido e quase sem balançar"</em> e calculamos P, I e D de trás pra frente! <strong>Passa só 5% e acalma em 3 s — meta batida!</strong></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button class="btn primary active-tab" data-method="all">Corrida dos 3 juntos!</button>
+            <button class="btn" id="btn-replay-methods">Repetir animação</button>
+          </div>
+        </div>
+
+        <div class="stage">
+          <div class="stage-head">
+            <span>Corrida das 3 Bolas &amp; Resposta ao Degrau</span>
+            <span class="pill pill-green">Meta: erro &lt; 10%</span>
+          </div>
+          <canvas id="c-methods"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: LABORATÓRIO AO VIVO ==================== -->
+    <section class="slide" data-slide="8">
+      <div class="eyebrow">08 · Sua Vez de Controlar!</div>
+      <h2>Gêmeo Digital ao Vivo: <span class="c-blue">teste o levitador agora</span></h2>
+      <div class="split-wide-right" style="margin-top:10px;">
+        <div class="stage">
+          <canvas id="c-lab-lev"></canvas>
+        </div>
+        <div class="col" style="gap:14px;">
+          <div class="stage" style="flex: 1.3;">
+            <canvas id="c-lab-plot"></canvas>
+          </div>
+          <div class="controls">
+            <span style="font-weight:800; font-size:14px;">Altura alvo:</span>
+            <button class="btn" data-ref="10">10 cm</button>
+            <button class="btn active-tab" data-ref="20">20 cm</button>
+            <button class="btn" data-ref="30">30 cm</button>
+            <button class="btn" data-ref="38">38 cm</button>
+            <button class="btn danger" id="btn-lab-push">Perturbar bola!</button>
+            <button class="btn" id="btn-lab-reset">Padrão</button>
+          </div>
+          <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:16px;">
+            <div class="slider-row">
+              <div class="slider-head"><span class="c-blue">P (Mola)</span><span class="mono-val c-blue" id="lab-kp-v">4.46</span></div>
+              <input type="range" id="sl-lab-kp" min="0.5" max="12" step="0.1" value="4.46" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span class="c-green">I (Memória)</span><span class="mono-val c-green" id="lab-ki-v">3.46</span></div>
+              <input type="range" id="sl-lab-ki" min="0" max="10" step="0.1" value="3.46" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span class="c-purple">D (Freio)</span><span class="mono-val c-purple" id="lab-kd-v">1.43</span></div>
+              <input type="range" id="sl-lab-kd" min="0" max="4" step="0.05" value="1.43" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer-nav">
+    <div class="nav-dots" id="nav-dots"></div>
+    <div class="nav-hint">← → navegar · 1–9 pular · T tema · F tela cheia</div>
+    <div class="nav-arrows">
+      <button class="chip-btn" id="btn-prev">← Anterior</button>
+      <span class="slide-counter" id="slide-counter">01 / 09</span>
+      <button class="chip-btn active" id="btn-next">Próximo →</button>
+    </div>
+  </footer>
+
+  <script src="levitador.js"></script>
+  <script src="slides.js"></script>
+</body>
+</html>

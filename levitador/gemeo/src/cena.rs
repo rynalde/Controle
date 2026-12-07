@@ -1,7 +1,10 @@
 //! Desenho isométrico do levitador e gráficos (paleta e projeção do iso-figure).
 
-use crate::gemeo::{BOLA_CM, TUBO_CM};
-use gpui::{Bounds, Hsla, PathBuilder, Pixels, Point, Window, canvas, point, prelude::*, px, rgb};
+use crate::gemeo::{ALTURA_MAX, BOLA_CM, TUBO_CM};
+use gpui::{
+    App, BorderStyle, Bounds, Font, FontWeight, Hsla, PathBuilder, Pixels, Point, SharedString, TextRun, Window,
+    canvas, point, prelude::*, px, quad, rgb, size,
+};
 // ---------------------------------------------------------------------------- paleta
 pub fn cor(hex: u32, a: f32) -> Hsla {
     let mut c: Hsla = rgb(hex).into();
@@ -89,7 +92,9 @@ impl Tema {
 
 #[cfg(target_os = "macos")]
 pub const FONTE: &str = "Menlo";
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+pub const FONTE: &str = "Consolas";
+#[cfg(not(any(target_os = "macos", windows)))]
 pub const FONTE: &str = "JetBrainsMono Nerd Font";
 
 pub const TOL_CM: f64 = 1.0; // faixa ±tol, igual ao padrão do plot_levitador_serial.py
@@ -249,7 +254,57 @@ fn cilindro(w: &mut Window, iso: &Iso, tema: Tema, (cx, cy, z0): (f32, f32, f32)
     poligono_esp(w, &anel_z(iso, cx, cy, zt, r), Some(cor(tema.tampo, 1.0)), Some(cor(tema.linha, 1.0)), esp);
 }
 
-pub fn desenhar_cena(w: &mut Window, b: Bounds<Pixels>, c: Cena, tema: Tema) {
+fn fonte_cena(weight: FontWeight) -> Font {
+    let mut f = gpui::font(FONTE);
+    f.weight = weight;
+    f
+}
+
+/// desenha texto vetorial alinhado pela esquerda (`alinhar_dir = false`) ou direita (`true`), centralizado em `yc`
+fn texto_cena(w: &mut Window, cx: &mut App, txt: String, x: Pixels, yc: Pixels, tam: f32, weight: FontWeight, c: Hsla, alinhar_dir: bool) {
+    let run = TextRun {
+        len: txt.len(),
+        font: fonte_cena(weight),
+        color: c,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let shaped = w.text_system().shape_line(SharedString::from(txt), px(tam), &[run], None);
+    let lh = px(tam * 1.25);
+    let ox = if alinhar_dir { x - shaped.width } else { x };
+    let oy = yc - lh / 2.0;
+    let _ = shaped.paint(point(ox, oy), lh, w, cx);
+}
+
+/// pílula com fundo sólido e texto centralizado em `(xc, yc)` (ou ancorada à esquerda/direita)
+fn pilula(w: &mut Window, cx: &mut App, txt: String, x_ancora: Pixels, yc: Pixels, larg: f32, alt: f32, tam: f32, bg: Hsla, fg: Hsla, ancorar_dir: bool) {
+    let bx = if ancorar_dir { x_ancora - px(larg) } else { x_ancora };
+    let by = yc - px(alt / 2.0);
+    w.paint_quad(quad(
+        Bounds::new(point(bx, by), size(px(larg), px(alt))),
+        px(5.),
+        bg,
+        px(0.),
+        bg,
+        BorderStyle::Solid,
+    ));
+    let run = TextRun {
+        len: txt.len(),
+        font: fonte_cena(FontWeight::BOLD),
+        color: fg,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let shaped = w.text_system().shape_line(SharedString::from(txt), px(tam), &[run], None);
+    let lh = px(tam * 1.25);
+    let tx = bx + (px(larg) - shaped.width) / 2.0;
+    let ty = yc - lh / 2.0;
+    let _ = shaped.paint(point(tx, ty), lh, w, cx);
+}
+
+pub fn desenhar_cena(w: &mut Window, cx: &mut App, b: Bounds<Pixels>, c: Cena, tema: Tema) {
     let z_topo = BASE_H + TUBO_CM as f32;
     let iso = Iso::enquadrar(b, 18.0, 18.0, z_topo + 4.0, 0.08);
     let rb = BOLA_CM as f32 / 2.0;
@@ -359,16 +414,144 @@ pub fn desenhar_cena(w: &mut Window, b: Bounds<Pixels>, c: Cena, tema: Tema) {
     linha_esp(w, &[em(2.0, BASE_H + 2.0), em(2.0, z_topo - 2.0)], cor(tema.reflexo, tema.reflexo_a), false, if tema.claro { 2.0 } else { 1.0 }); // reflexo
     linha_esp(w, &arco_z(&iso, (CX, CY, BASE_H), R_TUBO, A_DIR, A_ESQ), lin, false, esp);
     poligono_esp(w, &anel_z(&iso, CX, CY, z_topo, R_TUBO), None, Some(lin), esp);
-    for cm in (5..TUBO_CM as i32).step_by(5) {
-        let z = BASE_H + cm as f32;
+    for cm in (5..=(ALTURA_MAX as i32)).step_by(5) {
+        let z = BASE_H + BOLA_CM as f32 + cm as f32;
         let larg = if cm % 10 == 0 { 0.45 } else { 0.22 };
         let traco_regua = if tema.claro && cm % 10 == 0 { 1.6 } else { esp };
         linha_esp(w, &arco_z(&iso, (CX, CY, z), R_TUBO, 0.25 - larg, 0.25 + larg), cor(tema.linha, if tema.claro { 0.85 } else { 0.7 }), false, traco_regua);
     }
-    // referência: metade da frente do aro e marcador (carmim)
+    // referência: metade da frente do aro (no topo da bola) e etiqueta à esquerda do tubo
     linha_esp(w, &arco_z(&iso, (CX, CY, zr), R_TUBO + 0.4, A_DIR, A_ESQ), cor(tema.referencia, 1.0), false, if tema.claro { 2.8 } else { 1.6 });
-    let m = iso.p(CX + (R_TUBO + 0.4) * A_DIR.cos(), CY + (R_TUBO + 0.4) * A_DIR.sin(), zr);
-    poligono(w, &[m, point(m.x + px(12.), m.y - px(6.)), point(m.x + px(12.), m.y + px(6.))], Some(cor(tema.referencia, 1.0)), None);
+    let m_esq = iso.p(CX + (R_TUBO + 0.4) * A_ESQ.cos(), CY + (R_TUBO + 0.4) * A_ESQ.sin(), zr);
+    poligono(w, &[m_esq, point(m_esq.x - px(11.), m_esq.y - px(5.5)), point(m_esq.x - px(11.), m_esq.y + px(5.5))], Some(cor(tema.referencia, 1.0)), None);
+    pilula(
+        w,
+        cx,
+        format!("ref {:4.1} cm", c.r),
+        m_esq.x - px(13.),
+        m_esq.y,
+        102.,
+        24.,
+        13.,
+        cor(tema.referencia, 1.0),
+        cor(0xffffff, 1.0),
+        true,
+    );
+
+    // régua vertical graduada (0–43 cm) à direita do tubo, alinhada exatamente ao TOPO da bola
+    let x_dir_tubo = em(A_DIR, BASE_H).x;
+    let x_regua = x_dir_tubo + px(34.);
+    let regua_w = px(14.);
+    let h_max = ALTURA_MAX as f32;
+    let y_cm = |cm: f32| iso.p(CX, CY, BASE_H + BOLA_CM as f32 + cm).y;
+    let y0 = y_cm(0.0);
+    let ymax = y_cm(h_max);
+
+    // corpo da régua (à direita do eixo x_regua)
+    w.paint_quad(quad(
+        Bounds::new(point(x_regua, ymax - px(2.)), size(regua_w, (y0 - ymax) + px(4.))),
+        px(3.),
+        cor(tema.painel, 1.0),
+        px(1.),
+        cor(tema.detalhe, 1.0),
+        BorderStyle::Solid,
+    ));
+
+    // faixa de tolerância ±1 cm na régua (em torno da referência no topo da bola)
+    let r_inf = (c.r - TOL_CM as f32).clamp(0.0, h_max);
+    let r_sup = (c.r + TOL_CM as f32).clamp(0.0, h_max);
+    let y_rinf = y_cm(r_inf);
+    let y_rsup = y_cm(r_sup);
+    w.paint_quad(quad(
+        Bounds::new(point(x_regua + px(1.), y_rsup), size(regua_w - px(2.), (y_rinf - y_rsup).max(px(2.)))),
+        px(1.),
+        cor(tema.ok, if tema.claro { 0.24 } else { 0.3 }),
+        px(0.),
+        cor(tema.ok, 0.0),
+        BorderStyle::Solid,
+    ));
+    linha_esp(w, &[point(x_regua + regua_w - px(1.5), y_rsup), point(x_regua + regua_w - px(1.5), y_rinf)], cor(tema.ok, 0.9), false, 2.5);
+
+    // eixo principal da régua (borda esquerda, voltada para o tubo)
+    linha_esp(w, &[point(x_regua, ymax), point(x_regua, y0)], cor(tema.linha, 0.95), false, if tema.claro { 1.8 } else { 1.3 });
+
+    // unidade "cm" no topo da régua
+    texto_cena(w, cx, "cm".into(), x_regua + px(2.), ymax - px(15.), 12.5, FontWeight::BOLD, cor(tema.linha, 1.0), false);
+
+    // posição vertical da altura atual (topo da bola) para evitar colisão de rótulos
+    let y_h = y_cm(c.h.clamp(0.0, h_max));
+    let mostrar_5 = (y0 - ymax) >= px(280.);
+
+    // ticks de 0 a 43 cm e números à direita da régua
+    for cm in 0..=(ALTURA_MAX as i32) {
+        let y = y_cm(cm as f32);
+        let (comp, esp_t, cor_t) = if cm % 10 == 0 || cm == ALTURA_MAX as i32 {
+            (13.0, if tema.claro { 1.8 } else { 1.4 }, cor(tema.vivo, 0.95))
+        } else if cm % 5 == 0 {
+            (8.5, if tema.claro { 1.4 } else { 1.1 }, cor(tema.linha, 0.95))
+        } else {
+            (4.5, 1.0, cor(tema.detalhe, 0.95))
+        };
+        linha_esp(w, &[point(x_regua, y), point(x_regua + px(comp), y)], cor_t, false, esp_t);
+
+        let perto_pilula = (y - y_h).abs() < px(16.);
+        if !perto_pilula {
+            if cm % 10 == 0 {
+                texto_cena(w, cx, format!("{cm}"), x_regua + regua_w + px(6.), y, 13.5, FontWeight::SEMIBOLD, cor(tema.vivo, 0.95), false);
+            } else if cm == ALTURA_MAX as i32 {
+                // evita colidir com o rótulo 40 caso a janela seja baixa
+                if (y_cm(40.0) - y).abs() >= px(16.) {
+                    texto_cena(w, cx, format!("{cm}"), x_regua + regua_w + px(6.), y, 12.0, FontWeight::SEMIBOLD, cor(tema.linha, 0.9), false);
+                }
+            } else if cm % 5 == 0 && mostrar_5 {
+                texto_cena(w, cx, format!("{cm}"), x_regua + regua_w + px(6.), y, 11.5, FontWeight::NORMAL, cor(tema.linha, 0.8), false);
+            }
+        }
+    }
+
+    // marcador carmim da referência na régua (lado esquerdo do eixo, alinhado ao anel carmim)
+    let y_r = y_cm(c.r.clamp(0.0, h_max));
+    poligono(
+        w,
+        &[point(x_regua, y_r), point(x_regua - px(8.), y_r - px(4.5)), point(x_regua - px(8.), y_r + px(4.5))],
+        Some(cor(tema.referencia, 1.0)),
+        None,
+    );
+
+    // marcador opcional da altura real (Arduino / replay) na régua (topo da bola real)
+    if let Some(hb) = c.hb {
+        let y_hb = y_cm(hb.clamp(0.0, h_max));
+        linha_esp(w, &[point(x_dir_tubo, y_hb), point(x_regua, y_hb)], cor(tema.ambar, 0.75), true, 1.5);
+        poligono(
+            w,
+            &[point(x_regua, y_hb), point(x_regua - px(7.), y_hb - px(4.)), point(x_regua - px(7.), y_hb + px(4.))],
+            Some(cor(tema.ambar, 1.0)),
+            None,
+        );
+    }
+
+    // linha guia do topo da bola até a régua + ponteiro e pílula dinâmica da medida atual
+    let cor_medida = cor(cor_bola_borda, 1.0);
+    linha_esp(w, &[point(x_dir_tubo, y_h), point(x_regua, y_h)], cor(cor_bola_borda, if tema.claro { 0.75 } else { 0.8 }), true, 1.5);
+    poligono(
+        w,
+        &[point(x_regua, y_h), point(x_regua + px(9.), y_h - px(5.)), point(x_regua + px(9.), y_h + px(5.))],
+        Some(cor_medida),
+        None,
+    );
+    pilula(
+        w,
+        cx,
+        format!("{:4.1} cm", c.h),
+        x_regua + regua_w + px(4.),
+        y_h,
+        74.,
+        24.,
+        13.5,
+        cor_medida,
+        cor(0xffffff, 1.0),
+        false,
+    );
 
     // tampa do tubo com o HC-SR04 de kit (45×20 mm, latas Ø16 mm) deitado; as latas olham para dentro do tubo
     let tampa_h = 1.4;

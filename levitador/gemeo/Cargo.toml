@@ -6,6 +6,9 @@ edition = "2024"
 [dependencies]
 gpui = "0.2.2"
 
+[target.'cfg(windows)'.dependencies]
+serialport = { version = "4", default-features = false }
+
 [build-dependencies]
 cc = "1.11.3"
 

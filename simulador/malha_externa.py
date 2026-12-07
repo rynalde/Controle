@@ -29,28 +29,35 @@ INTEGRADOR_Z_MAX = 0.15       # m·s
 class MalhaExterna:
     """Erro de posição e de velocidade → (roll, pitch, empuxo) desejados. Roda a F_CTRL."""
 
-    def __init__(self, Kd, dt):
-        self.dt = dt
+    def __init__(self, Kd, dt, ki_xy=0.0, integrador_xy_max=0.0, ki_z=KI_Z):
+        """ki_xy [rad/(m·s)]: integrador horizontal (LQI), desligado por padrão; os voos do documento não o usam."""
+        self.dt, self.ki_z = dt, ki_z
         self.kz, self.kvz = Kd[0, 2], Kd[0, 5]                          # altura → empuxo
         self.kx, self.kvx = Kd[2, 0] / Kd[2, 7], Kd[2, 3] / Kd[2, 7]    # x → arfagem
         self.ky, self.kvy = Kd[1, 1] / Kd[1, 6], Kd[1, 4] / Kd[1, 6]    # y → rolagem
+        self.ki_xy, self.integrador_xy_max = ki_xy, integrador_xy_max
         self.integrador_z = 0.0
+        self.integrador_xy = np.zeros(2)
 
     def comando(self, pos, vel, psi, x_ref, u_ref):
         e_pos, e_vel = pos - x_ref[0:3], vel - x_ref[3:6]
         distancia = np.linalg.norm(e_pos[:2])
         if distancia > ERRO_XY_MAX:                                     # longe do alvo: inclina no máximo ~19°
             e_pos[:2] *= ERRO_XY_MAX / distancia
-        u1 = u_ref[0] - self.kz * e_pos[2] - self.kvz * e_vel[2] - KI_Z * self.integrador_z
+        u1 = u_ref[0] - self.kz * e_pos[2] - self.kvz * e_vel[2] - self.ki_z * self.integrador_z
         u1_limitado = float(np.clip(u1, 0.0, PWM_LIMITE_RPYT * EMPUXO_POR_PWM / MASSA))
         if u1 == u1_limitado:                                           # anti-windup
             self.integrador_z = float(np.clip(self.integrador_z + e_pos[2] * self.dt,
                                               -INTEGRADOR_Z_MAX, INTEGRADOR_Z_MAX))
-        theta = x_ref[7] - self.kx * e_pos[0] - self.kvx * e_vel[0]
-        phi = x_ref[6] - self.ky * e_pos[1] - self.kvy * e_vel[1]
+        ix, iy = self.ki_xy * self.integrador_xy
+        theta = x_ref[7] - self.kx * e_pos[0] - self.kvx * e_vel[0] - ix
+        phi = x_ref[6] - self.ky * e_pos[1] - self.kvy * e_vel[1] + iy   # ky < 0: o sinal de y é o oposto
         theta, phi = (np.cos(psi) * theta - np.sin(psi) * phi,          # nos eixos do drone girado de ψ
                       np.sin(psi) * theta + np.cos(psi) * phi)
         limite = 0.95 * INCLINACAO_MAX
+        if self.ki_xy and max(abs(phi), abs(theta)) < limite:          # anti-windup
+            self.integrador_xy = np.clip(self.integrador_xy + e_pos[:2] * self.dt,
+                                         -self.integrador_xy_max, self.integrador_xy_max)
         return float(np.clip(phi, -limite, limite)), float(np.clip(theta, -limite, limite)), u1_limitado
 
 

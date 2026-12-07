@@ -13,6 +13,7 @@ import hashlib
 import json
 import threading
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 import numpy as np
@@ -39,7 +40,13 @@ def hash_mapa():
 # ---------------------------------------------------------------------------------------- ler e comparar
 def ler_do_drone(drone):
     """(geometrias, calibrações) válidas guardadas no drone, por estação (0-index)."""
-    from cflib.crazyflie.mem import LighthouseMemHelper
+    from cflib.crazyflie.mem import LighthouseMemHelper, MemoryElement
+    for _ in range(3):         # com o rádio perdendo pacotes, a lista de memórias da conexão pode vir vazia
+        if drone.cf.mem.get_mems(MemoryElement.TYPE_LH):
+            break
+        pronto = threading.Event()
+        drone.cf.mem.refresh(pronto.set, pronto.set)
+        pronto.wait(5)
     ajudante, lido = LighthouseMemHelper(drone.cf), []
     for ler in (ajudante.read_all_geos, ajudante.read_all_calibs):
         pronto, dados = threading.Event(), {}
@@ -92,11 +99,16 @@ def _amostra(drone):
     leitor.start_angle_collection()
     if not pronto.wait(C.geometria.tempo_amostra):
         leitor.stop_angle_collection()
-    if len(medias) < C.lighthouse.estacoes_min:
-        drone.log(f"    só {len(medias)} estação(ões) vista(s); afaste-se e tente de novo")
+    # LighthouseSweepAngleAverageReader encerra assim que a primeira estação chega a 50 amostras: conferir que todas
+    # atingiram o mínimo evita aceitar uma segunda estação com apenas 1–2 amostras ruidosas.
+    boas = {bs: v for bs, v in medias.items() if v[0] >= C.lighthouse.amostras_min_geometria}
+    if len(boas) < C.lighthouse.estacoes_min:
+        detalhe = ", ".join(f"BS{bs + 1}:{v[0]}" for bs, v in sorted(medias.items())) or "nenhuma"
+        drone.log(f"    amostras insuficientes ({detalhe}; mínimo {C.lighthouse.amostras_min_geometria} por estação); "
+                  "afaste-se e tente de novo")
         return None
-    drone.log(f"    ok: estações {sorted(b + 1 for b in medias)}")
-    return LhCfPoseSample({bs: v[1] for bs, v in medias.items()})
+    drone.log("    ok: " + ", ".join(f"estação {bs + 1} ({v[0]} amostras)" for bs, v in sorted(boas.items())))
+    return LhCfPoseSample({bs: v[1] for bs, v in boas.items()})
 
 
 def _por(drone, perguntar, texto, ponto):
@@ -126,14 +138,131 @@ def _medir(drone, perguntar, texto, opcional=False, ponto=None):
             raise SystemExit("O drone simulado não vê as estações nesse ponto (simulador/lighthouse_sala.yaml).")
 
 
-def nova_geometria(drone, perguntar=input, log=print, eixo_x=C.geometria.eixo_x):
-    """Guia o procedimento da Bitcraze, estima, mostra e, se aprovado e confirmado, grava no drone e na sala."""
+@contextmanager
+def _estacoes_afastadas(distancia_min):
+    """Na estimativa inicial, a cflib escolhe a posição de uma estação vista da outra pelo grupo de candidatas mais
+    cheio, supondo que as soluções-espelho do IPPE se espalham entre amostras distantes. Com as amostras numa área
+    pequena (uma folha A4), as espelho também se repetem, perto de zero, e ganham. Aqui saem as candidatas com as
+    estações a menos de distancia_min uma da outra, fisicamente impossíveis."""
+    from cflib.localization.lighthouse_initial_estimator import LighthouseInitialEstimator as E
+    original = E.__dict__["_find_most_likely_positions"]
+
+    def filtrado(cls, permutacoes):
+        return original.__func__(cls, {par: [[p for p in candidatas if np.linalg.norm(p) >= distancia_min] or candidatas
+                                              for candidatas in listas] for par, listas in permutacoes.items()})
+    E._find_most_likely_positions = classmethod(filtrado)
+    try:
+        yield
+    finally:
+        E._find_most_likely_positions = original
+
+
+def nova_geometria(drone, perguntar=input, log=print, eixo_x=C.geometria.eixo_x, amostras=None):
+    """Guia o procedimento da Bitcraze, estima, mostra e, se aprovado e confirmado, grava no drone e na sala.
+    Com amostras (um geometria_*.yaml de out/voo_real/), não mede: estima de novo a partir delas."""
     from cflib.localization.lighthouse_geo_estimation_manager import LhGeoEstimationManager, LhGeoInputContainer
     from cflib.localization.lighthouse_types import LhDeck4SensorPositions, Pose
 
+    c = LhGeoInputContainer(LhDeck4SensorPositions.positions)
+    if amostras:
+        with open(amostras, encoding="utf8") as f:
+            c.populate_from_file_yaml(f)
+        log(f"Amostras de {amostras} (origem, eixo X a {eixo_x:.3f} m, {c.xy_plane_sample_count()} no chão, "
+            f"{c.xyz_space_sample_count()} no espaço).")
+    else:
+        _amostrar(drone, perguntar, log, eixo_x, c)
+
+    log("\nEstimando a geometria (estimador da cflib) ...")
+    with _estacoes_afastadas(C.geometria.distancia_min_estacoes):
+        solucao = LhGeoEstimationManager.estimate_geometry(c.get_data_copy())
+    if not amostras:
+        config.REGISTROS.mkdir(parents=True, exist_ok=True)
+        sessao = config.REGISTROS / f"geometria_{_agora():%Y%m%dT%H%M%SZ}.yaml"
+        with open(sessao, "w", encoding="utf8") as f:
+            c.save_as_yaml_file(f)
+        log(f"Amostras guardadas em {sessao}")
+
+    escala = eixo_x / LhGeoEstimationManager.REFERENCE_DIST     # a cflib põe a amostra do eixo X em 1 m
+    poses = {bs: Pose(p.rot_matrix, p.translation * escala) for bs, p in solucao.bs_poses.items()}
+    erro_max = solucao.error_stats.max * escala
+    problemas = [info for ok, info in [(solucao.is_origin_sample_valid, f"origem: {solucao.origin_sample_info}"),
+                                       (solucao.is_x_axis_samples_valid, f"eixo X: {solucao.x_axis_samples_info}"),
+                                       (solucao.is_xy_plane_samples_valid, f"plano: {solucao.xy_plane_samples_info}"),
+                                       (not solucao.general_failure_info, solucao.general_failure_info)] if not ok]
+    if not solucao.progress_is_ok:
+        problemas.append(f"o estimador não convergiu ({solucao.progress_info})")
+    if len(poses) < C.lighthouse.estacoes_min:
+        problemas.append(f"só {len(poses)} estação(ões) na solução")
+    if erro_max > C.geometria.erro_max:
+        problemas.append(f"erro de {erro_max * 100:.1f} cm numa amostra (máximo {C.geometria.erro_max * 100:.0f} cm)")
+
+    for bs, p in sorted(poses.items()):
+        log(f"   estação {bs + 1}: ({p.translation[0]:+.2f}, {p.translation[1]:+.2f}, {p.translation[2]:+.2f}) m")
+    log(f"   erro dos feixes cruzados: médio {solucao.error_stats.mean * escala * 1000:.1f} mm, "
+        f"máximo {erro_max * 1000:.1f} mm")
+    if solucao.progress_is_ok and not solucao.has_converged:
+        # O refinamento (least_squares) parou no limite de iterações da cflib; o erro acima é o que decide.
+        log("   (o refinamento parou no limite de iterações; vale o erro dos feixes cruzados)")
+    if problemas:
+        for p in problemas:
+            log(f"   PROBLEMA: {p}")
+        raise SystemExit("Geometria rejeitada. Nada foi gravado.")
+    if drone.sim is None and perguntar("\nGravar no drone e como mapa da sala? [s/N] ").strip().lower() != "s":
+        raise SystemExit("Nada foi gravado.")
+    gravar(drone, poses, log)
+
+
+PASSOS_SIMPLES = """Geometria simples (uma amostra, como o gawane.py e o antigo "Estimate Geometry Simple" da Bitcraze).
+O drone na origem define a sala: onde ele está é (0, 0, 0) e o nariz dele é o +x.
+
+  1. Ligue as duas estações e espere o LED verde fixo.
+  2. Ponha o drone no chão, plano, no ponto que será a origem.
+  3. Vire o nariz do drone para o lado que será o +x da sala.
+  4. Confira que ele vê as duas estações, sem nada no caminho nem superfície brilhante perto.
+  5. Afaste-se (seu corpo tapa as estações) e aperte Enter.
+"""
+
+
+def estimar_simples(amostra):
+    """Cada estação resolvida sozinha pelos 4 sensores do deck (IPPE da cflib), no referencial do drone na origem.
+    Das duas soluções espelhadas fica a que deixa a estação em pé. Devolve {estação (0-index): Pose}.
+    Menos precisa que a de várias amostras: em 2026-12-04, 10 a 14 cm e até 4° dela."""
+    from cflib.localization.lighthouse_types import LhDeck4SensorPositions
+    solucoes = amostra._find_ippe_solutions(amostra.angles_calibrated, LhDeck4SensorPositions.positions)
+    poses, problemas = {}, []
+    for bs in sorted(solucoes):
+        pose = max(solucoes[bs], key=lambda q: q.rot_matrix[2, 2])     # o eixo z da estação mais vertical
+        t = pose.translation
+        if t[2] < C.geometria.altura_min_estacao or np.abs(t).max() > 10 or pose.rot_matrix[2, 2] < 0.2:
+            problemas.append(f"estação {bs + 1}: solução implausível em {np.round(t, 2)} m (o drone está parado, "
+                             "plano e vendo a estação sem obstáculo?)")
+        poses[bs] = pose
+    return poses, problemas
+
+
+def geometria_simples(drone, perguntar=input, log=print):
+    """O procedimento de uma amostra: mede na origem, mostra, e só grava se aprovado e confirmado."""
+    log(PASSOS_SIMPLES)
+    amostra = _medir(drone, perguntar, "Drone na origem, nariz para +x. Enter para medir ... ", ponto=(0.0, 0.0, 0.0))
+    poses, problemas = estimar_simples(amostra)
+    if len(poses) < C.lighthouse.estacoes_min:
+        problemas.append(f"só {len(poses)} estação(ões) vista(s)")
+    for bs, p in sorted(poses.items()):
+        t = p.translation
+        log(f"   estação {bs + 1}: ({t[0]:+.2f}, {t[1]:+.2f}, {t[2]:+.2f}) m")
+    if problemas:
+        for p in problemas:
+            log(f"   PROBLEMA: {p}")
+        raise SystemExit("Geometria rejeitada. Nada foi gravado.")
+    if drone.sim is None and perguntar("\nGravar no drone e como mapa da sala? [s/N] ").strip().lower() != "s":
+        raise SystemExit("Nada foi gravado.")
+    gravar(drone, poses, log)
+
+
+def _amostrar(drone, perguntar, log, eixo_x, c):
+    """As amostras do procedimento da Bitcraze, no container c."""
     log(f"Marque no chão, com trena: a ORIGEM e um ponto a {eixo_x:.2f} m em +x (o +x da sala).\n"
         "Em cada amostra o drone fica parado, no chão, com as duas estações à vista; a direção do nariz não importa.")
-    c = LhGeoInputContainer(LhDeck4SensorPositions.positions)
     c.set_origin_sample(_medir(drone, perguntar, "\n[1/4] Drone na ORIGEM. Enter para medir ... ",
                                ponto=(0.0, 0.0, 0.5)))
     c.set_x_axis_sample(_medir(drone, perguntar, f"\n[2/4] Drone a {eixo_x:.2f} m em +x. Enter para medir ... ",
@@ -151,54 +280,44 @@ def nova_geometria(drone, perguntar=input, log=print, eixo_x=C.geometria.eixo_x)
                              "Enter mede, 'f' termina ... ", opcional=True)) is not None:
         c.append_xyz_space_samples([amostra])
 
-    log("\nEstimando a geometria (estimador da cflib) ...")
-    solucao = LhGeoEstimationManager.estimate_geometry(c.get_data_copy())
-    config.REGISTROS.mkdir(parents=True, exist_ok=True)
-    sessao = config.REGISTROS / f"geometria_{_agora():%Y%m%dT%H%M%SZ}.yaml"
-    with open(sessao, "w", encoding="utf8") as f:
-        c.save_as_yaml_file(f)
-    log(f"Amostras guardadas em {sessao}")
-
-    escala = eixo_x / LhGeoEstimationManager.REFERENCE_DIST     # a cflib põe a amostra do eixo X em 1 m
-    poses = {bs: Pose(p.rot_matrix, p.translation * escala) for bs, p in solucao.bs_poses.items()}
-    erro_max = solucao.error_stats.max * escala
-    problemas = [info for ok, info in [(solucao.is_origin_sample_valid, f"origem: {solucao.origin_sample_info}"),
-                                       (solucao.is_x_axis_samples_valid, f"eixo X: {solucao.x_axis_samples_info}"),
-                                       (solucao.is_xy_plane_samples_valid, f"plano: {solucao.xy_plane_samples_info}"),
-                                       (not solucao.general_failure_info, solucao.general_failure_info)] if not ok]
-    if not solucao.progress_is_ok or not solucao.has_converged:
-        problemas.append(f"o estimador não convergiu ({solucao.progress_info})")
-    if len(poses) < C.lighthouse.estacoes_min:
-        problemas.append(f"só {len(poses)} estação(ões) na solução")
-    if erro_max > C.geometria.erro_max:
-        problemas.append(f"erro de {erro_max * 100:.1f} cm numa amostra (máximo {C.geometria.erro_max * 100:.0f} cm)")
-
-    for bs, p in sorted(poses.items()):
-        log(f"   estação {bs + 1}: ({p.translation[0]:+.2f}, {p.translation[1]:+.2f}, {p.translation[2]:+.2f}) m")
-    log(f"   erro dos feixes cruzados: médio {solucao.error_stats.mean * escala * 1000:.1f} mm, "
-        f"máximo {erro_max * 1000:.1f} mm")
-    if problemas:
-        for p in problemas:
-            log(f"   PROBLEMA: {p}")
-        raise SystemExit("Geometria rejeitada. Nada foi gravado.")
-    if drone.sim is None and perguntar("\nGravar no drone e como mapa da sala? [s/N] ").strip().lower() != "s":
-        raise SystemExit("Nada foi gravado.")
-    gravar(drone, poses, log)
-
 
 def gravar(drone, poses, log=print):
     """Grava a geometria no drone (flash), confere lendo de volta e a torna o mapa da sala.
     O mapa antigo vai para out/voo_real/; a conferência com trena passa a ser exigida de novo."""
     from cflib.crazyflie.mem import LighthouseBsGeometry
-    from cflib.localization.lighthouse_config_manager import LighthouseConfigFileManager, LighthouseConfigWriter
+    from cflib.localization.lighthouse_config_manager import LighthouseConfigFileManager
     geos = {}
     for bs, pose in poses.items():
         g = LighthouseBsGeometry()
         g.origin, g.rotation_matrix, g.valid = pose.translation.tolist(), pose.rot_matrix.tolist(), True
         geos[bs] = g
+    lidas, calibs = _escrever(drone, geos)
+    if config.MAPA_SALA.exists():
+        antigo = config.REGISTROS / f"mapa_sala_antes_{_agora():%Y%m%dT%H%M%SZ}.yaml"
+        antigo.write_bytes(config.MAPA_SALA.read_bytes())
+        log(f"Mapa antigo guardado em {antigo}")
+    LighthouseConfigFileManager.write(str(config.MAPA_SALA), lidas, calibs)
+    log(f"Geometria gravada no drone, conferida e salva em {config.MAPA_SALA.name}.\n"
+        "Agora confira com trena: 'python -m estagio conferir'.")
 
+
+def copiar_mapa_da_sala(drone, log=print):
+    """Grava no drone a geometria do mapa_sala.yaml (já conferido com outro drone) e confere lendo de volta.
+    É o que se faz com o segundo e o terceiro drone de uma formação. O mapa da sala não muda."""
+    if not config.MAPA_SALA.exists():
+        raise SystemExit("Não há mapa da sala: rode 'python -m estagio geometria' com um drone primeiro.")
+    _escrever(drone, ler_arquivo()[0])
+    log(f"   {drone.uri}: mapa da sala gravado e conferido.")
+
+
+def _escrever(drone, geos):
+    """Grava as geometrias na flash do drone e as lê de volta. Devolve (geometrias, calibrações) lidas."""
+    from cflib.localization.lighthouse_config_manager import LighthouseConfigFileManager, LighthouseConfigWriter
     cf = drone.cf
     vagas = int(cf.param.get_value("lighthouse.bsAvailable")).bit_length()
+    # Só envia system_type=2 (LH2) se o drone ainda estiver em outro modo (trocar system_type apaga a flash).
+    tipo_atual = int(cf.param.get_value("lighthouse.systemType"))
+    system_type = None if tipo_atual == LighthouseConfigFileManager.SYSTEM_TYPE_V2 else LighthouseConfigFileManager.SYSTEM_TYPE_V2
     pronto, ok, salvo = threading.Event(), [], []
 
     def ao_salvar(pacote):                     # a cflib ignora a resposta "salvo na flash"; guardamos aqui
@@ -208,7 +327,7 @@ def gravar(drone, poses, log=print):
     cf.loc.receivedLocationPacket.add_callback(ao_salvar)
     try:
         LighthouseConfigWriter(cf, nr_of_base_stations=vagas).write_and_store_config(
-            lambda sucesso: (ok.append(sucesso), pronto.set()), geos=geos)
+            lambda sucesso: (ok.append(sucesso), pronto.set()), geos=geos, system_type=system_type)
         if not pronto.wait(15.0):
             raise SystemExit("O drone não confirmou a gravação em 15 s. Rode 'geometria' de novo.")
     finally:
@@ -219,13 +338,7 @@ def gravar(drone, poses, log=print):
     lidas, calibs = ler_do_drone(drone)
     if not _iguais(lidas, geos):
         raise SystemExit("A geometria lida de volta do drone não é a gravada. O mapa da sala NÃO foi trocado.")
-    if config.MAPA_SALA.exists():
-        antigo = config.REGISTROS / f"mapa_sala_antes_{_agora():%Y%m%dT%H%M%SZ}.yaml"
-        antigo.write_bytes(config.MAPA_SALA.read_bytes())
-        log(f"Mapa antigo guardado em {antigo}")
-    LighthouseConfigFileManager.write(str(config.MAPA_SALA), lidas, calibs)
-    log(f"Geometria gravada no drone, conferida e salva em {config.MAPA_SALA.name}.\n"
-        "Agora confira com trena: 'python -m estagio conferir'.")
+    return lidas, calibs
 
 
 # ---------------------------------------------------------------------------------------- conferência

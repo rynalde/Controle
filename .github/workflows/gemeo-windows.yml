@@ -1,0 +1,58 @@
+# Build do gêmeo digital do levitador para Windows (x86_64, MSVC).
+# Saída: artefato gemeo-windows-x86_64 com gemeo.exe, mujoco.dll e levitador.xml (descompactar e rodar o .exe).
+name: gemeo-windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "levitador/gemeo/**"
+      - ".github/workflows/gemeo-windows.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      MUJOCO_VERSAO: "3.10.0" # mesma versão do mujoco do .venv (pyproject)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: levitador/gemeo
+
+      - name: MuJoCo (release oficial para Windows)
+        shell: pwsh
+        run: |
+          $zip = "mujoco-$env:MUJOCO_VERSAO-windows-x86_64.zip"
+          $url = "https://github.com/google-deepmind/mujoco/releases/download/$env:MUJOCO_VERSAO/$zip"
+          Invoke-WebRequest $url -OutFile $zip
+          Invoke-WebRequest "$url.sha256" -OutFile "$zip.sha256"
+          $esperado = (Get-Content "$zip.sha256").Split(" ")[0].Trim().ToLower()
+          $obtido = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($esperado -ne $obtido) { throw "sha256 do MuJoCo não confere" }
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\mujoco"
+          "MUJOCO_DIR=$env:RUNNER_TEMP\mujoco" | Out-File $env:GITHUB_ENV -Append
+          "$env:RUNNER_TEMP\mujoco\bin" | Out-File $env:GITHUB_PATH -Append
+
+      - name: Testes
+        run: cargo test --release --manifest-path levitador/gemeo/Cargo.toml
+
+      - name: Build
+        run: cargo build --release --manifest-path levitador/gemeo/Cargo.toml
+
+      - name: Pacote
+        shell: pwsh
+        run: |
+          $p = "gemeo-windows-x86_64"
+          New-Item -ItemType Directory $p | Out-Null
+          Copy-Item levitador/gemeo/target/release/gemeo.exe $p
+          Copy-Item "$env:MUJOCO_DIR\bin\mujoco.dll" $p
+          Copy-Item levitador/gemeo/levitador.xml $p
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gemeo-windows-x86_64
+          path: gemeo-windows-x86_64

@@ -5,7 +5,12 @@ use super::*;
 impl Levitador {
     pub(crate) fn novo(cx: &mut Context<Self>) -> Self {
         let raiz = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let xml = raiz.join("levitador.xml");
+        // pacote do Windows: levitador.xml ao lado do .exe; senão, o da árvore do repositório
+        let xml = std::env::current_exe()
+            .ok()
+            .and_then(|e| Some(e.parent()?.join("levitador.xml")))
+            .filter(|p| p.exists())
+            .unwrap_or_else(|| raiz.join("levitador.xml"));
         let mut v = Self {
             dados: raiz.join("../dados").canonicalize().unwrap_or(raiz.clone()),
             g: Gemeo::novo(&xml),
@@ -20,6 +25,7 @@ impl Levitador {
             acum: 0.0,
             fase_ar: 0.0,
             fase_helice: 0.0,
+            hb_vis: None,
             hist: VecDeque::new(),
             registro: vec![],
             vista: Vista::Simulacao,
@@ -174,7 +180,23 @@ impl Levitador {
             .collect();
     }
 
+    /// Só visual: a altura do ultrassônico pula de amostra em amostra e a bola tremia na cena.
+    /// Mediana das últimas leituras (corta os picos) e filtro de 1ª ordem por quadro.
+    /// Gráficos, leituras e log continuam com o dado bruto.
+    pub(crate) fn suavizar_bola(&mut self, dt: f64) {
+        let mut ult: Vec<f64> = self.hist.iter().rev().filter_map(|a| a.hb).take(MEDIANA_N).collect();
+        if ult.is_empty() {
+            self.hb_vis = None;
+            return;
+        }
+        ult.sort_by(f64::total_cmp);
+        let alvo = ult[ult.len() / 2];
+        let a = 1.0 - (-dt / TAU_BOLA_S).exp();
+        self.hb_vis = Some(self.hb_vis.map_or(alvo, |v| v + a * (alvo - v)));
+    }
+
     pub(crate) fn reiniciar_ao_vivo(&mut self) {
+        self.hb_vis = None;
         self.g.reiniciar();
         self.hist.clear();
         self.registro.clear();
@@ -252,6 +274,7 @@ impl Levitador {
                 pwm = if !r.tocando { 0.0 } else if self.comparar { a.pwm } else { a.pwmb.unwrap_or(a.pwm) };
             }
         }
+        self.suavizar_bola(dt);
         self.fase_ar += dt * pwm / 255.0 * 30.0; // escala só visual
         self.fase_helice += dt * pwm * 0.15;
     }

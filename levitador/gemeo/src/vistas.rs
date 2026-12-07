@@ -10,18 +10,19 @@ impl Levitador {
         }
         let (h, _) = self.g.estado();
         let real = self.hist.back().and_then(|a| a.hb);
+        let real_vis = self.hb_vis.or(real); // só para desenhar: suavizada
         let sim = !arduino || self.comparar;
         let (hb_cena, h_cena, pwm_cena) = match (arduino, sim) {
             (false, _) => (None, h, self.g.pwm as f64),
-            (true, true) => (real, h, self.g.pwm as f64),
-            (true, false) => (None, real.unwrap_or(0.0), self.hist.back().and_then(|a| a.pwmb).unwrap_or(0.0)),
+            (true, true) => (real_vis, h, self.g.pwm as f64),
+            (true, false) => (None, real_vis.unwrap_or(0.0), self.hist.back().and_then(|a| a.pwmb).unwrap_or(0.0)),
         };
         let cena = Cena {
             h: h_cena as f32,
             hb: hb_cena.map(|v| v as f32),
             r: self.r_livre as f32,
             pwm: pwm_cena as f32,
-            medida: if arduino { real.unwrap_or(0.0) } else { self.g.medida } as f32,
+            medida: if arduino { real_vis.unwrap_or(0.0) } else { self.g.medida } as f32,
             fase_ar: self.fase_ar as f32,
             fase_helice: self.fase_helice as f32,
             t: self.g.t as f32,
@@ -108,11 +109,7 @@ impl Levitador {
     /// vista Arduino sem conexão: portas encontradas para conectar
     pub(crate) fn sem_arduino(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let tema = self.tema();
-        let dica = if cfg!(target_os = "macos") {
-            "nenhuma porta /dev/cu.usb*: ligue o cabo USB"
-        } else {
-            "nenhuma porta /dev/ttyACM* ou /dev/ttyUSB*: ligue o cabo USB"
-        };
+        let dica = format!("{}: ligue o cabo USB", planta::SEM_PORTA);
         let mut col = div()
             .flex_1()
             .flex()

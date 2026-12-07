@@ -89,12 +89,7 @@ impl Levitador {
                 let mut v = vec![Item::Titulo("porta serial · 9600 baud".into())];
                 let ps = planta::portas();
                 if ps.is_empty() {
-                    let dica = if cfg!(target_os = "macos") {
-                        "nenhum Arduino em /dev/cu.usb*"
-                    } else {
-                        "nenhum Arduino em /dev/ttyACM* ou ttyUSB*"
-                    };
-                    v.push(Item::Acao("plug", dica.into(), "", None));
+                    v.push(Item::Acao("plug", planta::SEM_PORTA.into(), "", None));
                 }
                 for p in ps {
                     let ligada = self.planta.as_ref().is_some_and(|x| x.porta == p);
@@ -277,7 +272,7 @@ pub(crate) fn prancha(cena: Cena, leitura: AnyElement, tema: Tema) -> impl IntoE
         .h_full()
         .flex()
         .flex_col()
-        .child(canvas(|_, _, _| {}, move |b, _, w, _| desenhar_cena(w, b, cena, tema)).flex_1().w_full())
+        .child(canvas(|_, _, _| {}, move |b, _, w, cx| desenhar_cena(w, cx, b, cena, tema)).flex_1().w_full())
         .child(div().flex().justify_center().pt_1().child(leitura))
 }
 

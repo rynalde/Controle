@@ -15,12 +15,15 @@ nunca grave num Crazyflie real. O voo só aceita endereços udp:// (o simulador)
 import atexit
 import csv
 import importlib.util
+import json
+import multiprocessing
 import os
 import signal
 import subprocess
 import sys
 import threading
 import time
+import types
 from dataclasses import replace
 from pathlib import Path
 
@@ -132,13 +135,25 @@ def instalar(log=print):
 _cs = None
 
 
+def _clip(a, a_min, a_max, *resto, **kw):
+    """np.clip com o mesmo resultado, mas min/max quando a é um escalar. O CrazySim chama np.clip 10 vezes por
+    passo em escalares (rotação de cada motor, cada eixo da IMU), a ~17 µs cada: ~170 µs do passo de 1 ms."""
+    if not resto and not kw and isinstance(a, (float, int, np.floating, np.integer)):
+        return min(max(a, a_min), a_max)
+    return np.clip(a, a_min, a_max, *resto, **kw)
+
+
 def _crazysim():
-    """O crazysim.py do CrazySim, importado como módulo."""
+    """O crazysim.py do CrazySim, importado como módulo, com o np.clip rápido para escalares (_clip)."""
     global _cs
     if _cs is None:
         spec = importlib.util.spec_from_file_location("crazysim_upstream", SIMDIR / "crazysim.py")
         _cs = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(_cs)
+        rapido = types.ModuleType("numpy_clip_rapido")
+        rapido.__getattr__ = lambda nome: getattr(np, nome)
+        rapido.clip = _clip
+        _cs.np = rapido
         _cs._PARAMS_ORIGINAIS = dict(_cs.MOTOR_PARAMS)
     return _cs
 
@@ -155,14 +170,19 @@ class Simulador:
     Lighthouse) fica entre execuções, como no drone real; apagar_flash=True começa com ela vazia.
     """
 
-    def __init__(self, spawn=((0.0, 0.0),), massa=None, log=print, lighthouse=None, apagar_flash=False):
+    def __init__(self, spawn=((0.0, 0.0),), massa=None, log=print, lighthouse=None, apagar_flash=False, primeiro=0,
+                 checar_cf2=True, vento=None):
+        """primeiro: número do primeiro drone (portas e pasta da flash), para vários simuladores lado a lado;
+        aí quem os cria confere antes que não há outro firmware rodando (checar_cf2=False).
+        vento: argumentos do WindModel do CrazySim (speed, direction_deg, gust_intensity, turbulence); ele age
+        pelo arrasto, que usa a velocidade em relação ao ar."""
         if not instalado():
             raise RuntimeError("CrazySim não instalado: use o botão 'Instalar CrazySim' (ou instalar()).")
-        if subprocess.run(["pgrep", "-x", "cf2"], capture_output=True).returncode == 0:
-            raise RuntimeError("Já existe um firmware cf2 rodando (outro simulador aberto?). Feche-o antes.")
+        if checar_cf2:
+            _nenhum_cf2_rodando()
         cs = _crazysim()
         self.log, self.fws = log, []
-        for i in range(len(spawn)):
+        for i in range(primeiro, primeiro + len(spawn)):
             pasta = CF2.parent / str(i); pasta.mkdir(exist_ok=True)
             if apagar_flash:
                 (pasta / "eeprom.bin").unlink(missing_ok=True)
@@ -176,8 +196,10 @@ class Simulador:
             cs.MOTOR_PARAMS[MODELO_CF] = replace(cs.MOTOR_PARAMS[MODELO_CF], mass=massa)
         self.multi = len(spawn) > 1
         self.sim = cs.CrazySimMuJoCo(model_path=os.path.join(cs._HERE, cs.MODEL_PATHS[MODELO_CF]), host="127.0.0.1",
-                                     base_port=PORTA, spawn_positions=list(spawn), timestep=DT, model_type=MODELO_CF,
-                                     noise_model=cs.SensorNoiseModel(dt=DT), ground_effect=True, downwash=self.multi)
+                                     base_port=PORTA + primeiro, spawn_positions=list(spawn), timestep=DT,
+                                     model_type=MODELO_CF,
+                                     noise_model=cs.SensorNoiseModel(dt=DT), ground_effect=True, downwash=self.multi,
+                                     wind_model=cs.WindModel(dt=DT, **vento) if vento else None)
         self.m, self.d, self.agentes = self.sim.model, self.sim.data, self.sim.agents
         self.agente = self.agentes[0]
         self._qpos0 = self.d.qpos.copy()         # drones parados no chão, para colocar()
@@ -188,6 +210,7 @@ class Simulador:
             for a in self.agentes:
                 a._sock = SocketSemPose(a._sock)
         self.eficiencia = [1.0] * len(spawn)
+        self.leds = True                         # cor dos LEDs no modelo, só para quem desenha a cena
         self.atraso_max = 0.0                    # s, maior atraso de um passo em relação ao tempo real
         self.lock = threading.Lock()
         self.conectado = threading.Event()
@@ -220,7 +243,9 @@ class Simulador:
                     if e != 1.0:
                         for f in a._act_force:
                             self.d.ctrl[f] *= e
-                    a.apply_aero_effects(); a.update_led_materials()
+                    a.apply_aero_effects()
+                    if self.leds:
+                        a.update_led_materials()
                 if self.multi:
                     self.sim._apply_downwash()
                 mujoco.mj_step(self.m, self.d)
@@ -282,6 +307,104 @@ class Simulador:
                 fw.wait(timeout=3)
             except subprocess.TimeoutExpired:
                 fw.kill()
+
+
+def _nenhum_cf2_rodando():
+    if subprocess.run(["pgrep", "-x", "cf2"], capture_output=True).returncode == 0:
+        raise RuntimeError("Já existe um firmware cf2 rodando (outro simulador aberto?). Feche-o antes.")
+
+
+def _simulador_no_processo(kw, pronto, parar, atraso, memoria=None, i=0, n=1):
+    """Roda um Simulador até 'parar'. Com 'memoria' (nome de uma SharedMemory), publica a pose do drone para o
+    visor (simulador/visor.py) de dentro do laço da física, a cada PASSOS_VISOR passos."""
+    from multiprocessing import shared_memory
+    from . import visor
+    sim = Simulador(**kw)
+    sim.leds = False
+    shm = shared_memory.SharedMemory(name=memoria) if memoria else None
+    if shm is not None:
+        p = visor.poses(shm, n)
+        q = sim.m.jnt_qposadr[sim.m.body("cf0_drone").jntadr[0]]
+
+        def publicar(k):
+            if k % visor.PASSOS_VISOR == 0:          # na thread da física, logo depois do passo: sem trava
+                p[i * visor.CAMPOS:(i + 1) * visor.CAMPOS] = sim.d.qpos[q:q + visor.CAMPOS]
+                p[-1] = k
+        sim._apos_passo = publicar
+    try:
+        if sim.conectado.wait(30):
+            pronto.set()
+            while not parar.wait(0.2):
+                atraso.value = sim.atraso_max
+    finally:
+        sim.fechar()
+        if shm is not None:
+            shm.close()
+
+
+class SimuladorEmProcesso:
+    """Um Simulador sem janela por drone, cada um no seu processo, para a formação ficar em tempo real.
+
+    Num processo só, cada drone custa ~0,6 ms do passo de 1 ms (quase tudo dentro do CrazySim), e as threads
+    do cflib e do controle disputam o GIL com a física: com 2 ou 3 drones ela fica abaixo do tempo real, e o
+    firmware, que roda no relógio de parede, perde o controle. Separados, os drones não se enxergam na física:
+    sem downwash e sem colisão entre eles (o envelope da formação pousa todos bem antes de se tocarem).
+    O drone i usa as mesmas portas e a mesma pasta de flash que teria no Simulador com N drones.
+    Não dá acesso à pose ao programa; com visor=True, abre uma janela que mostra todos os drones juntos
+    (simulador/visor.py, pela pose verdadeira de cada processo)."""
+
+    def __init__(self, spawn=((0.0, 0.0),), espera=30.0, visor=False, por_drone=None, **kw):
+        """kw vai para o Simulador de cada drone; por_drone[i] (dict) acrescenta o que só o drone i tem (massa)."""
+        from . import visor as _visor
+        _nenhum_cf2_rodando()
+        ctx = multiprocessing.get_context("spawn")
+        self._parar = ctx.Event()
+        self._prontos, self._atrasos, self.procs = [], [], []
+        self.memoria, self.janela = None, None
+        if visor:
+            from multiprocessing import shared_memory
+            self.memoria = shared_memory.SharedMemory(create=True, size=_visor.tamanho(len(spawn)))
+            _visor.poses(self.memoria, len(spawn))[:] = 0.0
+        nome = self.memoria.name if self.memoria else None
+        for i, s in enumerate(spawn):
+            pronto, atraso = ctx.Event(), ctx.Value("d", 0.0)
+            p = ctx.Process(target=_simulador_no_processo,
+                            args=(dict(kw, **(por_drone[i] if por_drone else {}), spawn=[s], primeiro=i,
+                                       checar_cf2=False), pronto, self._parar, atraso,
+                                  nome, i, len(spawn)))
+            p.start()
+            self._prontos.append(pronto); self._atrasos.append(atraso); self.procs.append(p)
+        atexit.register(self.fechar)
+        fim = time.time() + espera
+        while not all(p.is_set() for p in self._prontos):
+            if any(not p.is_alive() for p in self.procs) or time.time() > fim:
+                self.fechar()
+                raise RuntimeError("O CrazySim não subiu (veja o erro do processo acima)" if time.time() <= fim
+                                   else f"O CrazySim não conectou os firmwares em {espera:.0f} s.")
+            time.sleep(0.1)
+        if self.memoria is not None:
+            self.janela = _visor.abrir(nome, spawn)       # no macOS, pelo mjpython (o do .venv)
+
+    @property
+    def atraso_max(self):
+        """s; o maior atraso da física de algum drone em relação ao tempo real."""
+        return max(a.value for a in self._atrasos)
+
+    def fechar(self):
+        self._parar.set()
+        for p in self.procs:
+            p.join(timeout=10)
+            if p.is_alive():
+                p.terminate()
+        if self.memoria is not None:                 # o visor percebe a física parada e fecha sozinho
+            if self.janela is not None:
+                try:
+                    self.janela.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    self.janela.terminate()
+            self.memoria.close()
+            self.memoria.unlink()
+            self.memoria = None
 
 
 class CrazySim:
