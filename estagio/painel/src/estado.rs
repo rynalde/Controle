@@ -53,6 +53,40 @@ pub struct DroneEstado {
     pub radio_ok: Option<bool>,
 }
 
+/// A formação em voo (estagio/formacao.py pela ponte).
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct FormacaoEstado {
+    pub trajetoria: Option<String>,
+    #[serde(default)]
+    pub integral: bool,
+    /// "pré-voo", "decolagem", "trajetória", "pouso", "fim"
+    pub fase: Option<String>,
+    #[serde(default)]
+    pub drones: Vec<String>,
+    pub t: Option<f64>,
+    pub duracao: Option<f64>,
+    /// onde o centroide deveria estar agora
+    #[serde(rename = "ref")]
+    pub referencia: Option<V3>,
+    /// ‖erro composto‖ de cada drone, m (Eq. 6)
+    pub erros: Option<Vec<Option<f64>>>,
+}
+
+/// O resultado de uma formação: erros RMS (cm), como estagio.formacao.metricas.
+#[derive(Clone, Debug, Deserialize)]
+pub struct ResultadoFormacao {
+    pub trajetoria: String,
+    pub integral: bool,
+    pub drones: Vec<String>,
+    pub rms: Vec<Option<f64>>,
+    pub formacao_rms: Option<f64>,
+    pub formacao_max: Option<f64>,
+    pub distancia_min: Option<f64>,
+    pub amostras: usize,
+    pub atraso_ms: Option<f64>,
+    pub arquivo: String,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Nivel {
@@ -64,9 +98,23 @@ pub enum Nivel {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "ev", rename_all = "lowercase")]
 pub enum Evento {
-    Pronto { modo: String, drones: Vec<DroneInfo>, limites: Limites },
+    Pronto {
+        modo: String,
+        drones: Vec<DroneInfo>,
+        limites: Limites,
+        #[serde(default)]
+        trajetorias: Vec<String>,
+    },
     Estacoes { estacoes: Vec<Estacao> },
-    Estado { t: f64, drones: Vec<DroneEstado> },
+    Estado {
+        t: f64,
+        drones: Vec<DroneEstado>,
+        #[serde(default)]
+        formacao: Option<FormacaoEstado>,
+    },
+    /// o caminho de referência do centroide da formação, uma vez por voo
+    Referencia { caminho: Vec<V3> },
+    Formacao(ResultadoFormacao),
     Bateria { drone: String, vbat: Option<f64> },
     Log { drone: Option<String>, nivel: Nivel, texto: String },
     Fim,
@@ -86,6 +134,7 @@ pub enum Comando {
     Cortar { drone: String },
     PousarTodos,
     CortarTodos,
+    Formacao { trajetoria: String, integral: bool, sem_conferencia: bool, sem_bateria: bool },
     Sair,
 }
 

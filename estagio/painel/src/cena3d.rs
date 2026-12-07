@@ -250,6 +250,8 @@ pub(crate) enum Cmd {
 #[derive(Default)]
 pub(crate) struct Lista {
     pub cmds: Vec<Cmd>,
+    /// quantos comandos são o fundo (chão e eixos)
+    pub fundo: usize,
 }
 
 impl Lista {
@@ -655,6 +657,47 @@ fn guias(l: &mut Lista, pr: &Proj, d: &DroneCena, estacoes: &[Estacao], o: &Opco
     }
 }
 
+/// A formação em voo: o caminho de referência do centroide, onde ele deveria estar agora e as posições dos drones
+/// (na ordem da formação) para o polígono que os liga.
+#[derive(Clone, Debug, Default)]
+pub struct FormacaoCena {
+    pub caminho: Vec<V3>,
+    pub referencia: Option<V3>,
+    pub vertices: Vec<V3>,
+}
+
+fn formacao(l: &mut Lista, pr: &Proj, f: &FormacaoCena, tema: &Tema) {
+    let claro = tema.claro;
+    if f.caminho.len() >= 2 {
+        let pts: Vec<P3> = f.caminho.iter().copied().map(f3).collect();
+        let chao: Vec<P3> = pts.iter().map(|p| [p[0], p[1], 0.002]).collect();
+        let mut sombra = Tracos::new(1.0, true);
+        sombra.linha(pr, &chao, false);
+        l.traco(sombra, cor(tema.info, if claro { 0.35 } else { 0.3 }));
+        let mut t = Tracos::new(if claro { 2.0 } else { 1.6 }, false);
+        t.linha(pr, &pts, false);
+        l.traco(t, cor(tema.info, 0.75));
+    }
+    if f.vertices.len() >= 2 {
+        let pts: Vec<P3> = f.vertices.iter().copied().map(f3).collect();
+        let mut t = Tracos::new(1.2, true);
+        t.linha(pr, &pts, pts.len() > 2);
+        l.traco(t, cor(tema.texto, if claro { 0.55 } else { 0.45 }));
+    }
+    if let Some(r) = f.referencia {
+        let r = f3(r);
+        let d = 0.05;
+        let losango = [soma(r, [d, 0.0, 0.0]), soma(r, [0.0, d, 0.0]), soma(r, [-d, 0.0, 0.0]), soma(r, [0.0, -d, 0.0])];
+        let mut t = Tracos::new(2.0, false);
+        t.linha(pr, &losango, true);
+        t.seg(pr, soma(r, [0.0, 0.0, -d]), soma(r, [0.0, 0.0, d]));
+        l.traco(t, cor(tema.info, 1.0));
+        if let Some(q) = pr.tela(soma(r, [0.0, 0.0, 0.09])) {
+            l.texto("ref".into(), q, 11.0, true, cor(tema.info, 1.0));
+        }
+    }
+}
+
 /// O mapa inteiro, ocupando o espaço do elemento pai. `modelo`: já simplificado, ~`malha::TRIS_MAPA` (1200)
 /// triângulos; simplifique uma vez e guarde o `Rc`, não a cada quadro.
 pub fn mapa(
@@ -663,12 +706,20 @@ pub fn mapa(
     estacoes: Vec<Estacao>,
     drones: Vec<DroneCena>,
     opcoes: OpcoesCena,
+    formacao: Option<FormacaoCena>,
     tema: Tema,
 ) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |b, _, w, cx| {
-            let l = lista_mapa(b, &modelo, &camera, &estacoes, &drones, &opcoes, &tema);
+            let mut l = lista_mapa(b, &modelo, &camera, &estacoes, &drones, &opcoes, &tema);
+            if let Some(f) = &formacao {
+                // por cima do chão e dos eixos, por baixo dos drones: entra logo depois do que já está no fundo
+                let mut extra = Lista::default();
+                self::formacao(&mut extra, &Proj::new(&camera, b), f, &tema);
+                let fundo = l.cmds.len().min(l.fundo);
+                l.cmds.splice(fundo..fundo, extra.cmds);
+            }
             w.with_content_mask(Some(ContentMask { bounds: b }), |w| executar(w, cx, l))
         },
     )
@@ -693,6 +744,7 @@ pub(crate) fn lista_mapa(
     let raio = modelo.raio.max(0.01) * s;
     chao(&mut l, &pr, estacoes, tema, &mut buf);
     eixos(&mut l, &pr);
+    l.fundo = l.cmds.len();
     for d in drones {
         guias(&mut l, &pr, d, estacoes, o, raio, tema, &mut buf);
     }

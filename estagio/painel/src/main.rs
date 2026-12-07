@@ -17,7 +17,7 @@ mod malha;
 mod ponte;
 mod tema;
 
-use cena3d::{Camera, DroneCena, OpcoesCena};
+use cena3d::{Camera, DroneCena, FormacaoCena, OpcoesCena};
 use estado::*;
 use gpui::{
     AnyElement, App, Application, Bounds, Context, DispatchPhase, FocusHandle, FontWeight, KeyDownEvent, MouseButton,
@@ -96,6 +96,10 @@ pub(crate) enum Acao {
     SemConferencia,
     SemBateria,
     ReiniciarPonte,
+    /// índice em `trajetorias`
+    Trajetoria(usize),
+    Integral,
+    VoarFormacao,
 }
 
 pub(crate) struct Painel {
@@ -136,9 +140,23 @@ pub(crate) struct Painel {
     ult_quadro: Instant,
     /// `--foto`: arquivo e segundos depois de abrir
     foto: Option<(String, f64)>,
+    /// foto da formação já tirada: fecha quando chegar o resultado (ou a formação acabar sem ele)
+    fechar_no_fim: Option<Option<Instant>>,
+    /// roteiro, formação ou foto pela linha de comando: o registro também sai no stderr
+    espelhar: bool,
     /// `--sim --roteiro`: ações dos botões em segundos depois que os 3 drones ficam livres em solo (teste da interface
     /// contra o CrazySim, sem clicar). O instante zero e a fila.
     cenas: (Option<Instant>, VecDeque<(f64, Acao)>),
+    /// formação: as trajetórias que a ponte conhece, a escolhida, com integrador (LQI) ou não
+    trajetorias: Vec<String>,
+    trajetoria: usize,
+    integral: bool,
+    /// a formação em voo (do `estado`), o caminho de referência do centroide e o resultado do último voo
+    formacao: Option<FormacaoEstado>,
+    caminho: Vec<V3>,
+    resultado: Option<ResultadoFormacao>,
+    /// `--formacao <trajetória>`: voa a formação assim que os drones ficam livres (teste contra o CrazySim)
+    formacao_roteiro: Option<String>,
 }
 
 fn abrir_fonte(modo: Modo, roteiro: bool) -> Result<Box<dyn Fonte>, String> {
@@ -184,7 +202,16 @@ impl Painel {
             foco: cx.focus_handle(),
             ult_quadro: Instant::now(),
             foto: None,
+            fechar_no_fim: None,
+            espelhar: false,
             cenas: (None, VecDeque::new()),
+            trajetorias: vec![],
+            trajetoria: 0,
+            integral: true,
+            formacao: None,
+            caminho: vec![],
+            resultado: None,
+            formacao_roteiro: None,
         };
         if roteiro && modo == Modo::Sim {
             p.cenas.1 = VecDeque::from([
@@ -269,12 +296,21 @@ impl Painel {
     }
 
     fn encenar(&mut self, cx: &mut Context<Self>) {
-        if self.cenas.1.is_empty() {
-            return;
-        }
         let livres = self.pronto
             && !self.drones.is_empty()
             && self.drones.iter().all(|d| d.est.conectado && d.est.tarefa.is_none());
+        if livres && let Some(t) = self.formacao_roteiro.take() {
+            match self.trajetorias.iter().position(|x| *x == t) {
+                Some(i) => {
+                    self.acao(Acao::Trajetoria(i), cx);
+                    self.acao(Acao::VoarFormacao, cx);
+                }
+                None => self.registrar(None, Nivel::Erro, format!("--formacao: trajetória desconhecida {t}")),
+            }
+        }
+        if self.cenas.1.is_empty() {
+            return;
+        }
         let t0 = match self.cenas.0 {
             Some(t0) => t0,
             None if livres => *self.cenas.0.insert(Instant::now()),
@@ -320,8 +356,11 @@ impl Painel {
     fn aplicar(&mut self, e: Entrada) {
         match e {
             Entrada::Texto { nivel, texto } => self.registrar(None, nivel, texto),
-            Entrada::Ev(Evento::Pronto { modo, drones, limites }) => {
+            Entrada::Ev(Evento::Pronto { modo, drones, limites, trajetorias }) => {
                 self.limites = limites;
+                // "circulo" de partida, como o `formacao` da linha de comando
+                self.trajetoria = trajetorias.iter().position(|t| t == "circulo").unwrap_or(0);
+                self.trajetorias = trajetorias;
                 let velhos = std::mem::take(&mut self.drones);
                 self.drones = drones
                     .into_iter()
@@ -341,7 +380,8 @@ impl Painel {
                 self.registrar(None, Nivel::Info, format!("ponte pronta ({modo}): {}", nomes.join(", ")));
             }
             Entrada::Ev(Evento::Estacoes { estacoes }) => self.estacoes = estacoes,
-            Entrada::Ev(Evento::Estado { t, drones }) => {
+            Entrada::Ev(Evento::Estado { t, drones, formacao }) => {
+                self.formacao = formacao;
                 let agora = Instant::now();
                 self.t_estado = Some(agora);
                 for e in drones {
@@ -375,6 +415,33 @@ impl Painel {
                 };
                 self.registrar(i, nivel, texto);
             }
+            Entrada::Ev(Evento::Referencia { caminho }) => self.caminho = caminho,
+            Entrada::Ev(Evento::Formacao(r)) => {
+                let rms: Vec<String> = r
+                    .drones
+                    .iter()
+                    .zip(&r.rms)
+                    .map(|(n, v)| format!("{n} {}", v.map_or("—".into(), |v| format!("{v:.1}"))))
+                    .collect();
+                self.registrar(
+                    None,
+                    Nivel::Info,
+                    format!(
+                        "formação '{}' ({}): RMS {} cm · geometria RMS {:.1} cm, máx. {:.1} cm · menor distância {:.0} cm",
+                        r.trajetoria,
+                        if r.integral { "LQI" } else { "LQR" },
+                        rms.join(", "),
+                        r.formacao_rms.unwrap_or(f64::NAN),
+                        r.formacao_max.unwrap_or(f64::NAN),
+                        r.distancia_min.unwrap_or(f64::NAN)
+                    ),
+                );
+                self.registrar(None, Nivel::Info, format!("formação: {} amostras a 50 Hz em {}", r.amostras, r.arquivo));
+                if let Some(a) = r.atraso_ms.filter(|a| *a >= 50.0) {
+                    self.registrar(None, Nivel::Aviso, format!("a física do CrazySim atrasou {a:.0} ms: este voo simulado não vale"));
+                }
+                self.resultado = Some(r);
+            }
             Entrada::Ev(Evento::Fim) => self.registrar(None, Nivel::Info, "ponte: fim"),
         }
     }
@@ -382,6 +449,10 @@ impl Painel {
     pub(crate) fn registrar(&mut self, drone: Option<usize>, nivel: Nivel, texto: impl Into<String>) {
         let t = self.inicio.elapsed().as_secs_f64();
         for l in texto.into().lines().filter(|l| !l.trim().is_empty()) {
+            if self.espelhar {
+                let quem = drone.and_then(|i| self.drones.get(i)).map_or("—", |d| d.info.nome.as_str());
+                eprintln!("{t:7.2} {quem:>4} {nivel:?}: {l}");
+            }
             self.log.push_back(LinhaLog { t, drone, nivel, texto: l.to_string() });
         }
         while self.log.len() > LOG_MAX {
@@ -483,6 +554,20 @@ impl Painel {
             Acao::SemConferencia => self.sem_conferencia = !self.sem_conferencia,
             Acao::SemBateria => self.sem_bateria = !self.sem_bateria,
             Acao::ReiniciarPonte => self.ligar_fonte(),
+            Acao::Trajetoria(i) => self.trajetoria = i,
+            Acao::Integral => self.integral = !self.integral,
+            Acao::VoarFormacao => {
+                if let Some(t) = self.trajetorias.get(self.trajetoria).cloned() {
+                    self.caminho.clear();
+                    self.resultado = None;
+                    self.enviar(Comando::Formacao {
+                        trajetoria: t,
+                        integral: self.integral,
+                        sem_conferencia: self.sem_conferencia,
+                        sem_bateria: self.sem_bateria,
+                    });
+                }
+            }
         }
         cx.notify();
     }
@@ -759,6 +844,13 @@ impl Painel {
             })
             .collect();
         let opcoes = OpcoesCena { escala_drone: self.escala, raios: self.raios, rastro: self.rastro };
+        let formacao = (!self.caminho.is_empty() || self.formacao.is_some()).then(|| FormacaoCena {
+            caminho: self.caminho.clone(),
+            referencia: self.formacao.as_ref().and_then(|f| f.referencia),
+            vertices: self.formacao.as_ref().map_or(vec![], |f| {
+                f.drones.iter().filter_map(|n| self.indice(n).and_then(|i| self.drones[i].est.pos)).collect()
+            }),
+        });
         let caixa = |tema: Tema| {
             div()
                 .flex()
@@ -848,7 +940,7 @@ impl Painel {
                 this.camera.zoom((dy * 0.01).exp());
                 cx.notify();
             }))
-            .child(cena3d::mapa(self.modelo_mapa.clone(), self.camera, self.estacoes.clone(), drones, opcoes, tema))
+            .child(cena3d::mapa(self.modelo_mapa.clone(), self.camera, self.estacoes.clone(), drones, opcoes, formacao, tema))
             .child(barra)
             .when(!self.drones.is_empty(), |d| d.child(legenda))
             .child(dica)
@@ -873,6 +965,130 @@ impl Painel {
     }
 
     // ------------------------------------------------------------------------ registro
+    /// Formação: trajetória do centroide, LQI ou LQR, o botão de voar e, em voo, a fase, o tempo e o erro composto
+    /// de cada drone; depois, o resultado.
+    fn faixa_formacao(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let tema = self.tema();
+        let texto2 = cor(tema.texto2, 1.0);
+        let conectados: Vec<&Drone> = self.drones.iter().filter(|d| d.est.conectado).collect();
+        let voando = self.formacao.is_some();
+        let livres = conectados.iter().all(|d| d.est.tarefa.is_none() && !d.est.voando);
+        let pode = self.caiu.is_none() && !voando && livres && (2..=3).contains(&conectados.len());
+        let nome_traj = |t: &str| match t {
+            "circulo" => "Círculo".to_string(),
+            "oito" => "Oito".to_string(),
+            "hover" => "Hover".to_string(),
+            "waypoints" => "Waypoints".to_string(),
+            o => o.to_string(),
+        };
+        let mut trajs = trilho(tema);
+        for (i, t) in self.trajetorias.iter().enumerate() {
+            let a = Acao::Trajetoria(i);
+            trajs = trajs.child(
+                segmento(("traj", i), nome_traj(t), self.trajetoria == i, !voando, tema)
+                    .when(!voando, |s| s.on_click(cx.listener(move |this, _, _, cx| this.acao(a.clone(), cx)))),
+            );
+        }
+        let lei = trilho(tema)
+            .child(segmento("lqi", "LQI", self.integral, !voando, tema).when(!voando && !self.integral, |s| {
+                s.on_click(cx.listener(|this, _, _, cx| this.acao(Acao::Integral, cx)))
+            }))
+            .child(segmento("lqr", "LQR", !self.integral, !voando, tema).when(!voando && self.integral, |s| {
+                s.on_click(cx.listener(|this, _, _, cx| this.acao(Acao::Integral, cx)))
+            }));
+        let rotulo_bt = format!("Voar formação ({})", conectados.len().max(2));
+        let mut linha = div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .child(rotulo("Formação", tema))
+            .child(trajs)
+            .child(lei)
+            .child(self.bt("voar-formacao", &rotulo_bt, "arrow-up", Estilo::Primario, pode, Acao::VoarFormacao, cx));
+        // estado à direita: em voo, fase, tempo e erros; senão, o último resultado ou por que não dá para voar
+        if let Some(f) = &self.formacao {
+            let fase = format!(
+                "{} · {} {}",
+                f.fase.clone().unwrap_or_default(),
+                f.trajetoria.as_deref().map_or(String::new(), nome_traj),
+                if f.integral { "LQI" } else { "LQR" }
+            );
+            let tempo = match (f.t, f.duracao) {
+                (Some(t), Some(d)) if f.fase.as_deref() == Some("trajetória") => format!("{t:4.1} / {d:.0} s"),
+                _ => String::new(),
+            };
+            let mut erros = div().flex().gap_2();
+            for (n, e) in f.drones.iter().zip(f.erros.clone().unwrap_or_default()) {
+                let i = self.indice(n).unwrap_or(0);
+                erros = erros.child(
+                    div()
+                        .flex()
+                        .gap_1()
+                        .items_center()
+                        .child(div().size(px(8.)).rounded_full().bg(cor(tema.drone(i), 1.0)))
+                        .child(numero(e.map_or("—".into(), |e| format!("{:4.1}", e * 100.0)), 34., 12., cor(tema.texto, 1.0))),
+                );
+            }
+            let progresso = match (f.t, f.duracao) {
+                (Some(t), Some(d)) if d > 0.0 => (t / d).clamp(0.0, 1.0) as f32,
+                _ => 0.0,
+            };
+            // um bloco só: numa coluna estreita ele desce inteiro para a segunda linha
+            let estado = div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(cor(tema.info, 1.0)).child(fase))
+                .child(
+                    div()
+                        .w(px(90.))
+                        .h(px(6.))
+                        .rounded_full()
+                        .bg(cor(tema.grade, 1.0))
+                        .child(div().h_full().rounded_full().w(relative(progresso)).bg(cor(tema.info, 1.0))),
+                )
+                .child(numero(tempo, 76., 12., texto2))
+                .child(div().text_size(px(11.)).text_color(texto2).child("erro cm"))
+                .child(erros);
+            linha = linha.child(estado);
+        } else if let Some(r) = &self.resultado {
+            let rms: Vec<String> = r.rms.iter().map(|v| v.map_or("—".into(), |v| format!("{v:.1}"))).collect();
+            linha = linha.child(
+                div()
+                    .text_size(px(12.))
+                    .font_family(MONO)
+                    .text_color(cor(tema.texto, 1.0))
+                    .child(format!(
+                        "RMS {} cm · geometria {:.1} cm · dist. mín. {:.0} cm",
+                        rms.join("/"),
+                        r.formacao_rms.unwrap_or(f64::NAN),
+                        r.distancia_min.unwrap_or(f64::NAN)
+                    )),
+            );
+        } else if !pode && self.formacao.is_none() {
+            let motivo = if self.trajetorias.is_empty() {
+                "sem trajetórias da ponte"
+            } else if !(2..=3).contains(&conectados.len()) {
+                "conecte 2 ou 3 drones"
+            } else {
+                "drones ocupados ou voando"
+            };
+            linha = linha.child(div().text_size(px(12.)).text_color(texto2).child(motivo));
+        }
+        div()
+            .flex_none()
+            .min_h(px(48.))
+            .px_3()
+            .py_1p5()
+            .flex()
+            .items_center()
+            .rounded_md()
+            .border_1()
+            .border_color(cor(if voando { tema.info } else { tema.borda }, 1.0))
+            .bg(cor(tema.painel, 1.0))
+            .child(linha.w_full().flex_wrap().gap_y_2())
+    }
+
     fn registro(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let tema = self.tema();
         let mut filtros = trilho(tema).child(self.seg("filtro-todos", "Todos", self.filtro.is_none(), Acao::Filtro(None), cx));
@@ -1069,13 +1285,40 @@ impl Render for Painel {
         )
         .absolute()
         .size_0();
-        if let Some((arq, _)) = self.foto.clone().filter(|(_, em)| self.inicio.elapsed().as_secs_f64() > *em) {
+        // `--foto-em` negativo: a fração da trajetória da formação (−0.6 = 60 % do caminho) em vez de segundos
+        let hora_da_foto = |em: f64| match &self.formacao {
+            _ if em >= 0.0 => self.inicio.elapsed().as_secs_f64() > em,
+            Some(f) => f.fase.as_deref() == Some("trajetória") && f.t.zip(f.duracao).is_some_and(|(t, d)| t >= -em * d),
+            // janela escondida não redesenha: se perdeu o instante, fotografa o resultado
+            None => self.resultado.is_some(),
+        };
+        let mut fechar = false;
+        if let Some((arq, em)) = self.foto.clone().filter(|(_, em)| hora_da_foto(*em)) {
             self.foto = None;
             match foto::fotografar(window.bounds(), &arq) {
                 Ok(()) => eprintln!("foto: {arq}"),
                 Err(e) => eprintln!("foto: {e}"),
             }
-            // o mesmo caminho de fechar a janela: `sair`, a ponte pousa e fecha o simulador
+            // na formação, a foto sai no meio do caminho mas o voo vai até o fim: o resultado é o que se testa
+            if em < 0.0 && self.resultado.is_none() {
+                self.fechar_no_fim = Some(None);
+            } else {
+                fechar = true;
+            }
+        }
+        if let Some(fim) = self.fechar_no_fim {
+            if self.resultado.is_some() {
+                fechar = true;
+            } else if self.formacao.is_none() {
+                // a formação acabou: o resultado sai logo depois do último estado; sem ele em 5 s, fecha assim mesmo
+                let fim = *self.fechar_no_fim.insert(Some(fim.unwrap_or_else(Instant::now))).as_ref().unwrap();
+                fechar = fim.elapsed().as_secs_f64() > 5.0;
+                cx.notify();
+            }
+        }
+        // o mesmo caminho de fechar a janela: `sair`, a ponte pousa e fecha o simulador
+        if fechar {
+            self.fechar_no_fim = None;
             if self.pedir_fechar(cx) {
                 cx.quit();
             }
@@ -1104,7 +1347,7 @@ impl Render for Painel {
                     .flex()
                     .gap_2()
                     .p_2()
-                    .child(div().flex_1().min_w_0().flex().flex_col().gap_2().child(self.mapa(cx)).child(self.registro(cx)))
+                    .child(div().flex_1().min_w_0().flex().flex_col().gap_2().child(self.mapa(cx)).child(self.faixa_formacao(cx)).child(self.registro(cx)))
                     .child(self.coluna_drones(cx)),
             )
     }
@@ -1124,6 +1367,7 @@ fn main() {
     let valor = |a: &str| args.iter().position(|x| x == a).and_then(|i| args.get(i + 1)).cloned();
     let foto = valor("--foto").map(|f| (f, valor("--foto-em").and_then(|s| s.parse().ok()).unwrap_or(3.0)));
     let relaxado = tem("--relaxado");
+    let formacao_roteiro = valor("--formacao");
     let janela = valor("--janela")
         .and_then(|j| j.split_once('x').and_then(|(l, a)| Some((l.parse::<f32>().ok()?, a.parse::<f32>().ok()?))))
         .unwrap_or((1440., 900.));
@@ -1141,7 +1385,9 @@ fn main() {
                 let foto = foto.clone();
                 let v = cx.new(|cx| {
                     let mut p = Painel::novo(modo, roteiro, claro, cx);
+                    p.espelhar = foto.is_some() || roteiro || formacao_roteiro.is_some();
                     p.foto = foto;
+                    p.formacao_roteiro = formacao_roteiro.clone();
                     if roteiro {
                         p.sel = Some(0);
                     }

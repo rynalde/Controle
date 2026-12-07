@@ -110,7 +110,7 @@ impl Demo {
             acabou: false,
         };
         let drones = s.d.iter().map(|d| DroneInfo { nome: d.nome.clone(), uri: d.uri.clone() }).collect();
-        s.ev(Evento::Pronto { modo: "demo".into(), drones, limites: LIMITES });
+        s.ev(Evento::Pronto { modo: "demo".into(), drones, limites: LIMITES, trajetorias: vec![] });
         s.ev(Evento::Estacoes { estacoes: estacoes_da_sala() });
         s.log(None, Nivel::Info, "demonstração: drones fictícios, nada sai pelo rádio");
         s.ev(Evento::Bateria { drone: "cf3".into(), vbat: Some(3.84) });
@@ -285,6 +285,9 @@ impl Demo {
                     }
                 }
             }
+            Comando::Formacao { .. } => {
+                self.log(None, Nivel::Aviso, "formação: só com a ponte (--sim ou drones reais), não na demonstração");
+            }
             Comando::Sair => {
                 self.saindo = true;
                 self.log(None, Nivel::Info, "encerrando: pousa quem estiver voando");
@@ -363,7 +366,7 @@ impl Demo {
         if self.t >= self.prox_estado && !self.acabou {
             self.prox_estado = self.t + PERIODO_ESTADO;
             let drones = (0..self.d.len()).map(|i| self.estado(i)).collect();
-            self.ev(Evento::Estado { t: self.t, drones });
+            self.ev(Evento::Estado { t: self.t, drones, formacao: None });
         }
     }
 

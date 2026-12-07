@@ -79,7 +79,7 @@ def ganho(dt=1 / F_CTRL):
 
 
 # ---------------------------------------------------------------------------------------------- envelope
-def _conferir(drones, i, Ep, desde, ctrl_c):
+def _conferir(drones, i, Ep, desde, ctrl_c, pedido="Ctrl+C"):
     """Levanta Parar(drone=i) se o drone i saiu do envelope da formação. Ep = erro composto (None na decolagem)."""
     d = drones[i]
 
@@ -92,7 +92,7 @@ def _conferir(drones, i, Ep, desde, ctrl_c):
     if d.supervisor_travado:
         raise parar(f"supervisor: {d.motivo_supervisor}", cortar=True)
     if ctrl_c[0]:
-        raise parar("Ctrl+C")
+        raise parar(pedido)
     if d.radio_mudo:
         raise parar(f"sem dados do rádio há {E.radio_silencio_max} s")
     if d.lighthouse_perdido:
@@ -116,9 +116,9 @@ def _conferir(drones, i, Ep, desde, ctrl_c):
         raise parar(f"erro composto de {np.linalg.norm(Ep[i]) * 100:.0f} cm")
 
 
-def _conferir_todos(drones, Ep, desde, ctrl_c):
+def _conferir_todos(drones, Ep, desde, ctrl_c, pedido="Ctrl+C"):
     for i in range(len(drones)):
-        _conferir(drones, i, Ep, desde, ctrl_c)
+        _conferir(drones, i, Ep, desde, ctrl_c, pedido)
     P = np.array([d.posicao for d in drones])
     if distancia_minima(P) < F.distancia_min:
         p = Parar(f"drones a {distancia_minima(P) * 100:.0f} cm um do outro")
@@ -127,8 +127,13 @@ def _conferir_todos(drones, Ep, desde, ctrl_c):
 
 
 # ---------------------------------------------------------------------------------------------- voo
-def voar(drones, nome="circulo", integral=True, log=print):
-    """Pré-voo, decolagem, formação na trajetória 'nome' e pouso de todos. Devolve o registro (lista de linhas)."""
+def voar(drones, nome="circulo", integral=True, log=print, pedidos=None, progresso=None, **kw):
+    """Pré-voo, decolagem, formação na trajetória 'nome' e pouso de todos. Devolve o registro (lista de linhas).
+    pedidos: lista [n] de quem comanda de fora (o painel, pela ponte): n = 1 pousa todos, n = 2 corta; sem ela, o
+    Ctrl+C do terminal. progresso: dicionário que o voo atualiza para quem mostra (fase, t, duracao, caminho do
+    centroide, ref, alvos e erros de cada drone). kw: exigir_conferencia, exigir_carga do pré-voo."""
+    prog = progresso if progresso is not None else {}
+    prog.update(trajetoria=nome, fase="pré-voo", t=0.0, duracao=None, caminho=None, ref=None, alvos=None, erros=None)
     n = len(drones)
     D = deslocamentos(n)
     if nome not in TRAJETORIAS:
@@ -136,7 +141,7 @@ def voar(drones, nome="circulo", integral=True, log=print):
 
     for k, d in enumerate(drones, 1):
         log(f"\n== Pré-voo do drone {k} ({d.uri}) ==")
-        if pre_voo(d, testar_helices=not d.simulado, log=log):
+        if pre_voo(d, testar_helices=not d.simulado, log=log, **kw):
             raise SystemExit(f"Pré-voo do drone {k} reprovado. Nada foi ligado.")
     P = np.array([d.posicao for d in drones])
     if distancia_minima(P) < F.d_seg:
@@ -147,7 +152,7 @@ def voar(drones, nome="circulo", integral=True, log=print):
     malhas = [MalhaExterna(K, dt, F.ki_xy if integral else 0.0, F.integrador_xy_max, F.ki_z) for _ in drones]
     yaws = [d.atitude[2] for d in drones]
     pwm_hover = [C.voo.pwm_hover_padrao] * n
-    ctrl_c, desde, parada, registro = [0], [{} for _ in drones], None, []
+    ctrl_c, desde, parada, registro = pedidos if pedidos is not None else [0], [{} for _ in drones], None, []
 
     def ao_ctrl_c(_s, _q):
         ctrl_c[0] += 1
@@ -156,7 +161,9 @@ def voar(drones, nome="circulo", integral=True, log=print):
         else:
             for d in drones:
                 d.parada_de_emergencia()
-    signal.signal(signal.SIGINT, ao_ctrl_c)
+    pedido = "Ctrl+C" if pedidos is None else "pouso pedido"
+    if pedidos is None:                       # signal só na thread principal; a ponte usa os pedidos
+        signal.signal(signal.SIGINT, ao_ctrl_c)
 
     try:
         # ---- A. decolagem simultânea pelo firmware e hover
@@ -167,12 +174,13 @@ def voar(drones, nome="circulo", integral=True, log=print):
                 p.drone = i
                 raise p
         time.sleep(0.2)
+        prog["fase"] = "decolagem"
         log(f"\n== Decolando {n} drones até {F.altura} m ==  (Ctrl+C pousa todos; duas vezes corta)")
         for d, psi in zip(drones, yaws):
             d.decolar(F.altura, C.voo.tempo_decolagem, psi)
         fim = time.time() + C.voo.tempo_decolagem + 2.0
         while time.time() < fim:
-            _conferir_todos(drones, None, desde, ctrl_c)
+            _conferir_todos(drones, None, desde, ctrl_c, pedido)
             for d in drones:
                 d.manter_vivo()
             time.sleep(0.05)
@@ -183,6 +191,7 @@ def voar(drones, nome="circulo", integral=True, log=print):
         P = np.array([d.posicao for d in drones])
         centroide = (P - D).mean(axis=0)
         t, Xr, Ur = referencia_do_centroide(nome, centroide)
+        prog.update(fase="trajetória", duracao=float(t[-1]), caminho=Xr[::5, 0:3].tolist())
         log(f"\n== Formação de {n} drones, trajetória '{nome}' ({t[-1]:.0f} s), "
             f"{'com' if integral else 'sem'} integrador horizontal ==")
         for d in drones:
@@ -192,7 +201,7 @@ def voar(drones, nome="circulo", integral=True, log=print):
             P = np.array([d.posicao for d in drones])
             V = np.array([d.velocidade for d in drones])
             Ep = erro_composto(P, Xr[k, 0:3], D)
-            _conferir_todos(drones, Ep, desde, ctrl_c)
+            _conferir_todos(drones, Ep, desde, ctrl_c, pedido)
             linha = [t[k]]
             for i, d in enumerate(drones):
                 xr = Xr[k].copy()
@@ -203,12 +212,15 @@ def voar(drones, nome="circulo", integral=True, log=print):
                 d.manter_vivo()
                 linha += [*P[i], *(Xr[k, 0:3] + D[i]), *Ep[i], phi, theta, pwm]
             registro.append(linha)
+            prog.update(t=float(t[k]), ref=Xr[k, 0:3].tolist(), alvos=(Xr[k, 0:3] + D).tolist(),
+                        erros=np.linalg.norm(Ep, axis=1).tolist())
             time.sleep(max(0.0, inicio + (k + 1) * dt - time.time()))
     except Parar as p:
         log(f"   >>> interrompido: {p}")
         parada = p
 
     # ---- C. pouso de todos, cada um na sua thread (descida às cegas só no drone que perdeu a posição)
+    prog.update(fase="pouso", alvos=None)
     try:
         def terminar(i, d):
             if d.em_emergencia:
@@ -228,7 +240,9 @@ def voar(drones, nome="circulo", integral=True, log=print):
             th.join()
         log("Motores desligados.")
     finally:
-        signal.signal(signal.SIGINT, signal.default_int_handler)
+        prog["fase"] = "fim"
+        if pedidos is None:
+            signal.signal(signal.SIGINT, signal.default_int_handler)
     return registro, D
 
 

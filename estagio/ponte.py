@@ -96,8 +96,9 @@ class Vaga:
 
 
 class Ponte:
-    def __init__(self, saida, sim):
-        self.saida, self.sim, self.simulador = saida, sim, None
+    def __init__(self, saida, sim, ideal=False):
+        self.saida, self.sim, self.simulador, self.ideal = saida, sim, None, ideal
+        self.formacao = None                      # {"vagas", "progresso", "pedidos"} enquanto a formação voa
         self.inicio = time.time()
         self.encerrar = threading.Event()
         self.sinal = None                         # SIGTERM/SIGINT recebido
@@ -121,7 +122,8 @@ class Ponte:
         return lambda texto="": self.log(texto, nome)
 
     def pronto(self):
-        self.saida({"ev": "pronto", "modo": "sim" if self.sim else "real",
+        from .formacao import TRAJETORIAS
+        self.saida({"ev": "pronto", "modo": "sim" if self.sim else "real", "trajetorias": TRAJETORIAS,
                     "drones": [{"nome": v.nome, "uri": v.uri} for v in self.vagas.values()],
                     "limites": {"altura": C.voo.altura, "altura_min": voo.ALTURA_MIN, "altura_max": voo.ALTURA_MAX,
                                 "desvio_max": voo.DESVIO_ALVO_MAX, "bateria_min": C.pre_voo.bateria_min,
@@ -140,6 +142,10 @@ class Ponte:
     def estado_de(self, v):
         e = {"nome": v.nome, "conectado": v.conectado, "tarefa": v.tarefa if v.ocupado else None,
              "voando": v.voando, "alvo": _lista(v.alvo) if v.voando and v.alvo and len(v.alvo) == 3 else None}
+        f = self.formacao
+        if f is not None and v in f["vagas"]:              # na formação, o alvo é o vértice da trajetória
+            alvos = f["progresso"].get("alvos")
+            e["alvo"] = _lista(alvos[f["vagas"].index(v)]) if alvos else None
         campos = ["pos", "vel", "att", "vbat", "pm", "estacoes", "taxas", "lh_status", "supervisor", "empuxo",
                   "motores", "radio_ok"]
         d = v.drone
@@ -172,7 +178,8 @@ class Ponte:
                     v.perda_avisada = True
                     self.log("CONEXÃO PERDIDA: 'conectar' para reconectar", v.nome, "erro")
             self.saida({"ev": "estado", "t": round(time.time() - self.inicio, 3),
-                        "drones": [self.estado_de(v) for v in self.vagas.values()]})
+                        "drones": [self.estado_de(v) for v in self.vagas.values()],
+                        "formacao": self.estado_formacao()})
             proximo += periodo
             espera = proximo - time.time()
             if espera < -periodo:                         # atrasou muito: não tenta recuperar
@@ -257,6 +264,8 @@ class Ponte:
         if cmd == "baterias":
             threading.Thread(target=self._baterias, name="baterias", daemon=True).start()
             return
+        if cmd == "formacao":
+            return self.voar_formacao(c)
         if cmd in ("pousar_todos", "cortar_todos"):
             for v in self.vagas.values():
                 if cmd == "pousar_todos" and v.voando:
@@ -273,6 +282,9 @@ class Ponte:
         if cmd == "cortar":
             return self.cortar(v)
         if cmd == "mover":
+            if self.formacao is not None and v in self.formacao["vagas"]:
+                self.log("mover: em formação, o alvo é o da trajetória", v.nome, "aviso")
+                return
             return self.mover(v, c)
         if cmd == "conectar":
             if v.conectado:
@@ -324,7 +336,9 @@ class Ponte:
 
     def cortar(self, v):
         pedidos = v.pedidos
-        if pedidos is not None:
+        if self.formacao is not None and v in self.formacao["vagas"] and pedidos is not None:
+            pedidos[0] = max(pedidos[0], 1)               # formação: corta este, os outros pousam
+        elif pedidos is not None:
             pedidos[0] = 2
         if v.drone is None:
             self.log("cortar: não conectado", v.nome, "aviso")
@@ -333,6 +347,85 @@ class Ponte:
             v.drone.parada_de_emergencia()
         except Exception as e:
             self.log(f"cortar: {e}", v.nome, "erro")
+
+    # ------------------------------------------------------------------ formação
+    def estado_formacao(self):
+        f = self.formacao
+        if f is None:
+            return None
+        p = f["progresso"]
+        if p.get("caminho") and not f.get("caminho_enviado"):     # uma vez por voo: o caminho todo do centroide
+            f["caminho_enviado"] = True
+            self.saida({"ev": "referencia", "caminho": [_lista(q) for q in p["caminho"]]})
+        return {"trajetoria": p.get("trajetoria"), "integral": f["integral"], "fase": p.get("fase"),
+                "drones": [v.nome for v in f["vagas"]], "t": _num(p.get("t")), "duracao": _num(p.get("duracao")),
+                "ref": _lista(p["ref"]) if p.get("ref") else None,
+                "erros": _lista(p["erros"]) if p.get("erros") else None}
+
+    def voar_formacao(self, c):
+        """Os drones conectados (2 ou 3, na ordem da configuração) voam a formação de estagio.formacao.voar: um
+        pedido de pouso de qualquer um pousa todos; cortar um corta só ele e pousa os outros."""
+        from . import formacao
+        nome = c.get("trajetoria", "circulo")
+        if nome not in formacao.TRAJETORIAS:
+            self.log(f"formação: trajetória desconhecida {nome!r} ({', '.join(formacao.TRAJETORIAS)})", nivel="aviso")
+            return
+        integral = bool(c.get("integral", True))
+        kw = dict(exigir_conferencia=not c.get("sem_conferencia", False), exigir_carga=not c.get("sem_bateria", False))
+        with self._trava:
+            if self.formacao is not None:
+                self.log("formação: já voando", nivel="aviso")
+                return
+            vagas = [v for v in self.vagas.values() if v.conectado]
+            ocupadas = [v.nome for v in vagas if v.ocupado]
+            if ocupadas or len(vagas) not in (2, 3):
+                self.log("formação: precisa de 2 ou 3 drones conectados e livres"
+                         + (f" (ocupados: {', '.join(ocupadas)})" if ocupadas else f" ({len(vagas)} conectados)"),
+                         nivel="aviso")
+                return
+            pedidos, progresso = [0], {"trajetoria": nome, "fase": "pré-voo"}
+            self.formacao = {"vagas": vagas, "progresso": progresso, "pedidos": pedidos, "integral": integral}
+            for v in vagas:
+                v.pedidos, v.alvo, v.origem = pedidos, None, None
+
+            def rodar():
+                drones = [v.drone for v in vagas]
+                registro = None
+                try:
+                    registro, D = formacao.voar(drones, nome, integral, log=self.log, pedidos=pedidos,
+                                                progresso=progresso, **kw)
+                except SystemExit as e:
+                    self.log(str(e), nivel="erro")
+                except Exception as e:
+                    traceback.print_exc()
+                    self.log(f"erro na formação: {e}", nivel="erro")
+                finally:
+                    for v in vagas:
+                        v.pedidos = v.alvo = None
+                    self.formacao = None
+                if registro:
+                    self._resultado_formacao(registro, D, nome, integral, [v.nome for v in vagas])
+
+            t = threading.Thread(target=rodar, name="formacao", daemon=True)
+            for v in vagas:
+                v.tarefa, v.thread = "formação", t
+            t.start()
+        self.log(f"formação '{nome}' de {len(vagas)} drones ({'LQI' if integral else 'LQR'}): "
+                 + ", ".join(v.nome for v in vagas))
+
+    def _resultado_formacao(self, registro, D, nome, integral, nomes):
+        from . import formacao
+        arquivo = formacao.salvar(registro, len(D), nome, integral, log=self.log)
+        m = formacao.metricas(registro, D)
+        self.log(formacao.resumo(m))
+        atraso = self.simulador.atraso_max if self.simulador is not None else None
+        if atraso is not None and atraso >= 0.05:
+            self.log(f"a física do CrazySim atrasou até {atraso * 1000:.0f} ms: o voo simulado não vale", nivel="aviso")
+        self.saida({"ev": "formacao", "trajetoria": nome, "integral": integral, "drones": nomes,
+                    "rms": _lista(m["rms"]), "formacao_rms": _num(m["formacao_rms"]),
+                    "formacao_max": _num(m["formacao_max"]), "distancia_min": _num(m["distancia_min"]),
+                    "amostras": len(registro), "atraso_ms": _num(atraso * 1000) if atraso is not None else None,
+                    "arquivo": str(arquivo)})
 
     def mover(self, v, c):
         alvo = v.alvo
@@ -433,8 +526,11 @@ class Ponte:
         from . import formacao
         spawn = [tuple(d[:2]) for d in formacao.deslocamentos(len(self.vagas))]
         self.log("iniciando o CrazySim com 3 drones ...")
+        from types import SimpleNamespace
+        from .__main__ import realismo
+        vento, por_drone = realismo(SimpleNamespace(ideal=self.ideal, vento=None, turbulencia=None, n=len(spawn)))
         try:
-            with crazysim(False, spawn) as (uris, self.simulador):
+            with crazysim(False, spawn, vento=vento, por_drone=por_drone) as (uris, self.simulador):
                 self._liberar()
                 for v, uri in zip(self.vagas.values(), uris):
                     assert v.uri == uri, (v.uri, uri)
@@ -484,7 +580,7 @@ def _simulador_pronto():
               file=sys.stderr)
 
 
-def main(sim=False):
+def main(sim=False, ideal=False):
     fd = os.dup(1)                      # o stdout do protocolo
     os.dup2(2, 1)                       # o resto (cflib, print, firmware do CrazySim) vai para o stderr
     sys.stdout = os.fdopen(1, "w", buffering=1, encoding="utf8", closefd=False)
@@ -493,7 +589,7 @@ def main(sim=False):
     try:
         if sim:
             _simulador_pronto()
-        ponte = Ponte(saida, sim)
+        ponte = Ponte(saida, sim, ideal)
         def ao_sinal(numero, _quadro):              # sem log aqui: a trava da saída pode estar com esta thread
             ponte.sinal = signal.Signals(numero).name
             ponte.encerrar.set()

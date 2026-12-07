@@ -86,6 +86,9 @@ impl Ponte {
         c.args(["run", "python", "-m", "estagio", "ponte"]);
         if sim {
             c.arg("--sim");
+            if std::env::args().any(|a| a == "--ideal") {
+                c.arg("--ideal"); // CrazySim sem vento, turbulência nem diferença de massa
+            }
         }
         c.current_dir(raiz()).env("PYTHONUNBUFFERED", "1");
         Ponte::com(c).map_err(|e| format!("não abri a ponte (uv run python -m estagio ponte): {e}"))

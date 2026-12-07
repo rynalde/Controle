@@ -73,7 +73,8 @@ def formacao(a):
                 drones.append(d)
                 if mapa.diferencas(d):                   # drones 2 e 3 recebem o mapa já conferido com o 1
                     mapa.copiar_mapa_da_sala(d)
-            registro, D = formacao.voar(drones, a.trajetoria, integral=not a.sem_integral)
+            registro, D = formacao.voar(drones, a.trajetoria, integral=not a.sem_integral,
+                                        exigir_conferencia=not a.sem_conferencia, exigir_carga=not a.sem_bateria)
             print(f"Maior atraso da física do simulador: {sim.atraso_max * 1000:.0f} ms"
                   + ("" if sim.atraso_max < 0.05 else " (fora do tempo real: o voo simulado não vale)"))
             if registro:
@@ -95,7 +96,7 @@ def main():
     ap.add_argument("--tempo", type=float, default=C.voo.tempo_hover, help="voar: s de hover")
     ap.add_argument("--sem-teste-helices", action="store_true", help="voar: pula o teste de hélices")
     ap.add_argument("--sem-conferencia", action="store_true",
-                    help="verificar/voar: não exige a conferência com trena do mapa (aparece como PULADA)")
+                    help="verificar/voar/formacao: não exige a conferência com trena do mapa (aparece como PULADA)")
     ap.add_argument("--sem-bateria", action="store_true",
                     help="verificar/voar: ignora o mínimo de bateria em solo (em voo, pousa quando o firmware avisa bateria fraca)")
     ap.add_argument("--eixo-x", type=float, default=C.geometria.eixo_x, help="geometria: m da amostra do eixo X")
@@ -117,7 +118,7 @@ def main():
         return formacao(a)
     if a.comando == "ponte":
         from . import ponte
-        return ponte.main(sim=a.sim)
+        return ponte.main(sim=a.sim, ideal=a.ideal)
 
     from . import checagens, mapa, voo
     from .drone import Drone

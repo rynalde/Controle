@@ -178,14 +178,20 @@ o jog ±X/±Y/±Z de 5 ou 10 cm em voo (limitado a 20 cm do ponto de decolagem),
 Ler baterias, Pousar todos (Espaço) e CORTAR TODOS. "Sem conferência" e "Sem bateria" afrouxam o pré-voo e ficam
 em âmbar enquanto ligados.
 
+Com 2 ou 3 drones conectados, a faixa abaixo do mapa voa a formação (DLQI + consenso, de `formacao.py`): escolhe a
+trajetória (pairar, círculo, oito, waypoints), LQI ou LQR e "Voar formação". Durante o voo ela mostra a fase, o
+tempo e o erro de cada drone, os cartões ficam em "Formação" (sem jog) e o mapa desenha o caminho da referência, a
+referência atual e o polígono da formação; no fim, o erro RMS de cada drone e o da geometria.
+
 O mapa 3D desenha a sala com as estações do `mapa_sala.yaml` (campo de visão de 150° × 110°), os drones com o modelo
 do Crazyflie 2 do MuJoCo Menagerie (`simulador/modelos/bitcraze_crazyflie_2`), o rastro, o alvo e as linhas de
 visada de cada estação (cheia quando o drone a vê). Arrastar gira, botão direito ou Shift desloca, a roda aproxima.
 
 Fechar a janela manda a ponte pousar quem voa e fechar (até 15 s); se a ponte cair, uma faixa vermelha avisa.
 Se o painel cair, a ponte pousa sozinha (stdin fechado). `--sim --roteiro --relaxado` decola os 3 drones, mexe e
-pousa pelos mesmos caminhos dos botões (teste da interface contra o CrazySim); `--foto <png> --foto-em <s>`
-fotografa a janela e fecha.
+pousa pelos mesmos caminhos dos botões (teste da interface contra o CrazySim); `--sim --relaxado --formacao circulo`
+conecta os 3 e voa a formação; `--ideal` tira vento, turbulência e variação de massa do CrazySim;
+`--foto <png> --foto-em <s>` fotografa a janela e fecha (`<s>` negativo: fração da trajetória de formação).
 
 A biblioteca Rust da Bitcraze (`crazyflie-lib`, 0.9) foi avaliada: ela só fala `radio://` e `usb://` (o CrazySim
 usa `udp://`) e não tem o envelope de voo deste programa; por isso o painel conversa com a ponte em Python.

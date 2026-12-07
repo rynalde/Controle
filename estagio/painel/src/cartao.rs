@@ -13,6 +13,8 @@ pub(crate) enum Fase {
     Helices,
     Decolando,
     Voando,
+    /// voando a formação da ponte: o alvo é o da trajetória, sem jog
+    Formacao,
     Pousando,
     Emergencia,
     Ocupado,
@@ -32,7 +34,7 @@ pub(crate) fn fase(e: &DroneEstado) -> Fase {
         return Fase::Pousando;
     }
     if e.voando {
-        return Fase::Voando;
+        return if t.contains("forma") { Fase::Formacao } else { Fase::Voando };
     }
     if t.contains("pré") || t.contains("pre-voo") || t.contains("prevoo") {
         Fase::Prevoo
@@ -111,7 +113,7 @@ impl Painel {
         let livre = conectado && e.tarefa.is_none() && !e.voando && self.caiu.is_none() && f != Fase::Emergencia;
         let pode_conexao = self.caiu.is_none() && self.pronto && e.tarefa.is_none() && !e.voando;
         let em_hover = f == Fase::Voando && self.caiu.is_none();
-        let pode_pousar = conectado && matches!(f, Fase::Voando | Fase::Decolando) && self.caiu.is_none();
+        let pode_pousar = conectado && matches!(f, Fase::Voando | Fase::Formacao | Fase::Decolando) && self.caiu.is_none();
         let sel = self.sel == Some(i);
         let texto2 = cor(tema.texto2, 1.0);
 
@@ -124,6 +126,7 @@ impl Painel {
             Fase::Helices => ("Hélices".into(), tema.info, false),
             Fase::Decolando => ("Decolando".into(), tema.info, true),
             Fase::Voando => ("Voando".into(), tema.ok, true),
+            Fase::Formacao => ("Formação".into(), tema.info, true),
             Fase::Pousando => ("Pousando".into(), tema.aviso, true),
             Fase::Emergencia => ("Emergência".into(), tema.perigo, true),
             Fase::Ocupado => (e.tarefa.clone().unwrap_or_default(), tema.info, false),
