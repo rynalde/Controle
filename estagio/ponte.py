@@ -111,6 +111,30 @@ class Ponte:
         else:
             self.vagas = {n: Vaga(n, u) for n, u in config.DRONES.items()}
 
+    # ------------------------------------------------------------------ enlace (só drones reais)
+    def enlaces(self, anunciar=True):
+        """Cada drone desconectado vai pelo cabo USB se for ele que está no cabo, senão pelo Crazyradio
+        (estagio.enlace). Chamar com _trava_conexao: a leitura do cabo abre uma conexão curta."""
+        if self.sim:
+            return
+        from . import enlace
+        no_cabo = next((v.nome for v in self.vagas.values() if v.conectado and v.uri == enlace.USB), None)
+        uris = enlace.escolher(config.DRONES, no_cabo, log=lambda t: self.log(t, nivel="aviso"))
+        for v in self.vagas.values():
+            if v.conectado or uris[v.nome] == v.uri:
+                continue
+            v.uri = uris[v.nome]
+            if anunciar:
+                self.saida({"ev": "enlace", "drone": v.nome, "uri": v.uri})
+                self.log("pelo cabo USB" if v.uri == enlace.USB else "pelo Crazyradio (saiu do cabo)", v.nome)
+
+    def _sem_enlace(self, v):
+        """Mensagem se o drone vai pelo rádio e não há Crazyradio; None se pode tentar."""
+        from . import enlace
+        if self.sim or v.uri == enlace.USB or enlace.radio_presente():
+            return None
+        return "sem Crazyradio e o drone não está no cabo USB: conecte um dos dois"
+
     # ------------------------------------------------------------------ eventos
     def log(self, texto, drone=None, nivel=None):
         for linha in str(texto).splitlines():
@@ -221,6 +245,10 @@ class Ponte:
                     antigo.fechar()
                 except Exception:
                     pass
+            self.enlaces()
+            if (falta := self._sem_enlace(v)) is not None:
+                self.log(falta, v.nome, "erro")
+                return
             d = Drone(v.uri, log=self.log_de(v.nome))
             d.sim = self.simulador
         v.drone, v.perda_avisada = d, False
@@ -235,10 +263,15 @@ class Ponte:
 
     def _baterias(self):
         from .ver import ler_bateria
+        with self._trava_conexao:
+            self.enlaces()
         for v in self.vagas.values():
             if self.encerrar.is_set():
                 return
-            if v.conectado:
+            if not v.conectado and (falta := self._sem_enlace(v)) is not None:
+                self.log(f"bateria: {falta}", v.nome, "aviso")
+                vbat = None
+            elif v.conectado:
                 vbat = _num(v.drone.dados.get("pm.vbat"))
             else:
                 with self._trava:
@@ -512,6 +545,15 @@ class Ponte:
 
     def rodar(self, crazysim=None):
         """crazysim: o gerenciador de contexto de estagio.__main__ (só com --sim)."""
+        if not self.sim:
+            from . import enlace
+            with self._trava_conexao:
+                self.enlaces(anunciar=False)               # o pronto já sai com o enlace de cada drone
+            radio = enlace.radio_presente()
+            cabo = [v.nome for v in self.vagas.values() if v.uri == enlace.USB]
+            self.log("enlace: " + (f"{cabo[0]} pelo cabo USB; " if cabo else "nenhum drone no cabo USB; ")
+                     + ("os outros pelo Crazyradio" if radio else "sem Crazyradio"),
+                     nivel=None if radio or cabo else "aviso")
         self.pronto()
         self.estacoes()
         if self.sim:

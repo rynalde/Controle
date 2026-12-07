@@ -27,6 +27,7 @@ Se o stdin fecha (o painel caiu), a ponte pousa quem estiver voando e encerra.
  "rms": [17.5, 17.8, 17.8], "formacao_rms": 6.7, "formacao_max": 14.6, "distancia_min": 64.0,
  "amostras": 1500, "atraso_ms": 3.8, "arquivo": "out/voo_sim/formacao_3drones_circulo_lqi_....csv"}
 {"ev": "bateria", "drone": "cf2", "vbat": 3.92}
+{"ev": "enlace", "drone": "cf1", "uri": "usb://0"}
 {"ev": "log", "drone": "cf1", "nivel": "info", "texto": "Tudo certo para voar."}
 {"ev": "fim"}
 ```
@@ -38,6 +39,10 @@ Se o stdin fecha (o painel caiu), a ponte pousa quem estiver voando e encerra.
 - `alvo`: `[x, y, z]` do setpoint em voo, ou `null`.
 - `pm`: `pm.state` do firmware (0 bateria, 1 carregando, 2 carregado, 3 bateria fraca).
 - `nivel`: `info`, `aviso` ou `erro`.
+- Drones reais: o enlace é automático (`estagio/enlace.py`). O drone que está no cabo USB (identificado pelo
+  endereço de rádio da EEPROM) vai por `usb://0`, os outros pelo Crazyradio; o cflib fala com um só pelo cabo.
+  O `pronto` já sai com a URI escolhida; `enlace` avisa quando um drone desconectado muda de enlace (a ponte olha de
+  novo a cada `conectar` e `baterias`). No cabo o drone carrega (`pm` 1 ou 2) e o pré-voo recusa voar.
 - `estado.formacao`: `null` fora da formação. `fase`: `pré-voo`, `decolagem`, `trajetória`, `pouso`, `fim`;
   `ref` é a referência do centroide; `erros`, o erro composto de cada drone (m), na ordem de `drones`.
 - `referencia`: sai uma vez por voo de formação, com o caminho todo do centroide (a cada 5 amostras), para o mapa.

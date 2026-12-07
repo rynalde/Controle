@@ -116,6 +116,8 @@ pub enum Evento {
     Referencia { caminho: Vec<V3> },
     Formacao(ResultadoFormacao),
     Bateria { drone: String, vbat: Option<f64> },
+    /// drone real que passou para o cabo USB ou voltou ao Crazyradio
+    Enlace { drone: String, uri: String },
     Log { drone: Option<String>, nivel: Nivel, texto: String },
     Fim,
 }

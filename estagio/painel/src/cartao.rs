@@ -159,6 +159,8 @@ impl Painel {
                     .text_color(texto2)
                     .child(d.info.uri.clone()),
             )
+            // no cabo: carrega e não voa (o pré-voo recusa)
+            .when(d.info.uri.starts_with("usb://"), |d| d.child(chip("Cabo USB", tema.info, false, tema)))
             .when(conectado && !e.voando && e.motores_girando(), |d| d.child(chip("Motores girando", tema.aviso, true, tema)))
             .children(chip_radio)
             .child(chip(t_fase, c_fase, cheio, tema));

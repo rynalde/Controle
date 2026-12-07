@@ -402,6 +402,11 @@ impl Painel {
                     d.est = e;
                 }
             }
+            Entrada::Ev(Evento::Enlace { drone, uri }) => {
+                if let Some(i) = self.indice(&drone) {
+                    self.drones[i].info.uri = uri;
+                }
+            }
             Entrada::Ev(Evento::Bateria { drone, vbat }) => {
                 if let (Some(i), Some(v)) = (self.indice(&drone), vbat) {
                     self.drones[i].vbat = Some((v, Instant::now()));

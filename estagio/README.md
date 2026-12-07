@@ -169,7 +169,9 @@ deixam ~3° de margem de fase e o drone oscila. Os do plano também: com o conse
 cargo run --release --manifest-path estagio/painel/Cargo.toml -- --sim
 ```
 
-Sem `--sim`, os drones reais do `config.toml` (cada um é conectado no cartão); `--demo` roda sem Python, com drones
+Sem `--sim`, os drones reais do `config.toml` (cada um é conectado no cartão), cada um pelo enlace que houver: o
+drone que estiver no cabo USB vai pelo cabo (o painel mostra "Cabo USB"; serve para ver bateria e carga, não para
+voar), os outros pelo Crazyradio (`enlace.py`); `--demo` roda sem Python, com drones
 fictícios. O painel abre a ponte (`python -m estagio ponte`), que é dona dos drones: o pré-voo, o envelope e o pouso
 são os mesmos do `voar`. Os três drones ficam visíveis ao mesmo tempo, cada um num cartão com bateria (marcas no
 mínimo em solo e no crítico), posição, atitude, estações Lighthouse vistas e taxas, supervisor e a miniatura do
