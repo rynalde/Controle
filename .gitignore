@@ -35,3 +35,8 @@ cache/
 .delta/
 .ruff_cache/
 levitador/gemeo/target/
+.codegraph/
+
+# Segredos locais
+.env
+**/.env

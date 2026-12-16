@@ -6,7 +6,7 @@ Sessão no drone real, nesta ordem:
     uv run python -m estagio ver          mapa 3D ao vivo: estações e posição estimada do drone (só lê)
     uv run python -m estagio verificar    pré-voo, motores desligados
     uv run python -m estagio voar         pré-voo, decolagem, hover pelo firmware, pouso
-    uv run python -m estagio formacao --sim   2 ou 3 drones em formação (DLQI + consenso), só no CrazySim por enquanto
+    uv run python -m estagio formacao --sim   2 ou 3 drones em formação com controle de posição no firmware
     uv run python -m estagio ponte        sem janela: os drones para o painel (estagio/painel), JSON pelo stdin/stdout
 
 No CrazySim, com as estações Lighthouse simuladas (simulador/lighthouse_sala.yaml): os mesmos comandos com --sim.
@@ -62,7 +62,7 @@ def formacao(a):
     from .drone import Drone
     if not a.sim:
         raise SystemExit("A formação ainda só voa no CrazySim: use --sim.")
-    D = formacao.deslocamentos(a.n)
+    D = formacao.deslocamentos(a.n, forma=a.forma, espacamento=a.espacamento, rotacao_deg=a.rotacao)
     vento, por_drone = realismo(a)
     with crazysim(a.apagar_flash, [tuple(d[:2]) for d in D], a.visor, vento, por_drone) as (uris, sim):
         drones = []
@@ -73,12 +73,16 @@ def formacao(a):
                 drones.append(d)
                 if mapa.diferencas(d):                   # drones 2 e 3 recebem o mapa já conferido com o 1
                     mapa.copiar_mapa_da_sala(d)
-            registro, D = formacao.voar(drones, a.trajetoria, integral=not a.sem_integral,
+            area = [a.area, a.area] if a.area is not None else None
+            registro, D = formacao.voar(drones, a.trajetoria,
+                                        area=area, forma=a.forma,
+                                        espacamento=a.espacamento, rotacao=a.rotacao,
+                                        altura=a.altura, escala=a.escala, velocidade=a.velocidade,
                                         exigir_conferencia=not a.sem_conferencia, exigir_carga=not a.sem_bateria)
             print(f"Maior atraso da física do simulador: {sim.atraso_max * 1000:.0f} ms"
                   + ("" if sim.atraso_max < 0.05 else " (fora do tempo real: o voo simulado não vale)"))
             if registro:
-                formacao.salvar(registro, a.n, a.trajetoria, not a.sem_integral)
+                formacao.salvar(registro, a.n, a.trajetoria, forma=a.forma)
                 print(formacao.resumo(formacao.metricas(registro, D)))
         finally:
             for d in drones:
@@ -107,7 +111,13 @@ def main():
     ap.add_argument("--n", type=int, default=3, choices=[2, 3], help="formacao: número de drones")
     ap.add_argument("--trajetoria", default="circulo", choices=["hover", "circulo", "oito", "waypoints"],
                     help="formacao: trajetória do centroide")
-    ap.add_argument("--sem-integral", action="store_true", help="formacao: sem o integrador horizontal (LQR)")
+    ap.add_argument("--forma", default="triangulo", choices=["triangulo", "v", "linha_x", "linha_y"],
+                    help="formacao: geometria da formação")
+    ap.add_argument("--espacamento", type=float, default=None, help="formacao: espaçamento entre drones (m)")
+    ap.add_argument("--rotacao", type=float, default=0.0, help="formacao: rotação da formação (graus)")
+    ap.add_argument("--escala", type=float, default=1.0, help="formacao: escala da trajetória (0.1 a 1.0)")
+    ap.add_argument("--velocidade", type=float, default=1.0, help="formacao: multiplicador de velocidade (0.4 a 1.6)")
+    ap.add_argument("--area", type=float, default=None, help="formacao: lado da área livre quadrada (m)")
     ap.add_argument("--visor", action="store_true", help="formacao: janela 3D com os drones (MuJoCo)")
     ap.add_argument("--vento", type=float, help="formacao --sim: vento constante em m/s (padrão: config.toml)")
     ap.add_argument("--turbulencia", choices=["none", "light", "moderate", "severe"],

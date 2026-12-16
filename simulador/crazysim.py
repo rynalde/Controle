@@ -17,6 +17,7 @@ import csv
 import importlib.util
 import json
 import multiprocessing
+import queue
 import os
 import signal
 import subprocess
@@ -314,9 +315,10 @@ def _nenhum_cf2_rodando():
         raise RuntimeError("Já existe um firmware cf2 rodando (outro simulador aberto?). Feche-o antes.")
 
 
-def _simulador_no_processo(kw, pronto, parar, atraso, memoria=None, i=0, n=1):
+def _simulador_no_processo(kw, pronto, parar, atraso, memoria=None, i=0, n=1, pedidos=None, feito=None):
     """Roda um Simulador até 'parar'. Com 'memoria' (nome de uma SharedMemory), publica a pose do drone para o
-    visor (simulador/visor.py) de dentro do laço da física, a cada PASSOS_VISOR passos."""
+    visor (simulador/visor.py) de dentro do laço da física, a cada PASSOS_VISOR passos. 'pedidos' traz (x, y, ψ)
+    de SimuladorEmProcesso.colocar; 'feito' avisa que o drone já está lá."""
     from multiprocessing import shared_memory
     from . import visor
     sim = Simulador(**kw)
@@ -334,8 +336,15 @@ def _simulador_no_processo(kw, pronto, parar, atraso, memoria=None, i=0, n=1):
     try:
         if sim.conectado.wait(30):
             pronto.set()
-            while not parar.wait(0.2):
+            while not parar.wait(0.05):
                 atraso.value = sim.atraso_max
+                while pedidos is not None:
+                    try:
+                        x, y, yaw = pedidos.get_nowait()
+                    except queue.Empty:
+                        break
+                    sim.colocar(x, y, yaw)
+                    feito.set()
     finally:
         sim.fechar()
         if shm is not None:
@@ -360,6 +369,7 @@ class SimuladorEmProcesso:
         ctx = multiprocessing.get_context("spawn")
         self._parar = ctx.Event()
         self._prontos, self._atrasos, self.procs = [], [], []
+        self._pedidos, self._feitos = [], []
         self.memoria, self.janela = None, None
         if visor:
             from multiprocessing import shared_memory
@@ -367,11 +377,12 @@ class SimuladorEmProcesso:
             _visor.poses(self.memoria, len(spawn))[:] = 0.0
         nome = self.memoria.name if self.memoria else None
         for i, s in enumerate(spawn):
-            pronto, atraso = ctx.Event(), ctx.Value("d", 0.0)
+            pronto, atraso, pedidos, feito = ctx.Event(), ctx.Value("d", 0.0), ctx.Queue(), ctx.Event()
             p = ctx.Process(target=_simulador_no_processo,
                             args=(dict(kw, **(por_drone[i] if por_drone else {}), spawn=[s], primeiro=i,
                                        checar_cf2=False), pronto, self._parar, atraso,
-                                  nome, i, len(spawn)))
+                                  nome, i, len(spawn), pedidos, feito))
+            self._pedidos.append(pedidos); self._feitos.append(feito)
             p.start()
             self._prontos.append(pronto); self._atrasos.append(atraso); self.procs.append(p)
         atexit.register(self.fechar)
@@ -384,6 +395,14 @@ class SimuladorEmProcesso:
             time.sleep(0.1)
         if self.memoria is not None:
             self.janela = _visor.abrir(nome, spawn)       # no macOS, pelo mjpython (o do .venv)
+
+    def colocar(self, x, y, yaw=0.0, i=0):
+        """Põe o drone i parado no chão em (x, y), com a guinada dada (rad), no processo dele; volta quando ele
+        já está lá. Como Simulador.colocar: as mãos de quem calibra (geometria e conferência no CrazySim)."""
+        self._feitos[i].clear()
+        self._pedidos[i].put((float(x), float(y), float(yaw)))
+        if not self._feitos[i].wait(5.0):
+            raise RuntimeError(f"o processo do drone {i} não pôs o drone em ({x:.2f}, {y:.2f}) em 5 s")
 
     @property
     def atraso_max(self):

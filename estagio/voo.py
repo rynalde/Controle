@@ -2,11 +2,11 @@
 
 | Situação                                                                       | Fim do voo         |
 |--------------------------------------------------------------------------------|--------------------|
-| Ctrl+C, inclinação, desvio, altura, estação perdida, bateria, rádio mudo        | pouso normal       |
-| nenhuma estação vista, salto na posição, z impossível                           | descida às cegas   |
-| motores perto do máximo e o drone não sai do chão                               | corta os motores   |
-| Ctrl+C duas vezes                                                               | corta os motores   |
-| este programa trava                                                             | o watchdog corta em 1 s |
+| Ctrl+C, inclinação, desvio, altura, estação ausente/perdida, bateria, rádio mudo | pouso normal       |
+| salto na posição, deck sem sincronismo UART ou z impossível                    | descida às cegas   |
+| inclinação > inclinacao_corte no pouso/descida ou motores no máximo no chão    | corta os motores   |
+| Ctrl+C duas vezes                                                              | corta os motores   |
+| este programa trava                                                            | o watchdog corta em 1 s |
 """
 import csv
 import signal
@@ -42,7 +42,7 @@ def limitar_alvo(alvo, ponto):
 
 
 class Gravador:
-    """Grava o voo a 100 Hz num CSV em out/voo_real (ou out/voo_sim): pose, atitude, empuxo, os 4 motores,
+    """Grava o voo a 50 Hz num CSV em out/voo_real (ou out/voo_sim): pose, atitude, empuxo, os 4 motores,
     bateria, estações, status do Lighthouse/supervisor e a fase do voo."""
     COLUNAS = ["t", "fase", "x", "y", "z", "roll_graus", "pitch_graus", "yaw_graus", "empuxo",
                "m1", "m2", "m3", "m4", "vbat", "estacoes", "taxa_bs1", "taxa_bs2",
@@ -74,7 +74,7 @@ class Gravador:
                     self.linhas.append(linha)
                 except Exception:
                     pass
-                time.sleep(0.01)
+                time.sleep(0.02)
 
     def marcar(self, fase):
         self.fase = fase
@@ -100,7 +100,28 @@ class Parar(Exception):
         self.as_cegas, self.cortar = as_cegas, cortar
 
 
-def _conferir(drone, ponto, estacoes_no_inicio, desde, ctrl_c, pedido="Ctrl+C"):
+def perda_parcial_lighthouse(drone, desde):
+    """Motivo de pouso após uma perda contínua de estação, com pose ainda disponível."""
+    estacoes = drone.estacoes
+    if not drone.tem_lighthouse or estacoes >= C.lighthouse.estacoes_min:
+        desde.pop("estacao", None)
+        return None
+    lh = getattr(drone, "leitura_lh", None)
+    if lh is not None:
+        if lh.sem_minimo_ms >= C.lighthouse.ausente_max * 1000:
+            if estacoes:
+                return f"só {estacoes} de {C.lighthouse.estacoes_min} estações há {C.lighthouse.ausente_max:.1f} s"
+            return (f"menos de {C.lighthouse.estacoes_min} estações há {C.lighthouse.ausente_max:.1f} s "
+                    "(0 ativas agora)")
+        return None
+    agora = time.monotonic()
+    inicio = desde.setdefault("estacao", agora)
+    if agora - inicio >= C.lighthouse.ausente_max:
+        return f"só {estacoes} de {C.lighthouse.estacoes_min} estações há {C.lighthouse.ausente_max:.1f} s"
+    return None
+
+
+def _conferir(drone, ponto, desde, ctrl_c, pedido="Ctrl+C"):
     """Levanta Parar se algo saiu do envelope. desde: instantes em que começaram as condições que só valem se
     durarem ("sem_subir", "estacao", "bateria"); é atualizado aqui. pedido: o motivo quando ctrl_c[0] = 1."""
     if drone.em_emergencia or ctrl_c[0] > 1:
@@ -111,16 +132,15 @@ def _conferir(drone, ponto, estacoes_no_inicio, desde, ctrl_c, pedido="Ctrl+C"):
         raise Parar("high-level commander desabilitado pelo supervisor")
     if ctrl_c[0]:
         raise Parar(pedido)
-    if drone.radio_mudo:
-        raise Parar(f"sem dados do rádio há {E.radio_silencio_max} s")
-    if drone.lighthouse_perdido:
-        raise Parar(f"Lighthouse perdido: {drone.motivo_lighthouse_perdido}", as_cegas=True)
-    if drone.estacoes < estacoes_no_inicio:   # uma estação some por um instante com frequência: só conta se durar
-        desde["estacao"] = desde.get("estacao") or time.time()
-        if time.time() - desde["estacao"] > C.lighthouse.ausente_max:
-            raise Parar(f"só {drone.estacoes} de {estacoes_no_inicio} estações há {C.lighthouse.ausente_max} s")
-    else:
-        desde["estacao"] = None
+    if motivo := drone.motivo_telemetria:
+        raise Parar(motivo)
+    if motivo := drone.motivo_lighthouse_perdido:
+        # Oscilação/oclusão breve das estações (com deck sincronizado e sem salto) pousa pelo firmware sem trocar de
+        # controle no ar; só vai às cegas se a pose estiver corrompida (salto ou deck sem sincronismo UART).
+        corrompida = drone.estimador_saltou or not drone.lighthouse_com_sync
+        raise Parar(f"Lighthouse: {motivo}", as_cegas=corrompida)
+    if motivo := perda_parcial_lighthouse(drone, desde):
+        raise Parar(motivo)
     p = drone.posicao
     if p[2] < E.z_impossivel:
         raise Parar(f"posição impossível (z = {p[2]:.2f} m)", as_cegas=True)
@@ -146,38 +166,54 @@ def _conferir(drone, ponto, estacoes_no_inicio, desde, ctrl_c, pedido="Ctrl+C"):
         raise Parar(f"bateria fraca pelo firmware ({drone.bateria:.2f} V)")
 
 
-def descida_as_cegas(drone, pwm_hover, log=print):
-    """Nivelado, sem corrigir posição, desce pela vz do Kalman (só IMU, por isso com tempo limitado) e corta.
-    Se ainda estiver perto do chão (< altura_corte_direto), desliga os motores direto."""
+def descida_as_cegas(drone, pwm_hover=None, log=print):
+    """Descida com prazo e corte perto do solo. Na formação o firmware controla a velocidade.
+    O hover individual mantém sua contingência com PWM de hover e realimentação de vz."""
     if drone.posicao[2] < E.altura_corte_direto:
         log(f"!!! Posição não confiável ainda perto do chão (z = {drone.posicao[2]:.2f} m). Cortando os motores.")
         drone.desligar_motores()
         return
-    log("!!! Posição não confiável. Descendo nivelado, sem corrigir posição.")
-    drone.preparar_comando_atitude()
+    if pwm_hover is None:
+        log("!!! Posição não confiável. Descida por velocidade no firmware.")
+    else:
+        log("!!! Posição não confiável. Descendo nivelado, sem corrigir posição.")
+        drone.preparar_comando_atitude()
     fim = time.time() + min(max(drone.posicao[2], 0.1) / -D.velocidade + 1.0, D.tempo_max)
     while time.time() < fim and not drone.em_emergencia and not drone.supervisor_travado:
-        fator = np.clip(1 + D.ganho * (D.velocidade - drone.velocidade[2]) / G, D.empuxo_min, D.empuxo_max)
-        drone.comandar_atitude(0.0, 0.0, pwm_hover * fator)
+        if drone.inclinacao > np.radians(E.inclinacao_corte):
+            log(f"!!! Inclinação de {np.degrees(drone.inclinacao):.0f}° na descida às cegas "
+                f"(> {E.inclinacao_corte:.0f}°). Cortando os motores.")
+            break
+        if pwm_hover is None:
+            drone.comandar_descida(D.velocidade)
+        else:
+            fator = np.clip(1 + D.ganho * (D.velocidade - drone.velocidade[2]) / G, D.empuxo_min, D.empuxo_max)
+            drone.comandar_atitude(0.0, 0.0, pwm_hover * fator)
         drone.manter_vivo()
         time.sleep(0.02)
     drone.desligar_motores()
 
 
-def pousar(drone, pwm_hover, psi, log=print):
+def pousar(drone, psi, log=print):
     log(f"Pousando em {C.voo.tempo_pouso:.0f} s ...")
     drone.pousar(C.voo.tempo_pouso, psi)
     fim = time.time() + C.voo.tempo_pouso + 0.5
-    while time.time() < fim and not drone.em_emergencia:
-        if drone.lighthouse_perdido:
-            return descida_as_cegas(drone, pwm_hover, log)
+    avisou_lh = False
+    while time.time() < fim and not drone.em_emergencia and not drone.supervisor_travado:
+        if drone.inclinacao > np.radians(E.inclinacao_corte):
+            log(f"!!! Inclinação de {np.degrees(drone.inclinacao):.0f}° durante o pouso "
+                f"(> {E.inclinacao_corte:.0f}°). Cortando os motores.")
+            break
+        if not avisou_lh and (motivo := drone.motivo_telemetria or drone.motivo_lighthouse_perdido):
+            log(f"   aviso durante o pouso: {motivo}. Mantendo pouso pelo firmware.")
+            avisou_lh = True
         drone.manter_vivo()
         time.sleep(0.05)
     drone.desligar_motores()
 
 
 def hover(drone, altura=C.voo.altura, tempo=C.voo.tempo_hover, testar_helices=True, log=print,
-          exigir_conferencia=True, exigir_carga=True, pedidos=None, alvo=None):
+          exigir_conferencia=True, exigir_carga=True, pedidos=None, alvo=None, pular_checagens=()):
     """pedidos: lista [n] de quem comanda de fora (a janela do `ver`, a ponte do painel): n = 1 pousa, n = 2 corta
     os motores (quem pede o corte chama também drone.parada_de_emergencia). Sem ela, o Ctrl+C do terminal faz o
     mesmo papel. tempo None: paira até o pouso ser pedido. alvo: lista [x, y, z] que este laço preenche na
@@ -186,14 +222,16 @@ def hover(drone, altura=C.voo.altura, tempo=C.voo.tempo_hover, testar_helices=Tr
     if not ALTURA_MIN <= altura <= ALTURA_MAX:
         raise SystemExit(f"Altura {altura} m fora de {ALTURA_MIN}–{ALTURA_MAX:.1f} m (config.toml).")
     log("\n== Pré-voo ==")
-    if pre_voo(drone, testar_helices, log, exigir_conferencia, exigir_carga):
+    if pre_voo(drone, testar_helices, log, exigir_conferencia, exigir_carga,
+               reaproveitar_helices=True,
+               pular_checagens=pular_checagens):
         raise SystemExit("Pré-voo reprovado. Nada foi ligado.")
     if pedidos is not None and pedidos[0]:
         raise SystemExit("Pouso pedido durante o pré-voo. Nada foi ligado.")
     gravador = Gravador(drone, log)
 
     ponto, psi = drone.posicao, drone.atitude[2]
-    estacoes_no_inicio, desde, pwm_hover, parada = drone.estacoes, {}, C.voo.pwm_hover_padrao, None
+    desde, pwm_hover, parada = {}, C.voo.pwm_hover_padrao, None
     ctrl_c = pedidos if pedidos is not None else [0]
 
     def ao_ctrl_c(_s, _q):
@@ -221,7 +259,7 @@ def hover(drone, altura=C.voo.altura, tempo=C.voo.tempo_hover, testar_helices=Tr
         inicio_hover = time.time() + C.voo.tempo_decolagem
         fim = inicio_hover + (tempo if tempo is not None else float("inf"))
         while time.time() < fim:
-            _conferir(drone, ponto, estacoes_no_inicio, desde, ctrl_c,
+            _conferir(drone, ponto, desde, ctrl_c,
                       "Ctrl+C" if pedidos is None else "pouso pedido")
             drone.manter_vivo()
             if time.time() > inicio_hover:
@@ -246,7 +284,7 @@ def hover(drone, altura=C.voo.altura, tempo=C.voo.tempo_hover, testar_helices=Tr
         elif parada and parada.as_cegas:
             descida_as_cegas(drone, pwm_hover, log)
         else:
-            pousar(drone, pwm_hover, psi, log)
+            pousar(drone, psi, log)
         drone.armar(False)
         log("Motores desligados.")
     finally:

@@ -2,8 +2,8 @@
 
 use crate::tema::{MONO, Tema, cor};
 use gpui::{
-    AnyElement, Div, ElementId, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Stateful, Styled, Svg,
-    div, prelude::*, px, svg,
+    AnyElement, Div, ElementId, FontWeight, Hsla, IntoElement, ParentElement, SharedString,
+    Stateful, Styled, Svg, div, prelude::*, px, svg,
 };
 use std::borrow::Cow;
 
@@ -21,8 +21,24 @@ macro_rules! icones {
     };
 }
 icones!(
-    "arrow-down", "arrow-up", "check", "gauge", "minus", "plus", "plug", "unplug", "rotate-ccw", "sun", "moon",
-    "triangle-alert", "power"
+    "arrow-down",
+    "arrow-up",
+    "check",
+    "gauge",
+    "minus",
+    "plus",
+    "plug",
+    "unplug",
+    "rotate-ccw",
+    "sun",
+    "moon",
+    "triangle-alert",
+    "power",
+    "x",
+    "map",
+    "ruler",
+    "copy",
+    "crosshair"
 );
 
 impl gpui::AssetSource for Icones {
@@ -35,7 +51,11 @@ impl gpui::AssetSource for Icones {
 }
 
 pub fn icone(nome: &str, c: Hsla, tam: f32) -> Svg {
-    svg().path(format!("icons/{nome}.svg")).size(px(tam)).flex_none().text_color(c)
+    svg()
+        .path(format!("icons/{nome}.svg"))
+        .size(px(tam))
+        .flex_none()
+        .text_color(c)
 }
 
 // ---------------------------------------------------------------------------- texto
@@ -83,9 +103,13 @@ pub fn chip(t: impl Into<SharedString>, c: u32, cheio: bool, tema: Tema) -> Div 
         .font_weight(FontWeight::SEMIBOLD)
         .whitespace_nowrap();
     if cheio {
-        d.bg(cor(c, 1.0)).border_color(cor(c, 1.0)).text_color(cor(if tema.claro { 0xffffff } else { tema.pagina }, 1.0))
+        d.bg(cor(c, 1.0))
+            .border_color(cor(c, 1.0))
+            .text_color(cor(if tema.claro { 0xffffff } else { tema.pagina }, 1.0))
     } else {
-        d.bg(cor(c, tema.tinta())).border_color(cor(c, 0.45)).text_color(cor(c, 1.0))
+        d.bg(cor(c, tema.tinta()))
+            .border_color(cor(c, 0.45))
+            .text_color(cor(c, 1.0))
     }
     .child(t.into())
 }
@@ -107,7 +131,14 @@ pub enum Estilo {
 pub const ALTURA_BOTAO: f32 = 30.;
 
 /// Botão sem ação: quem chama põe o `on_click` (só se `habilitado`). Desabilitado fica no lugar, apagado.
-pub fn botao(id: impl Into<ElementId>, rotulo: &str, ic: &str, estilo: Estilo, habilitado: bool, tema: Tema) -> Stateful<Div> {
+pub fn botao(
+    id: impl Into<ElementId>,
+    rotulo: &str,
+    ic: &str,
+    estilo: Estilo,
+    habilitado: bool,
+    tema: Tema,
+) -> Stateful<Div> {
     let (fundo, a_fundo, borda, texto) = match estilo {
         Estilo::Normal => (tema.painel2, 1.0, tema.borda, tema.texto),
         Estilo::Primario => (tema.ok, tema.tinta(), tema.ok, tema.ok),
@@ -116,7 +147,10 @@ pub fn botao(id: impl Into<ElementId>, rotulo: &str, ic: &str, estilo: Estilo, h
         Estilo::PerigoCheio => (tema.perigo_cheio(), 1.0, tema.perigo_cheio(), 0xffffff),
     };
     let a = if habilitado { 1.0 } else { 0.38 };
-    let forte = matches!(estilo, Estilo::Aviso | Estilo::Perigo | Estilo::PerigoCheio | Estilo::Primario);
+    let forte = matches!(
+        estilo,
+        Estilo::Aviso | Estilo::Perigo | Estilo::PerigoCheio | Estilo::Primario
+    );
     let c = cor(texto, a);
     let mut d = div()
         .id(id.into())
@@ -130,9 +164,20 @@ pub fn botao(id: impl Into<ElementId>, rotulo: &str, ic: &str, estilo: Estilo, h
         .rounded_md()
         .border_1()
         .bg(cor(fundo, a_fundo * if habilitado { 1.0 } else { 0.5 }))
-        .border_color(cor(borda, if habilitado { if estilo == Estilo::Normal { 1.0 } else { 0.7 } } else { 0.35 }))
+        .border_color(cor(
+            borda,
+            if habilitado {
+                if estilo == Estilo::Normal { 1.0 } else { 0.7 }
+            } else {
+                0.35
+            },
+        ))
         .text_size(px(13.))
-        .font_weight(if forte { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
+        .font_weight(if forte {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::MEDIUM
+        })
         .text_color(c)
         .whitespace_nowrap()
         .when(!ic.is_empty(), |d| d.child(icone(ic, c, 14.)))
@@ -161,8 +206,17 @@ pub fn trilho(tema: Tema) -> Div {
         .bg(cor(tema.pagina, if tema.claro { 1.0 } else { 0.85 }))
 }
 
-pub fn segmento(id: impl Into<ElementId>, t: impl Into<SharedString>, sel: bool, habilitado: bool, tema: Tema) -> Stateful<Div> {
-    let c = cor(if sel { tema.texto } else { tema.texto2 }, if habilitado { 1.0 } else { 0.4 });
+pub fn segmento(
+    id: impl Into<ElementId>,
+    t: impl Into<SharedString>,
+    sel: bool,
+    habilitado: bool,
+    tema: Tema,
+) -> Stateful<Div> {
+    let c = cor(
+        if sel { tema.texto } else { tema.texto2 },
+        if habilitado { 1.0 } else { 0.4 },
+    );
     div()
         .id(id.into())
         .flex()
@@ -172,14 +226,30 @@ pub fn segmento(id: impl Into<ElementId>, t: impl Into<SharedString>, sel: bool,
         .px_2()
         .rounded_sm()
         .text_size(px(12.))
-        .font_weight(if sel { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
+        .font_weight(if sel {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::NORMAL
+        })
         .text_color(c)
         .whitespace_nowrap()
-        .when(sel, |d| d.bg(cor(tema.info, tema.tinta() + 0.06)).border_1().border_color(cor(tema.info, 0.55)))
-        .when(!sel && habilitado, |d| d.cursor_pointer().hover(|s| s.text_color(cor(tema.texto, 1.0))))
+        .when(sel, |d| {
+            d.bg(cor(tema.info, tema.tinta() + 0.06))
+                .border_1()
+                .border_color(cor(tema.info, 0.55))
+        })
+        .when(!sel && habilitado, |d| {
+            d.cursor_pointer()
+                .hover(|s| s.text_color(cor(tema.texto, 1.0)))
+        })
         .child(t.into())
 }
 
 pub fn divisoria_v(tema: Tema) -> AnyElement {
-    div().w(px(1.)).h(px(24.)).flex_none().bg(cor(tema.borda, 1.0)).into_any_element()
+    div()
+        .w(px(1.))
+        .h(px(24.))
+        .flex_none()
+        .bg(cor(tema.borda, 1.0))
+        .into_any_element()
 }

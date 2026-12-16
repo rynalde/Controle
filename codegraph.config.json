@@ -1,0 +1,11 @@
+{
+  "discovery": {
+    "ignoreGlobs": [
+      "caderno/.next/**",
+      "crazysim/**",
+      "out/**",
+      ".ruff_cache/**"
+    ],
+    "useGitignore": true
+  }
+}

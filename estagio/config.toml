@@ -3,9 +3,9 @@
 
 [drones]                        # Crazyflies 2.1 do laboratório, canal 80, 2 Mbit/s, deck Lighthouse
 padrao = "cf3"
-cf1 = "radio://0/80/2M/E7E7E7E702"
-cf2 = "radio://0/80/2M/E7E7E7E703"
-cf3 = "radio://0/80/2M/E7E7E7E701"
+cf1 = "radio://0/80/2M/E7E7E7E702"   # Crazyradio 0 (primeiro dongle USB)
+cf2 = "radio://1/80/2M/E7E7E7E703"   # Crazyradio 1 (segundo dongle USB; cf2 isolado do cf1/cf3)
+cf3 = "radio://0/80/2M/E7E7E7E701"   # Crazyradio 0
 
 [voo]
 altura = 0.5                    # m
@@ -16,9 +16,10 @@ pwm_hover_padrao = 42000        # usado só na descida às cegas, se o hover ain
 
 [envelope]                      # fora disto o voo para
 inclinacao_max = 12.0           # graus → pouso
+inclinacao_corte = 35.0         # graus → corta os motores durante o pouso ou descida às cegas (acima dos 20° do firmware)
 desvio_horizontal_max = 0.25    # m do ponto de decolagem → pouso
 altura_max = 0.80               # m → pouso
-radio_silencio_max = 0.3        # s sem dados → pouso
+radio_silencio_max = 0.8        # s sem dados, sem pose ou sem o bloco bsActive → pouso
 z_impossivel = -0.15            # m; posição não confiável → descida às cegas
 altura_corte_direto = 0.08      # m; perda de Lighthouse abaixo disto corta os motores sem descer às cegas
 empuxo_sem_subir = 55000        # PWM (empuxo ou média dos motores) ainda no chão por...
@@ -28,8 +29,9 @@ bateria_critica_tempo = 0.4     # s → pouso (picos curtos na partida não disp
 
 [lighthouse]
 estacoes_min = 2
-perdido_apos = 0.2              # s sem nenhuma estação → descida às cegas
-ausente_max = 0.5               # s com uma estação a menos → pouso (falhas de um instante são normais)
+perdido_apos = 0.8              # s desde o primeiro bsActive zero da sequência, no relógio do drone
+ausente_max = 2.0               # s abaixo de estacoes_min no relógio do drone → pouso (bsActive tem janela no firmware)
+ausente_max_pre_voo = 0.5       # s com uma estação a menos durante a checagem no solo → reprovação
 salto_max = 0.15                # m entre amostras (combinado com salto_vel_max para tolerar perda de pacotes)
 salto_vel_max = 5.0             # m/s; salto só conta se Δp > max(salto_max, salto_vel_max · Δt)
 taxa_min_estacao = 100.0        # medições/s que o estimador usa de cada estação
@@ -69,28 +71,28 @@ empuxo_min = 0.85               # × empuxo de hover
 empuxo_max = 1.0                # × empuxo de hover
 tempo_max = 4.0                 # s; a vz só da IMU deriva
 
-[formacao]                      # 2 ou 3 drones; plano técnico, seções 4 e 6. Por enquanto só no CrazySim (--sim)
-altura = 0.6                    # m do centroide em hover e no início da trajetória
-lado_linha = 0.6                # m entre os 2 drones (linha em y)
-lado_triangulo = 0.7            # m, triângulo equilátero dos 3 drones
-# Malha externa (Eq. 5): LQR discreto a 50 Hz com pesos de Bryson (simulador.modelo.pesos), mais suaves que os do
-# documento (0,1 m; 0,5 m/s; 0,5 g). Na altura, os do documento deixam ~3° de margem de fase com os motores do
-# CrazySim (τ = 0,145 s): oscila. No plano, com o consenso (ganho 1 + γ(n−1) no erro diferencial), oscilaram a ~1 Hz.
-peso_pos_xy = 0.3               # m
-peso_vel_xy = 1.0               # m/s
-peso_pos_z = 0.3                # m
-peso_vel_z = 1.0                # m/s
-peso_empuxo = 0.15              # × g
-ki_z = 2.0                      # (m/s²)/(m·s), integrador de altura
-gamma = 0.3                     # peso do consenso γij (grafo completo)
-d_seg = 0.35                    # m; abaixo disso entra o termo repulsivo
-k_rep = 1.0                     # ganho do termo repulsivo (m de erro por m de invasão)
-ki_xy = 0.3                     # rad/(m·s), integrador horizontal (LQI); 0 = sem
-integrador_xy_max = 0.1         # m·s (anti-windup)
-erro_max = 0.8                  # m de erro composto ‖e_p,i‖ → pouso de todos
+[formacao]                      # 2 ou 3 drones; plano técnico, seções 4 e 6.
+altura = 0.5                    # m, referência padrão durante a trajetória
+altura_min = 0.3                # m, altura mínima ajustável na formação
+altura_max_ref = 0.7            # m, altura máxima ajustável de referência
+area = [1.5, 1.5]               # m, dimensões livres em X e Y, centradas no centroide de decolagem
+area_max = 2.5                  # m, maior dimensão disponível em cada eixo
+folga_borda = 0.15              # m, distância mínima entre a referência do centro do drone e a borda
+raio_drone = 0.08               # m, reserva para o drone e hélices na checagem de posição
+lado_linha = 0.5                # m entre os 2 drones (linha em y)
+lado_triangulo = 0.5            # m, triângulo equilátero dos 3 drones
+espacamento_min = 0.35          # m, menor distância nominal ajustável entre drones (>= d_seg)
+espacamento_max = 0.90          # m, maior distância nominal ajustável entre drones
+d_seg = 0.35                    # m, separação mínima no planejamento da formação e do retorno
+erro_max = 0.8                  # m de erro de posição em relação à referência → pouso de todos
 distancia_min = 0.25            # m entre dois drones → pouso de todos
+antecedencia_borda = 0.35       # s de projeção da velocidade para antecipar o retorno
+margem_frenagem_retorno = 0.02  # m para frear quando a formação já passou do limite interno
+velocidade_retorno = 0.25       # m/s, máxima da referência de retorno
+tempo_max_retorno = 25.0        # s, orçamento para voltar e estabilizar antes da descida
+tolerancia_pouso = 0.04         # m, erro horizontal máximo antes de descer no ponto de partida
 inclinacao_max = 25.0           # graus → pouso de todos (o firmware satura em 20°)
-altura_max = 1.5                # m → pouso de todos
+altura_max = 0.85               # m de altura estimada → pouso de todos
 
 [realismo]                      # só no CrazySim (formacao --sim), além do ruído de sensores e do efeito solo; --ideal desliga
 vento = 0.0                     # m/s, vento constante (o mesmo para todos)

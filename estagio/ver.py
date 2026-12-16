@@ -32,20 +32,26 @@ def ler_bateria(uri, espera=4.0):
     from cflib.crazyflie import Crazyflie
     from cflib.crazyflie.log import LogConfig
     from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
+    from .drone import _abrir
     cflib.crtp.init_drivers()
     try:
-        with SyncCrazyflie(uri, cf=Crazyflie(rw_cache=str(config.REGISTROS / "cflib_cache"))) as scf:
-            bloco, valor = LogConfig(name="vbat", period_in_ms=100), {}
-            bloco.add_variable("pm.vbat", "float")
-            bloco.data_received_cb.add_callback(lambda _t, d, _b: valor.update(d))
-            scf.cf.log.add_config(bloco); bloco.start()
-            fim = time.time() + espera
-            while not valor and time.time() < fim:
-                time.sleep(0.05)
-            bloco.stop()
-            return valor.get("pm.vbat")
+        scf = _abrir(SyncCrazyflie(uri, cf=Crazyflie(rw_cache=str(config.REGISTROS / "cflib_cache"))))
     except Exception:
         return None
+    try:
+        bloco, valor = LogConfig(name="vbat", period_in_ms=100), {}
+        bloco.add_variable("pm.vbat", "float")
+        bloco.data_received_cb.add_callback(lambda _t, d, _b: valor.update(d))
+        scf.cf.log.add_config(bloco); bloco.start()
+        fim = time.time() + espera
+        while not valor and time.time() < fim:
+            time.sleep(0.05)
+        bloco.stop()
+        return valor.get("pm.vbat")
+    except Exception:
+        return None
+    finally:
+        scf.close_link()
 
 
 def mostrar(drone, rastro=200, exigir_conferencia=True, exigir_carga=True, testar_helices=False):
@@ -275,7 +281,7 @@ def mostrar(drone, rastro=200, exigir_conferencia=True, exigir_carga=True, testa
             log("meça primeiro (Medir)"); return
 
         def gravacao():
-            mapa.gravar(D(), dict(proposta), log=log)
+            mapa.gravar(D(), dict(proposta), log=log, metodo="geometria simples")
             proposta.clear()
             carregar_mapa()
             D().reiniciar_estimador()

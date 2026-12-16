@@ -1,0 +1,33 @@
+# shunt gateway configuration for OpenCode Zen and DeepSeek
+# Validate with: shunt check --config shunt.toml
+# Run with:      shunt run --config shunt.toml
+# Credentials:   export OPENCODE_API_KEY='...'  (for opencode routes)
+#                export DEEPSEEK_API_KEY='...'  (for direct deepseek routes)
+
+[[upstreams]]
+name = "anthropic"
+provider = "anthropic"
+
+[[upstreams]]
+name = "opencode"
+provider = "opencode"
+
+[[upstreams]]
+name = "deepseek"
+kind = "anthropic"
+base_url = "https://api.deepseek.com/anthropic"
+auth = { mode = "api_key", env = "DEEPSEEK_API_KEY" }
+
+# DeepSeek V4.1 Flash (1214) via OpenCode Zen
+[[routes]]
+model = "deepseek-v4.1-flash-free"
+provider = "opencode"
+
+# Direct DeepSeek API models
+[[routes]]
+model = "deepseek-v4-pro"
+provider = "deepseek"
+
+[[routes]]
+model = "deepseek-v4-flash"
+provider = "deepseek"

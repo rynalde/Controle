@@ -3,7 +3,8 @@
 Três travas impedem voar com um mapa errado:
 1. `diferencas`: o mapa no drone tem de ser igual ao `mapa_sala.yaml`, completo e sem calibração falsa.
 2. `gravar`: depois de gravar, o mapa é lido de volta do drone e comparado com o que foi enviado.
-3. `conferencia_pendente`: o `mapa_sala.yaml` atual tem de ter passado na conferência com trena há pouco tempo.
+3. `conferencia_pendente`: o `mapa_sala.yaml` atual tem de ter sido aceito há pouco tempo: por uma geometria gravada
+   aqui (como no gawane.py e na Bitcraze, ela basta) ou pela conferência com trena, que é opcional.
 
 A geometria nova segue o procedimento da Bitcraze (cfclient, aba Lighthouse) com o estimador da própria cflib
 (LhGeoEstimationManager): amostra na origem, uma no eixo X (dá a escala), algumas no plano do chão e, opcional,
@@ -38,23 +39,85 @@ def hash_mapa():
 
 
 # ---------------------------------------------------------------------------------------- ler e comparar
-def ler_do_drone(drone):
+def _limpar_leitura_lh(cf, lh_mem):
+    """Destrava a memória Lighthouse na cflib após timeout, evitando 'Read operation already ongoing'."""
+    lh_mem._clear_update_cb()
+    cf.mem._read_requests.pop(lh_mem.id, None)
+
+
+def _limpar_escrita_lh(cf):
+    """Destrava escrita pendente na memória Lighthouse na cflib após timeout."""
+    from cflib.crazyflie.mem import MemoryElement
+    for lh_mem in cf.mem.get_mems(MemoryElement.TYPE_LH):
+        lh_mem._clear_write_cb()
+        with cf.mem._write_requests_lock:
+            cf.mem._write_requests.pop(lh_mem.id, None)
+
+
+def _canais_lighthouse(drone, canais=None):
+    """Canais (0-index) a ler: só os válidos, ativos ou pedidos (evita ler os 16 canais pelo rádio)."""
+    d = getattr(drone, "dados", {})
+    if canais is None and "lighthouse.bsGeoVal" not in d and "lighthouse.bsCalVal" not in d:
+        vagas = int(drone.cf.param.get_value("lighthouse.bsAvailable")).bit_length()
+        return list(range(max(vagas, 2)))
+    base = set(canais) if canais is not None else {0, 1}
+    mascara = (int(d.get("lighthouse.bsGeoVal", 0))
+               | int(d.get("lighthouse.bsCalVal", 0))
+               | int(d.get("lighthouse.bsActive", 0)))
+    for b in range(16):
+        if (mascara >> b) & 1:
+            base.add(b)
+    return sorted(base)
+
+
+def ler_do_drone(drone, canais=None):
     """(geometrias, calibrações) válidas guardadas no drone, por estação (0-index)."""
-    from cflib.crazyflie.mem import LighthouseMemHelper, MemoryElement
+    from cflib.crazyflie.mem import MemoryElement
+    lh_mems = ()
     for _ in range(3):         # com o rádio perdendo pacotes, a lista de memórias da conexão pode vir vazia
-        if drone.cf.mem.get_mems(MemoryElement.TYPE_LH):
+        lh_mems = drone.cf.mem.get_mems(MemoryElement.TYPE_LH)
+        if lh_mems:
             break
         pronto = threading.Event()
         drone.cf.mem.refresh(pronto.set, pronto.set)
         pronto.wait(5)
-    ajudante, lido = LighthouseMemHelper(drone.cf), []
-    for ler in (ajudante.read_all_geos, ajudante.read_all_calibs):
-        pronto, dados = threading.Event(), {}
-        ler(lambda d: (dados.update(d), pronto.set()))
-        if not pronto.wait(10):
+    if not lh_mems:
+        raise RuntimeError("Memória Lighthouse não encontrada no drone.")
+    lh_mem = lh_mems[0]
+    _limpar_leitura_lh(drone.cf, lh_mem)       # limpa eventual leitura travada de uma tentativa anterior
+
+    lista_canais = _canais_lighthouse(drone, canais)
+    geos, calibs = {}, {}
+    prazo = time.time() + 10.0
+
+    def ler_item(chamar, bs):
+        restante = prazo - time.time()
+        if restante <= 0:
             raise RuntimeError("O drone não devolveu o mapa do Lighthouse em 10 s.")
-        lido.append({k: v for k, v in dados.items() if v.valid})
-    return tuple(lido)
+        pronto, resultado, falhou = threading.Event(), [], []
+        try:
+            chamar(bs,
+                   lambda _mem, dado: (resultado.append(dado), pronto.set()),
+                   lambda _mem: (falhou.append(True), pronto.set()))
+            if not pronto.wait(restante):
+                _limpar_leitura_lh(drone.cf, lh_mem)
+                raise RuntimeError("O drone não devolveu o mapa do Lighthouse em 10 s.")
+        except Exception:
+            _limpar_leitura_lh(drone.cf, lh_mem)
+            raise
+        if falhou or not resultado:
+            raise RuntimeError(f"Falha ao ler os dados do Lighthouse (estação {bs + 1}).")
+        return resultado[0]
+
+    for bs in lista_canais:
+        g = ler_item(lh_mem.read_geo_data, bs)
+        if g.valid:
+            geos[bs] = g
+    for bs in lista_canais:
+        c = ler_item(lh_mem.read_calib_data, bs)
+        if c.valid:
+            calibs[bs] = c
+    return geos, calibs
 
 
 def ler_arquivo():
@@ -256,7 +319,7 @@ def geometria_simples(drone, perguntar=input, log=print):
         raise SystemExit("Geometria rejeitada. Nada foi gravado.")
     if drone.sim is None and perguntar("\nGravar no drone e como mapa da sala? [s/N] ").strip().lower() != "s":
         raise SystemExit("Nada foi gravado.")
-    gravar(drone, poses, log)
+    gravar(drone, poses, log, metodo="geometria simples")
 
 
 def _amostrar(drone, perguntar, log, eixo_x, c):
@@ -281,9 +344,10 @@ def _amostrar(drone, perguntar, log, eixo_x, c):
         c.append_xyz_space_samples([amostra])
 
 
-def gravar(drone, poses, log=print):
-    """Grava a geometria no drone (flash), confere lendo de volta e a torna o mapa da sala.
-    O mapa antigo vai para out/voo_real/; a conferência com trena passa a ser exigida de novo."""
+def gravar(drone, poses, log=print, metodo="geometria da Bitcraze"):
+    """Grava a geometria no drone (flash), confere lendo de volta e a torna o mapa da sala, já aceito pelo pré-voo
+    (como no gawane.py e na Bitcraze, a geometria basta; a conferência com trena é opcional).
+    O mapa antigo vai para out/voo_real/."""
     from cflib.crazyflie.mem import LighthouseBsGeometry
     from cflib.localization.lighthouse_config_manager import LighthouseConfigFileManager
     geos = {}
@@ -297,8 +361,9 @@ def gravar(drone, poses, log=print):
         antigo.write_bytes(config.MAPA_SALA.read_bytes())
         log(f"Mapa antigo guardado em {antigo}")
     LighthouseConfigFileManager.write(str(config.MAPA_SALA), lidas, calibs)
-    log(f"Geometria gravada no drone, conferida e salva em {config.MAPA_SALA.name}.\n"
-        "Agora confira com trena: 'python -m estagio conferir'.")
+    _registrar(drone, metodo, aprovado=True, problemas=[], pontos=[])
+    log(f"Geometria gravada no drone, conferida e salva em {config.MAPA_SALA.name}. Mapa aceito pelo pré-voo por "
+        f"{C.conferencia.validade_h} h (a conferência com trena é opcional).")
 
 
 def copiar_mapa_da_sala(drone, log=print):
@@ -326,16 +391,18 @@ def _escrever(drone, geos):
 
     cf.loc.receivedLocationPacket.add_callback(ao_salvar)
     try:
+        _limpar_escrita_lh(cf)
         LighthouseConfigWriter(cf, nr_of_base_stations=vagas).write_and_store_config(
             lambda sucesso: (ok.append(sucesso), pronto.set()), geos=geos, system_type=system_type)
         if not pronto.wait(15.0):
+            _limpar_escrita_lh(cf)
             raise SystemExit("O drone não confirmou a gravação em 15 s. Rode 'geometria' de novo.")
     finally:
         cf.loc.receivedLocationPacket.remove_callback(ao_salvar)
     if not ok[0] or not salvo or not salvo[0]:
         raise SystemExit("O drone informou falha ao salvar na flash. Rode 'geometria' de novo.")
 
-    lidas, calibs = ler_do_drone(drone)
+    lidas, calibs = ler_do_drone(drone, canais=geos.keys())
     if not _iguais(lidas, geos):
         raise SystemExit("A geometria lida de volta do drone não é a gravada. O mapa da sala NÃO foi trocado.")
     return lidas, calibs
@@ -387,24 +454,36 @@ def conferir(drone, perguntar=input, log=print, distancia=C.conferencia.distanci
                              f"ψ {np.degrees(psi):+.0f}°, {estacoes} estações")
         registro.append(dict(onde=onde, esperado=esperado, medido=medido.tolist(), erro_m=erro, ok=bool(ok)))
 
-    config.REGISTROS.mkdir(parents=True, exist_ok=True)
-    _conferencia().write_text(json.dumps(dict(quando=_agora().isoformat(timespec="seconds"), drone=drone.uri,
-                                           mapa_sha256=hash_mapa(), aprovado=not problemas, problemas=problemas,
-                                           pontos=registro), indent=2, ensure_ascii=False))
+    _registrar(drone, "trena", aprovado=not problemas, problemas=problemas, pontos=registro)
     log(f"\nRegistro: {_conferencia()}")
     return problemas
 
 
+def _registrar(drone, metodo, **resultado):
+    """O aceite do mapa da sala atual: por uma geometria gravada aqui ou pela conferência com trena."""
+    config.REGISTROS.mkdir(parents=True, exist_ok=True)
+    _conferencia().write_text(json.dumps(dict(quando=_agora().isoformat(timespec="seconds"), drone=drone.uri,
+                                           mapa_sha256=hash_mapa(), metodo=metodo, **resultado),
+                                      indent=2, ensure_ascii=False))
+
+
+def metodo_do_aceite():
+    """Como o mapa da sala atual foi aceito: "geometria simples", "geometria da Bitcraze" ou "trena"."""
+    return json.loads(_conferencia().read_text()).get("metodo", "trena")
+
+
 def conferencia_pendente():
-    """None se o mapa da sala atual passou na conferência há pouco; senão, o motivo."""
+    """None se o mapa da sala atual foi aceito há pouco (geometria gravada aqui ou conferência com trena); senão,
+    o motivo."""
     if not _conferencia().exists():
-        return "o mapa nunca foi conferido: rode 'python -m estagio conferir'"
+        return "o mapa da sala não veio de uma geometria feita aqui: faça a geometria (ou confira com trena)"
     c = json.loads(_conferencia().read_text())
     if c["mapa_sha256"] != hash_mapa():
-        return "o mapa mudou desde a última conferência: rode 'python -m estagio conferir'"
+        return "o mapa da sala mudou desde a última geometria: faça a geometria (ou confira com trena)"
     if not c["aprovado"]:
-        return "a última conferência reprovou o mapa: refaça a geometria ou confira de novo"
+        return "a última conferência com trena reprovou o mapa: refaça a geometria"
     idade_h = (_agora() - datetime.fromisoformat(c["quando"])).total_seconds() / 3600
     if idade_h > C.conferencia.validade_h:
-        return f"a conferência tem {idade_h:.0f} h (vale {C.conferencia.validade_h} h): rode 'conferir'"
+        return (f"o mapa tem {idade_h:.0f} h (vale {C.conferencia.validade_h} h): refaça a geometria "
+                "(ou confira com trena)")
     return None

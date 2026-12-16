@@ -1,7 +1,6 @@
 """Pré-voo, com o drone parado no ponto de decolagem, nariz para +x, motores desligados.
 
-Cada checagem devolve (detalhe, problemas); detalhe None = não se aplica (no CrazySim não há Lighthouse
-nem teste de hélices). A ordem importa: o teste de hélices vem antes do Kalman (o firmware pausa o estimador
+Cada checagem devolve (detalhe, problemas); detalhe None = não se aplica. A ordem importa: o teste de hélices vem antes do Kalman (o firmware pausa o estimador
 com os motores girando), e estações e pose são medidas com o Kalman convergido.
 """
 import time
@@ -25,7 +24,7 @@ def bateria(drone, exigir_carga=True):
     if drone.no_usb:
         problemas.append("cabo USB conectado: desconecte antes de voar")
     if not exigir_carga:
-        return f"{drone.bateria:.2f} V (mínimo em solo ignorado: --sem-bateria)", problemas
+        return f"{drone.bateria:.2f} V (mínimo em solo desativado)", problemas
     if drone.bateria < P.bateria_min:
         problemas.append(f"bateria em {drone.bateria:.2f} V (mínimo {P.bateria_min} V em solo)")
     return f"{drone.bateria:.2f} V", problemas
@@ -42,37 +41,70 @@ def conferencia(drone):
     if not drone.tem_lighthouse:
         return None, []
     motivo = mapa.conferencia_pendente()
-    return ("aprovada" if not motivo else "pendente"), [motivo] if motivo else []
+    if motivo:
+        return "pendente", [motivo]
+    return f"aceito ({mapa.metodo_do_aceite()})", []
 
 
 def helices(drone):
-    """Teste de hélices do firmware (o da aba Console do cfclient): gira os motores um a um no chão."""
+    """Roda o ciclo de hélices no chão e verifica os comandos de PWM dos quatro motores."""
+    drone.helices_testadas = False
     if not drone.tem_teste_helices:
         return None, []
     from cflib.crazyflie.log import LogConfig
-    bloco, saude = LogConfig(name="saude", period_in_ms=100), {}
+    bloco, saude = LogConfig(name="saude", period_in_ms=50), {}
+    canais = [f"motor.m{i}" for i in range(1, 5)]
+    acionados = set()
+    monitorando = False
+
+    def receber(_t, dados, _bloco):
+        if monitorando:
+            acionados.update(i for i, canal in enumerate(canais, 1) if dados[canal] > 0)
+        saude.update(dados)
+
     bloco.add_variable("health.motorTestCount", "uint16_t")
     bloco.add_variable("health.motorPass", "uint8_t")
-    bloco.data_received_cb.add_callback(lambda _t, d, _b: saude.update(d))
-    drone.cf.log.add_config(bloco); bloco.start()
+    for canal in canais:
+        bloco.add_variable(canal, "uint16_t")
+    bloco.data_received_cb.add_callback(receber)
+    drone.cf.log.add_config(bloco)
     try:
+        bloco.start()
+        fim = time.monotonic() + 3
         while not saude:
+            if time.monotonic() >= fim:
+                return "sem telemetria", ["o drone não enviou os dados do teste de hélices em 3 s"]
             time.sleep(0.05)
-        contagem, fim = saude["health.motorTestCount"], time.time() + 10
+        if any(saude[canal] for canal in canais):
+            return "motores ativos", ["aguarde os motores pararem para testar as hélices"]
+        contagem, fim = saude["health.motorTestCount"], time.monotonic() + 10
         drone.log("   girando os motores um a um (mãos longe) ...")
+        monitorando = True
         drone.cf.param.set_value("health.startPropTest", "1")
         while saude["health.motorTestCount"] == contagem:
-            if time.time() > fim:
+            if time.monotonic() >= fim:
                 return "não terminou", ["o teste de hélices não terminou em 10 s"]
             time.sleep(0.05)
     finally:
-        bloco.stop()
-    # Firmwares sem health.propTestThreshold julgam com um limiar fixo: o motorPass deles vale.
-    if (_existe(drone.cf.param.toc, "health.propTestThreshold")
-            and float(drone.cf.param.get_value("health.propTestThreshold")) <= 0):
-        return "motores giraram (hélices não avaliadas: health.propTestThreshold = 0)", []
-    ruins = [m + 1 for m in range(4) if not saude["health.motorPass"] & (1 << m)]
-    return ("ok" if not ruins else f"motores {ruins} reprovados"), [f"hélice/motor {m} reprovado" for m in ruins]
+        try:
+            bloco.stop()
+            bloco.delete()
+        except Exception:
+            pass
+    faltam = sorted({1, 2, 3, 4} - acionados)
+    if faltam:
+        return f"sem PWM registrado em M{', M'.join(map(str, faltam))}", [
+            f"o comando de PWM dos motores {faltam} não apareceu na telemetria do teste"
+        ]
+    limiar_ativo = (not _existe(drone.cf.param.toc, "health.propTestThreshold")
+                    or float(drone.cf.param.get_value("health.propTestThreshold")) > 0)
+    vibracao = [i for i in range(1, 5) if not saude["health.motorPass"] & (1 << (i - 1))]
+    if limiar_ativo and vibracao:
+        drone.log(f"   aviso: vibração fora da faixa nos motores {vibracao}. "
+                  "O apoio influencia a medição. Confira o giro das hélices no solo.")
+    elif not drone.supervisor_travado and not drone.em_emergencia and not drone.conexao_perdida:
+        drone.helices_testadas = True
+    return "ciclo concluído, PWM registrado nos 4 motores; confira o giro visualmente", []
 
 
 def bateria_sob_carga(drone, exigir_carga=True):
@@ -93,7 +125,11 @@ def bateria_sob_carga(drone, exigir_carga=True):
         drone.cf.param.set_value("health.startBatTest", "1")
         time.sleep(1.2)
     finally:
-        bloco.stop()
+        try:
+            bloco.stop()
+            bloco.delete()
+        except Exception:
+            pass
     sag = float(saude.get("health.batterySag", float("nan")))
     passou = bool(saude.get("health.batteryPass", 0))
     if not exigir_carga:
@@ -143,7 +179,7 @@ def estacoes(drone):
     for v in vistas:
         seguidas = seguidas + 1 if v < C.lighthouse.estacoes_min else 0
         maior = max(maior, seguidas)
-    if maior * 0.1 >= C.lighthouse.ausente_max:
+    if maior * 0.1 >= C.lighthouse.ausente_max_pre_voo:
         problemas.append(f"só {min(vistas)} estação(ões) vista(s) por {maior * 0.1:.1f} s seguidos")
     if ruido > C.conferencia.variacao_max:
         problemas.append(f"posição em repouso varia {ruido * 100:.1f} cm")
@@ -172,25 +208,56 @@ def supervisor(drone):
 
 
 CHECAGENS = [("Configuração", configuracao), ("Bateria e USB", bateria), ("Mapa no drone", mapa_do_drone),
-             ("Conferência do mapa", conferencia), ("Hélices", helices), ("Bateria sob carga", bateria_sob_carga),
+             ("Aceite do mapa", conferencia), ("Hélices", helices), ("Bateria sob carga", bateria_sob_carga),
              ("Kalman", kalman), ("Estações base", estacoes), ("Pose de decolagem", pose_de_decolagem),
              ("Supervisor", supervisor)]
 
 
-def pre_voo(drone, testar_helices=True, log=print, exigir_conferencia=True, exigir_carga=True):
-    """Roda e imprime as checagens. Devolve todos os problemas (lista vazia = pode decolar).
-    Sem exigir_conferencia, a conferência com trena aparece como PULADA e não reprova."""
+# Identificadores aceitos pela ponte para as verificações opcionais de solo.
+OPCOES = {
+    "Bateria e USB": "bateria", "Mapa no drone": "mapa", "Aceite do mapa": "conferencia",
+    "Hélices": "helices", "Bateria sob carga": "carga", "Kalman": "kalman",
+    "Estações base": "estacoes", "Pose de decolagem": "pose", "Supervisor": "supervisor",
+}
+
+
+def pre_voo(drone, testar_helices=True, log=print, exigir_conferencia=True, exigir_carga=True,
+            reaproveitar_helices=False, pular_checagens=()):
+    """Executa os diagnósticos de solo selecionados e devolve os problemas encontrados."""
     todos = []
+    simulado = getattr(drone, "simulado", False)
+    if simulado:
+        log("CrazySim: verificações de solo desativadas. Preparando o estimador simulado.")
     for nome, checar in CHECAGENS:
+        opcao = OPCOES.get(nome)
+        if simulado and opcao not in (None, "kalman"):
+            continue
         if checar in (helices, bateria_sob_carga) and not testar_helices:
             continue
-        if checar is conferencia and not exigir_conferencia:
-            log(f"   [PULADA] {nome:<20} --sem-conferencia: o mapa não foi conferido com trena")
+        if checar is helices and reaproveitar_helices and "helices" not in pular_checagens and drone.helices_testadas:
+            log(f"   [  OK  ] {nome:<20} teste já concluído nesta conexão")
             continue
-        detalhe, problemas = checar(drone, exigir_carga) if checar in (bateria, bateria_sob_carga) else checar(drone)
+        if not simulado and opcao != "bateria" and (
+            opcao in pular_checagens or (checar is conferencia and not exigir_conferencia)
+        ):
+            log(f"   [PULADA] {nome:<20} desativada no pré-voo")
+            continue
+        if checar in (bateria, bateria_sob_carga):
+            detalhe, problemas = checar(drone, exigir_carga and opcao not in pular_checagens)
+        else:
+            detalhe, problemas = checar(drone)
         marca = "  --  " if detalhe is None and not problemas else ("FALHOU" if problemas else "  OK  ")
         log(f"   [{marca}] {nome:<20} {detalhe or 'não se aplica'}")
         for p in problemas:
             log(f"            ↳ {p}")
         todos += problemas
+    if not todos:
+        try:
+            pose_valida = np.isfinite([*drone.posicao, *drone.atitude]).all()
+        except (AttributeError, KeyError, TypeError, ValueError):
+            pose_valida = False
+        if not pose_valida:
+            motivo = "Telemetria de posição e atitude indisponível para decolar."
+            log(f"   [FALHOU] {motivo}")
+            todos.append(motivo)
     return todos

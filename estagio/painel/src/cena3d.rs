@@ -6,8 +6,8 @@ use crate::estado::{Estacao, V3};
 use crate::malha::Modelo;
 use crate::tema::{FONTE, Tema, cor};
 use gpui::{
-    App, Bounds, ContentMask, FontWeight, Hsla, IntoElement, Path, PathBuilder, Pixels, Point, Rgba, SharedString,
-    Styled, TextRun, Window, canvas, point, px,
+    App, Bounds, ContentMask, FontWeight, Hsla, IntoElement, Path, PathBuilder, Pixels, Point,
+    Rgba, SharedString, Styled, TextRun, Window, canvas, point, px,
 };
 use std::cell::RefCell;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
@@ -55,7 +55,11 @@ fn f3(v: V3) -> P3 {
     [v[0] as f32, v[1] as f32, v[2] as f32]
 }
 fn rgb3(hex: u32) -> P3 {
-    [((hex >> 16) & 0xff) as f32 / 255.0, ((hex >> 8) & 0xff) as f32 / 255.0, (hex & 0xff) as f32 / 255.0]
+    [
+        ((hex >> 16) & 0xff) as f32 / 255.0,
+        ((hex >> 8) & 0xff) as f32 / 255.0,
+        (hex & 0xff) as f32 / 255.0,
+    ]
 }
 
 /// Rotação corpo → mundo Rz(ψ) Ry(θ) Rx(φ), att = [φ, θ, ψ] (θ > 0 nariz para baixo). Linhas da matriz.
@@ -92,16 +96,40 @@ pub struct Camera {
 
 impl Camera {
     pub fn iso() -> Self {
-        Self { azimute: -0.785, elevacao: 0.615, distancia: 6.0, alvo: [0.0, 0.0, 0.8], ortho: false }
+        Self {
+            azimute: -0.785,
+            elevacao: 0.615,
+            distancia: 6.0,
+            alvo: [0.0, 0.0, 0.8],
+            ortho: false,
+        }
     }
     pub fn topo() -> Self {
-        Self { azimute: -FRAC_PI_2, elevacao: ELEV_MAX, distancia: 2.6, alvo: [0.0, 0.0, 0.0], ortho: true }
+        Self {
+            azimute: -FRAC_PI_2,
+            elevacao: ELEV_MAX,
+            distancia: 2.6,
+            alvo: [0.0, 0.0, 0.0],
+            ortho: true,
+        }
     }
     pub fn frente() -> Self {
-        Self { azimute: -FRAC_PI_2, elevacao: 0.0, distancia: 1.9, alvo: [0.0, 0.0, 1.2], ortho: true }
+        Self {
+            azimute: -FRAC_PI_2,
+            elevacao: 0.0,
+            distancia: 1.9,
+            alvo: [0.0, 0.0, 1.2],
+            ortho: true,
+        }
     }
     pub fn lado() -> Self {
-        Self { azimute: 0.0, elevacao: 0.0, distancia: 1.9, alvo: [0.0, 0.0, 1.2], ortho: true }
+        Self {
+            azimute: 0.0,
+            elevacao: 0.0,
+            distancia: 1.9,
+            alvo: [0.0, 0.0, 1.2],
+            ortho: true,
+        }
     }
     /// Arrasto do mouse em px: gira a câmera.
     pub fn orbitar(&mut self, dx: f32, dy: f32) {
@@ -118,7 +146,12 @@ impl Camera {
     /// Arrasto com o botão direito / shift em px: desloca o alvo no plano da tela.
     pub fn deslocar(&mut self, dx: f32, dy: f32) {
         // m por px no alvo, para uma tela de ~700 px de altura
-        let k = self.distancia * if self.ortho { 0.0029 } else { 2.0 * TAN_FOV / 700.0 };
+        let k = self.distancia
+            * if self.ortho {
+                0.0029
+            } else {
+                2.0 * TAN_FOV / 700.0
+            };
         let (_, r, u) = self.base();
         self.alvo = soma(self.alvo, soma(mul(r, -dx * k), mul(u, dy * k)));
     }
@@ -128,7 +161,11 @@ impl Camera {
         let (se, ce) = self.elevacao.sin_cos();
         let e = [ce * ca, ce * sa, se];
         let r = [-sa, ca, 0.0];
-        let u = [e[1] * r[2] - e[2] * r[1], e[2] * r[0] - e[0] * r[2], e[0] * r[1] - e[1] * r[0]];
+        let u = [
+            e[1] * r[2] - e[2] * r[1],
+            e[2] * r[0] - e[0] * r[2],
+            e[0] * r[1] - e[1] * r[0],
+        ];
         (e, r, u)
     }
 }
@@ -152,13 +189,21 @@ impl Proj {
         let (e, r, u) = c.base();
         let (w, h) = (f32::from(b.size.width), f32::from(b.size.height).max(1.0));
         // em orto o olho recua, para todo ponto da cena ter profundidade positiva
-        let recuo = if c.ortho { c.distancia + 50.0 } else { c.distancia };
+        let recuo = if c.ortho {
+            c.distancia + 50.0
+        } else {
+            c.distancia
+        };
         Proj {
             olho: soma(c.alvo, mul(e, recuo)),
             e,
             r,
             u,
-            escala: if c.ortho { h / 2.0 / c.distancia } else { h / 2.0 / TAN_FOV },
+            escala: if c.ortho {
+                h / 2.0 / c.distancia
+            } else {
+                h / 2.0 / TAN_FOV
+            },
             cx: f32::from(b.origin.x) + w / 2.0,
             cy: f32::from(b.origin.y) + h / 2.0,
             ortho: c.ortho,
@@ -183,11 +228,19 @@ impl Proj {
         self.tela_c(self.cam(p))
     }
     fn px_por_m(&self, prof: f32) -> f32 {
-        if self.ortho { self.escala } else { self.escala / prof.max(PERTO) }
+        if self.ortho {
+            self.escala
+        } else {
+            self.escala / prof.max(PERTO)
+        }
     }
     /// Direção do ponto para o olho (para a iluminação de duas faces).
     fn para_olho(&self, p: P3) -> P3 {
-        if self.ortho { self.e } else { sub(self.olho, p) }
+        if self.ortho {
+            self.e
+        } else {
+            sub(self.olho, p)
+        }
     }
 }
 
@@ -242,9 +295,21 @@ pub(crate) enum Cmd {
     /// Triângulos (3 pontos cada) de uma só cor, num caminho.
     Tris { v: Vec<Px>, cor: Hsla },
     /// Polilinhas de mesma cor e espessura.
-    Traco { linhas: Vec<Vec<Px>>, esp: f32, tracejado: bool, cor: Hsla },
+    Traco {
+        linhas: Vec<Vec<Px>>,
+        esp: f32,
+        tracejado: bool,
+        cor: Hsla,
+    },
     /// Texto centrado em (x, y).
-    Texto { txt: String, x: f32, y: f32, tam: f32, negrito: bool, cor: Hsla },
+    Texto {
+        txt: String,
+        x: f32,
+        y: f32,
+        tam: f32,
+        negrito: bool,
+        cor: Hsla,
+    },
 }
 
 #[derive(Default)]
@@ -268,11 +333,23 @@ impl Lista {
     }
     fn traco(&mut self, t: Tracos, cor: Hsla) {
         if !t.linhas.is_empty() {
-            self.cmds.push(Cmd::Traco { linhas: t.linhas, esp: t.esp, tracejado: t.tracejado, cor });
+            self.cmds.push(Cmd::Traco {
+                linhas: t.linhas,
+                esp: t.esp,
+                tracejado: t.tracejado,
+                cor,
+            });
         }
     }
     fn texto(&mut self, txt: String, (x, y): Px, tam: f32, negrito: bool, cor: Hsla) {
-        self.cmds.push(Cmd::Texto { txt, x, y, tam, negrito, cor });
+        self.cmds.push(Cmd::Texto {
+            txt,
+            x,
+            y,
+            tam,
+            negrito,
+            cor,
+        });
     }
 }
 
@@ -296,7 +373,12 @@ fn executar(w: &mut Window, cx: &mut App, lista: Lista) {
                 }
                 w.paint_path(p, cor);
             }
-            Cmd::Traco { linhas, esp, tracejado, cor } => {
+            Cmd::Traco {
+                linhas,
+                esp,
+                tracejado,
+                cor,
+            } => {
                 let mut b = PathBuilder::stroke(px(esp));
                 if tracejado {
                     b = b.dash_array(&[px(TRACO), px(VAO)]);
@@ -313,13 +395,38 @@ fn executar(w: &mut Window, cx: &mut App, lista: Lista) {
                     w.paint_path(p, cor);
                 }
             }
-            Cmd::Texto { txt, x, y, tam, negrito, cor } => {
+            Cmd::Texto {
+                txt,
+                x,
+                y,
+                tam,
+                negrito,
+                cor,
+            } => {
                 let mut fonte = gpui::font(FONTE);
-                fonte.weight = if negrito { FontWeight::BOLD } else { FontWeight::SEMIBOLD };
-                let run = TextRun { len: txt.len(), font: fonte, color: cor, background_color: None, underline: None, strikethrough: None };
-                let linha = w.text_system().shape_line(SharedString::from(txt), px(tam), &[run], None);
+                fonte.weight = if negrito {
+                    FontWeight::BOLD
+                } else {
+                    FontWeight::SEMIBOLD
+                };
+                let run = TextRun {
+                    len: txt.len(),
+                    font: fonte,
+                    color: cor,
+                    background_color: None,
+                    underline: None,
+                    strikethrough: None,
+                };
+                let linha =
+                    w.text_system()
+                        .shape_line(SharedString::from(txt), px(tam), &[run], None);
                 let lh = tam * 1.25;
-                let _ = linha.paint(point(px(x) - linha.width / 2.0, px(y - lh / 2.0)), px(lh), w, cx);
+                let _ = linha.paint(
+                    point(px(x) - linha.width / 2.0, px(y - lh / 2.0)),
+                    px(lh),
+                    w,
+                    cx,
+                );
             }
         }
     }
@@ -338,7 +445,11 @@ struct Tracos {
 
 impl Tracos {
     fn new(esp: f32, tracejado: bool) -> Self {
-        Tracos { linhas: Vec::new(), esp, tracejado }
+        Tracos {
+            linhas: Vec::new(),
+            esp,
+            tracejado,
+        }
     }
     fn seg(&mut self, pr: &Proj, a: P3, b: P3) {
         if let Some((p, q)) = seg_cam(pr, pr.cam(a), pr.cam(b)) {
@@ -406,12 +517,22 @@ fn circulo_tela(c: Px, r: f32) -> Vec<Px> {
 }
 
 fn hsla(c: P3, a: f32) -> Hsla {
-    Rgba { r: c[0].clamp(0.0, 1.0), g: c[1].clamp(0.0, 1.0), b: c[2].clamp(0.0, 1.0), a }.into()
+    Rgba {
+        r: c[0].clamp(0.0, 1.0),
+        g: c[1].clamp(0.0, 1.0),
+        b: c[2].clamp(0.0, 1.0),
+        a,
+    }
+    .into()
 }
 
 /// Lambert de duas faces com luz fixa: intensidade 0..1, quantizada para juntar triângulos em menos caminhos.
 fn luz(n: P3, para_olho: P3, claro: bool) -> f32 {
-    let n = if esc(n, para_olho) < 0.0 { mul(n, -1.0) } else { n };
+    let n = if esc(n, para_olho) < 0.0 {
+        mul(n, -1.0)
+    } else {
+        n
+    };
     let l = esc(n, LUZ).max(0.0);
     let (amb, dif) = if claro { (0.50, 0.50) } else { (0.40, 0.62) };
     ((amb + dif * l) * 10.0).round() / 10.0
@@ -442,20 +563,52 @@ fn cor_chave(k: u32) -> Hsla {
     hsla([d(12), d(6), d(0)], 1.0)
 }
 
+/// Velocidade visual reduzida para que as pás sejam distinguíveis na taxa de quadros do painel.
+pub(crate) fn girar_helices(angulos: &mut [f32; 4], pwm: [f64; 4], dt: f32) -> bool {
+    let mut girou = false;
+    for (i, (angulo, pwm)) in angulos.iter_mut().zip(pwm).enumerate() {
+        if pwm > 0.0 {
+            let sentido = if i % 2 == 0 { 1.0 } else { -1.0 };
+            let rad_s = 8.0 + 24.0 * (pwm as f32 / f32::from(u16::MAX)).clamp(0.0, 1.0);
+            *angulo = (*angulo + sentido * rad_s * dt).rem_euclid(std::f32::consts::TAU);
+            girou = true;
+        }
+    }
+    girou
+}
+
 /// O modelo em `pos` com a atitude `att`, escala `s`, cores puxadas para `tinta`. Pintor: do fundo para a frente;
 /// triângulos seguidos de mesma cor vão num só caminho.
 #[allow(clippy::too_many_arguments)]
-fn desenhar_modelo(l: &mut Lista, pr: &Proj, m: &Modelo, pos: P3, att: V3, s: f32, tinta: P3, claro: bool) {
+fn desenhar_modelo(
+    l: &mut Lista,
+    pr: &Proj,
+    m: &Modelo,
+    pos: P3,
+    att: V3,
+    s: f32,
+    tinta: P3,
+    claro: bool,
+    helices: [f32; 4],
+) {
     let r = rotacao(att);
+    let giros = helices.map(f32::sin_cos);
     let mistura = if claro { 0.30 } else { 0.38 };
     TRIS.with_borrow_mut(|buf| {
         buf.clear();
         for t in &m.tris {
+            let (v, n) = t.motor.map_or((t.v, t.n), |i| {
+                let [x, y] = m.eixos_helices[i];
+                let eixo = [x, y, 0.0];
+                let (s, c) = giros[i];
+                let girar = |[x, y, z]: P3| [c * x - s * y, s * x + c * y, z];
+                (t.v.map(|p| soma(girar(sub(p, eixo)), eixo)), girar(t.n))
+            });
             let mut cam = [[0.0; 3]; 3];
             let mut tela = [(0.0, 0.0); 3];
             let mut ok = true;
             for k in 0..3 {
-                cam[k] = pr.cam(soma(pos, mul(aplicar(&r, t.v[k]), s)));
+                cam[k] = pr.cam(soma(pos, mul(aplicar(&r, v[k]), s)));
                 match pr.tela_c(cam[k]) {
                     Some(q) => tela[k] = q,
                     None => ok = false,
@@ -464,10 +617,17 @@ fn desenhar_modelo(l: &mut Lista, pr: &Proj, m: &Modelo, pos: P3, att: V3, s: f3
             if !ok {
                 continue;
             }
-            let centro = soma(pos, mul(aplicar(&r, mul(soma(soma(t.v[0], t.v[1]), t.v[2]), 1.0 / 3.0)), s));
-            let i = luz(aplicar(&r, t.n), pr.para_olho(centro), claro);
+            let centro = soma(
+                pos,
+                mul(aplicar(&r, mul(soma(soma(v[0], v[1]), v[2]), 1.0 / 3.0)), s),
+            );
+            let i = luz(aplicar(&r, n), pr.para_olho(centro), claro);
             let base = soma(mul(t.cor, 1.0 - mistura), mul(tinta, mistura));
-            buf.push(TriTela { prof: (cam[0][2] + cam[1][2] + cam[2][2]) / 3.0, v: tela, chave: chave_cor(mul(base, i)) });
+            buf.push(TriTela {
+                prof: (cam[0][2] + cam[1][2] + cam[2][2]) / 3.0,
+                v: tela,
+                chave: chave_cor(mul(base, i)),
+            });
         }
         buf.sort_unstable_by(|a, b| b.prof.total_cmp(&a.prof));
         // camadas de profundidade; dentro de cada uma, agrupa por cor (ordem estável): poucos caminhos por drone
@@ -484,7 +644,10 @@ fn desenhar_modelo(l: &mut Lista, pr: &Proj, m: &Modelo, pos: P3, att: V3, s: f3
                 v.extend(buf[i].v);
                 i += 1;
             }
-            l.cmds.push(Cmd::Tris { v, cor: cor_chave(k) });
+            l.cmds.push(Cmd::Tris {
+                v,
+                cor: cor_chave(k),
+            });
         }
     });
 }
@@ -503,6 +666,7 @@ pub struct DroneCena {
     pub estacoes_vistas: u32,
     pub selecionado: bool,
     pub voando: bool,
+    pub angulos_helices: [f32; 4],
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -515,13 +679,20 @@ pub struct OpcoesCena {
 
 /// Meio lado do chão: cobre as estações com margem, no mínimo 2 m, múltiplo de 0,5 m.
 fn meio_lado(estacoes: &[Estacao]) -> f32 {
-    let m = estacoes.iter().map(|e| (e.origem[0].abs().max(e.origem[1].abs())) as f32 + 0.5).fold(2.0, f32::max);
+    let m = estacoes
+        .iter()
+        .map(|e| (e.origem[0].abs().max(e.origem[1].abs())) as f32 + 0.5)
+        .fold(2.0, f32::max);
     (m * 2.0).ceil() / 2.0
 }
 
 fn chao(l: &mut Lista, pr: &Proj, estacoes: &[Estacao], tema: &Tema, buf: &mut Vec<Px>) {
     let m = meio_lado(estacoes);
-    poli_tela(pr, &[[-m, -m, 0.0], [m, -m, 0.0], [m, m, 0.0], [-m, m, 0.0]], buf);
+    poli_tela(
+        pr,
+        &[[-m, -m, 0.0], [m, -m, 0.0], [m, m, 0.0], [-m, m, 0.0]],
+        buf,
+    );
     l.leque(buf, cor(tema.grade, if tema.claro { 0.28 } else { 0.32 }));
     let mut fina = Tracos::new(1.0, false);
     let mut metro = Tracos::new(if tema.claro { 1.3 } else { 1.1 }, false);
@@ -537,7 +708,10 @@ fn chao(l: &mut Lista, pr: &Proj, estacoes: &[Estacao], tema: &Tema, buf: &mut V
 }
 
 fn eixos(l: &mut Lista, pr: &Proj) {
-    for (k, (hex, nome)) in [(EIXO_X, "x"), (EIXO_Y, "y"), (EIXO_Z, "z")].into_iter().enumerate() {
+    for (k, (hex, nome)) in [(EIXO_X, "x"), (EIXO_Y, "y"), (EIXO_Z, "z")]
+        .into_iter()
+        .enumerate()
+    {
         let mut fim = [0.0; 3];
         fim[k] = 0.3;
         let mut t = Tracos::new(2.0, false);
@@ -570,7 +744,10 @@ fn estacao(l: &mut Lista, pr: &Proj, e: &Estacao, tema: &Tema, buf: &mut Vec<Px>
         arestas.seg(pr, o, cantos[i]);
         arestas.seg(pr, cantos[i], cantos[(i + 1) % 4]);
     }
-    l.traco(arestas, cor(tema.info, if tema.claro { 0.45 } else { 0.35 }));
+    l.traco(
+        arestas,
+        cor(tema.info, if tema.claro { 0.45 } else { 0.35 }),
+    );
     let mut eixo = Tracos::new(1.6, false);
     eixo.seg(pr, o, mundo([0.45, 0.0, 0.0]));
     l.traco(eixo, cor(tema.info, 0.85));
@@ -583,7 +760,10 @@ fn estacao(l: &mut Lista, pr: &Proj, e: &Estacao, tema: &Tema, buf: &mut Vec<Px>
         for s in [-1.0f32, 1.0] {
             let (a, b) = ((k + 1) % 3, (k + 2) % 3);
             let mut c = [[0.0; 3]; 4];
-            for (j, (ua, ub)) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].into_iter().enumerate() {
+            for (j, (ua, ub)) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+                .into_iter()
+                .enumerate()
+            {
                 let mut v = [0.0; 3];
                 v[k] = s * h[k];
                 v[a] = ua * h[a];
@@ -613,7 +793,16 @@ fn estacao(l: &mut Lista, pr: &Proj, e: &Estacao, tema: &Tema, buf: &mut Vec<Px>
 
 /// Rastro, linha de prumo, sombra, raios das estações e alvo de um drone (antes dos objetos).
 #[allow(clippy::too_many_arguments)]
-fn guias(l: &mut Lista, pr: &Proj, d: &DroneCena, estacoes: &[Estacao], o: &OpcoesCena, raio: f32, tema: &Tema, buf: &mut Vec<Px>) {
+fn guias(
+    l: &mut Lista,
+    pr: &Proj,
+    d: &DroneCena,
+    estacoes: &[Estacao],
+    o: &OpcoesCena,
+    raio: f32,
+    tema: &Tema,
+    buf: &mut Vec<Px>,
+) {
     let pos = f3(d.pos);
     let claro = tema.claro;
     if o.rastro && d.rastro.len() >= 2 {
@@ -638,7 +827,11 @@ fn guias(l: &mut Lista, pr: &Proj, d: &DroneCena, estacoes: &[Estacao], o: &Opco
         let mut vistos = Tracos::new(if claro { 1.4 } else { 1.2 }, false);
         let mut cegos = Tracos::new(1.0, true);
         for e in estacoes {
-            let t = if e.id < 32 && d.estacoes_vistas & (1 << e.id) != 0 { &mut vistos } else { &mut cegos };
+            let t = if e.id < 32 && d.estacoes_vistas & (1 << e.id) != 0 {
+                &mut vistos
+            } else {
+                &mut cegos
+            };
             t.seg(pr, f3(e.origem), pos);
         }
         l.traco(vistos, cor(d.cor, if claro { 0.65 } else { 0.55 }));
@@ -657,37 +850,154 @@ fn guias(l: &mut Lista, pr: &Proj, d: &DroneCena, estacoes: &[Estacao], o: &Opco
     }
 }
 
-/// A formação em voo: o caminho de referência do centroide, onde ele deveria estar agora e as posições dos drones
-/// (na ordem da formação) para o polígono que os liga.
+/// A formação em voo ou em pré-visualização: caminho do centroide, referência atual, polígono dos drones,
+/// área livre + folga de borda, trilhas por drone, waypoints da formação e drones fantasma da prévia animada.
 #[derive(Clone, Debug, Default)]
 pub struct FormacaoCena {
     pub caminho: Vec<V3>,
     pub referencia: Option<V3>,
     pub vertices: Vec<V3>,
+    pub area: Option<[V3; 4]>,
+    pub area_util: Option<[V3; 4]>,
+    pub trilhas: Vec<(u32, Vec<V3>)>,
+    pub waypoints: Vec<V3>,
+    pub previa_invalida: bool,
+    pub ponto_editado: Option<usize>,
+    /// Posições fantasma da pré-visualização animada: (rótulo, cor, xyz)
+    pub fantasmas: Vec<(String, u32, V3)>,
 }
 
 fn formacao(l: &mut Lista, pr: &Proj, f: &FormacaoCena, tema: &Tema) {
     let claro = tema.claro;
+    if let Some(area) = f.area {
+        let mut borda = Tracos::new(1.8, false);
+        borda.linha(pr, &area.map(f3), true);
+        l.traco(
+            borda,
+            cor(
+                if f.previa_invalida {
+                    tema.perigo
+                } else {
+                    tema.texto2
+                },
+                0.85,
+            ),
+        );
+    }
+    if let Some(util) = f.area_util {
+        let mut borda = Tracos::new(1.1, true);
+        borda.linha(pr, &util.map(f3), true);
+        l.traco(
+            borda,
+            cor(
+                if f.previa_invalida {
+                    tema.perigo
+                } else {
+                    tema.ok
+                },
+                if claro { 0.65 } else { 0.5 },
+            ),
+        );
+    }
+    for (tinta, trilha) in &f.trilhas {
+        let pts: Vec<P3> = trilha.iter().copied().map(f3).collect();
+        let chao: Vec<P3> = pts.iter().map(|p| [p[0], p[1], 0.002]).collect();
+        let mut sombra = Tracos::new(1.0, true);
+        sombra.linha(pr, &chao, false);
+        l.traco(sombra, cor(*tinta, 0.38));
+        let mut caminho = Tracos::new(if claro { 2.0 } else { 1.8 }, false);
+        caminho.linha(pr, &pts, false);
+        if let Some(&p0) = pts.first() {
+            caminho.linha(pr, &anel(p0, 0.022, 16), true);
+        }
+        if let Some(&pf) = pts.last() {
+            caminho.linha(pr, &anel(pf, 0.015, 16), true);
+        }
+        l.traco(
+            caminho,
+            cor(*tinta, if f.previa_invalida { 0.55 } else { 0.90 }),
+        );
+    }
     if f.caminho.len() >= 2 {
         let pts: Vec<P3> = f.caminho.iter().copied().map(f3).collect();
         let chao: Vec<P3> = pts.iter().map(|p| [p[0], p[1], 0.002]).collect();
         let mut sombra = Tracos::new(1.0, true);
         sombra.linha(pr, &chao, false);
-        l.traco(sombra, cor(tema.info, if claro { 0.35 } else { 0.3 }));
-        let mut t = Tracos::new(if claro { 2.0 } else { 1.6 }, false);
+        l.traco(sombra, cor(tema.info, if claro { 0.32 } else { 0.25 }));
+        let mut t = Tracos::new(if claro { 2.0 } else { 1.6 }, true);
         t.linha(pr, &pts, false);
-        l.traco(t, cor(tema.info, 0.75));
+        l.traco(t, cor(tema.info, 0.8));
+    }
+    if !f.waypoints.is_empty() {
+        for (idx, wp) in f.waypoints.iter().enumerate() {
+            let p = f3(*wp);
+            let ativo = f.ponto_editado == Some(idx);
+            let c = if ativo { tema.aviso } else { tema.info };
+            let r = if ativo { 0.055 } else { 0.032 };
+            let mut prumo = Tracos::new(1.0, true);
+            prumo.seg(pr, p, [p[0], p[1], 0.0]);
+            l.traco(prumo, cor(c, 0.5));
+            let mut ring = Tracos::new(if ativo { 2.4 } else { 1.4 }, false);
+            ring.linha(pr, &anel(p, r, 24), true);
+            l.traco(ring, cor(c, 0.95));
+            if let Some(q) = pr.tela(soma(p, [0.0, 0.0, 0.07])) {
+                let lbl = if idx == 0 {
+                    "Início".into()
+                } else {
+                    format!("P{idx}")
+                };
+                l.texto(lbl, q, if ativo { 12.0 } else { 10.5 }, ativo, cor(c, 0.95));
+            }
+        }
     }
     if f.vertices.len() >= 2 {
         let pts: Vec<P3> = f.vertices.iter().copied().map(f3).collect();
-        let mut t = Tracos::new(1.2, true);
+        let mut t = Tracos::new(1.4, true);
         t.linha(pr, &pts, pts.len() > 2);
-        l.traco(t, cor(tema.texto, if claro { 0.55 } else { 0.45 }));
+        l.traco(t, cor(tema.texto, if claro { 0.65 } else { 0.55 }));
+    }
+    if f.fantasmas.len() >= 2 {
+        let pts: Vec<P3> = f.fantasmas.iter().map(|(_, _, v)| f3(*v)).collect();
+        let mut poli = Tracos::new(2.0, false);
+        poli.linha(pr, &pts, pts.len() > 2);
+        l.traco(
+            poli,
+            cor(
+                if f.previa_invalida {
+                    tema.perigo
+                } else {
+                    tema.info
+                },
+                0.9,
+            ),
+        );
+        let mut buf = Vec::with_capacity(32);
+        for (rotulo, hex, pos) in &f.fantasmas {
+            let p = f3(*pos);
+            let mut prumo = Tracos::new(1.0, true);
+            prumo.seg(pr, p, [p[0], p[1], 0.0]);
+            l.traco(prumo, cor(*hex, 0.45));
+            poli_tela(pr, &anel(p, 0.042, 20), &mut buf);
+            l.leque(&buf, cor(*hex, 0.35));
+            let mut borda = Tracos::new(2.0, false);
+            borda.linha(pr, &anel(p, 0.042, 20), true);
+            borda.seg(pr, soma(p, [-0.025, 0.0, 0.0]), soma(p, [0.025, 0.0, 0.0]));
+            borda.seg(pr, soma(p, [0.0, -0.025, 0.0]), soma(p, [0.0, 0.025, 0.0]));
+            l.traco(borda, cor(*hex, 1.0));
+            if let Some(q) = pr.tela(soma(p, [0.0, 0.0, 0.08])) {
+                l.texto(rotulo.clone(), q, 11.0, true, cor(*hex, 1.0));
+            }
+        }
     }
     if let Some(r) = f.referencia {
         let r = f3(r);
         let d = 0.05;
-        let losango = [soma(r, [d, 0.0, 0.0]), soma(r, [0.0, d, 0.0]), soma(r, [-d, 0.0, 0.0]), soma(r, [0.0, -d, 0.0])];
+        let losango = [
+            soma(r, [d, 0.0, 0.0]),
+            soma(r, [0.0, d, 0.0]),
+            soma(r, [-d, 0.0, 0.0]),
+            soma(r, [0.0, -d, 0.0]),
+        ];
         let mut t = Tracos::new(2.0, false);
         t.linha(pr, &losango, true);
         t.seg(pr, soma(r, [0.0, 0.0, -d]), soma(r, [0.0, 0.0, d]));
@@ -757,7 +1067,12 @@ pub(crate) fn lista_mapa(
         .iter()
         .enumerate()
         .map(|(i, e)| (pr.cam(f3(e.origem))[2], Obj::Estacao(i)))
-        .chain(drones.iter().enumerate().map(|(i, d)| (pr.cam(f3(d.pos))[2], Obj::Drone(i))))
+        .chain(
+            drones
+                .iter()
+                .enumerate()
+                .map(|(i, d)| (pr.cam(f3(d.pos))[2], Obj::Drone(i))),
+        )
         .collect();
     objs.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
     let mut rotulos = Vec::new();
@@ -767,7 +1082,13 @@ pub(crate) fn lista_mapa(
                 let e = &estacoes[i];
                 estacao(&mut l, &pr, e, tema, &mut buf);
                 if let Some((x, y)) = pr.tela(f3(e.origem)) {
-                    rotulos.push((format!("LH{}", e.id + 1), (x, y - 16.0), 11.0, false, cor(tema.texto, 0.85)));
+                    rotulos.push((
+                        format!("LH{}", e.id + 1),
+                        (x, y - 16.0),
+                        11.0,
+                        false,
+                        cor(tema.texto, 0.85),
+                    ));
                 }
             }
             Obj::Drone(i) => {
@@ -775,19 +1096,43 @@ pub(crate) fn lista_mapa(
                 if !pr.ortho && *prof < PERTO + raio {
                     continue;
                 }
-                let Some(c) = pr.tela(f3(d.pos)) else { continue };
-                desenhar_modelo(&mut l, &pr, modelo, f3(d.pos), d.att, s, rgb3(d.cor), tema.claro);
+                let Some(c) = pr.tela(f3(d.pos)) else {
+                    continue;
+                };
+                desenhar_modelo(
+                    &mut l,
+                    &pr,
+                    modelo,
+                    f3(d.pos),
+                    d.att,
+                    s,
+                    rgb3(d.cor),
+                    tema.claro,
+                    d.angulos_helices,
+                );
                 let rp = raio * pr.px_por_m(*prof) * 1.05 + 5.0;
                 let pts = circulo_tela(c, rp);
                 if d.selecionado {
                     l.leque(&pts, cor(d.cor, 0.10));
                 }
-                let esp = if d.selecionado { 2.6 } else if tema.claro { 1.4 } else { 1.2 };
+                let esp = if d.selecionado {
+                    2.6
+                } else if tema.claro {
+                    1.4
+                } else {
+                    1.2
+                };
                 // fora de voo, o halo é tracejado
                 let mut halo = Tracos::new(esp, !d.voando && !d.selecionado);
                 halo.tela(&pts, true);
                 l.traco(halo, cor(d.cor, if d.selecionado { 1.0 } else { 0.75 }));
-                rotulos.push((d.nome.clone(), (c.0, c.1 - rp - 9.0), 12.0, d.selecionado, cor(d.cor, 1.0)));
+                rotulos.push((
+                    d.nome.clone(),
+                    (c.0, c.1 - rp - 9.0),
+                    12.0,
+                    d.selecionado,
+                    cor(d.cor, 1.0),
+                ));
             }
         }
     }
@@ -800,11 +1145,17 @@ pub(crate) fn lista_mapa(
 
 /// Miniatura do drone para o cartão: o modelo com a atitude `att`, câmera fixa (3/4 de cima), sem sala.
 /// `modelo`: já simplificado, ~`malha::TRIS_MINIATURA` (3000) triângulos.
-pub fn miniatura(modelo: Rc<Modelo>, att: V3, cor: u32, tema: Tema) -> impl IntoElement {
+pub fn miniatura(
+    modelo: Rc<Modelo>,
+    att: V3,
+    helices: [f32; 4],
+    cor: u32,
+    tema: Tema,
+) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |b, _, w, cx| {
-            let l = lista_miniatura(b, &modelo, att, cor, &tema);
+            let l = lista_miniatura(b, &modelo, att, helices, cor, &tema);
             w.with_content_mask(Some(ContentMask { bounds: b }), |w| executar(w, cx, l))
         },
     )
@@ -812,7 +1163,14 @@ pub fn miniatura(modelo: Rc<Modelo>, att: V3, cor: u32, tema: Tema) -> impl Into
 }
 
 /// A lista de desenho da miniatura no retângulo `b`.
-pub(crate) fn lista_miniatura(b: Bounds<Pixels>, modelo: &Modelo, att: V3, hex: u32, tema: &Tema) -> Lista {
+pub(crate) fn lista_miniatura(
+    b: Bounds<Pixels>,
+    modelo: &Modelo,
+    att: V3,
+    helices: [f32; 4],
+    hex: u32,
+    tema: &Tema,
+) -> Lista {
     let mut l = Lista::default();
     let (lw, lh) = (f32::from(b.size.width), f32::from(b.size.height));
     if lw < 4.0 || lh < 4.0 {
@@ -820,7 +1178,13 @@ pub(crate) fn lista_miniatura(b: Bounds<Pixels>, modelo: &Modelo, att: V3, hex: 
     }
     let raio = modelo.raio.max(0.01);
     // meia-altura que cabe a esfera envolvente (e o anel do chão) no lado menor
-    let cam = Camera { azimute: -0.6, elevacao: 0.45, distancia: raio * 1.3 * lh / lw.min(lh), alvo: [0.0; 3], ortho: true };
+    let cam = Camera {
+        azimute: -0.6,
+        elevacao: 0.45,
+        distancia: raio * 1.3 * lh / lw.min(lh),
+        alvo: [0.0; 3],
+        ortho: true,
+    };
     let pr = Proj::new(&cam, b);
     // referência fixa: anel no "chão" e a direção +x do mundo
     let z = -0.75 * raio;
@@ -831,7 +1195,17 @@ pub(crate) fn lista_miniatura(b: Bounds<Pixels>, modelo: &Modelo, att: V3, hex: 
     let mut frente = Tracos::new(1.4, false);
     frente.seg(&pr, [raio * 1.1, 0.0, z], [raio * 1.35, 0.0, z]);
     l.traco(frente, cor(EIXO_X, 0.8));
-    desenhar_modelo(&mut l, &pr, modelo, [0.0; 3], att, 1.0, rgb3(hex), tema.claro);
+    desenhar_modelo(
+        &mut l,
+        &pr,
+        modelo,
+        [0.0; 3],
+        att,
+        1.0,
+        rgb3(hex),
+        tema.claro,
+        helices,
+    );
     l
 }
 
@@ -841,12 +1215,31 @@ mod testes {
     use gpui::size;
 
     #[test]
+    fn helices_giram_em_pares_e_param_sem_pwm() {
+        let mut angulos = [0.0; 4];
+        assert!(girar_helices(
+            &mut angulos,
+            [40_000.0, 40_000.0, 0.0, 0.0],
+            0.05
+        ));
+        assert!(angulos[0] > 0.0 && angulos[1] > angulos[0]);
+        assert!((angulos[0] + angulos[1] - std::f32::consts::TAU).abs() < 1e-5);
+        assert_eq!(angulos[2..], [0.0; 2]);
+        let antes = angulos;
+        assert!(!girar_helices(&mut angulos, [0.0; 4], 0.05));
+        assert_eq!(angulos, antes);
+    }
+
+    #[test]
     fn convencao_de_atitude() {
         let r = rotacao([0.0, 0.3, 0.0]);
         assert!(aplicar(&r, [1.0, 0.0, 0.0])[2] < 0.0, "θ > 0 baixa o nariz");
         let r = rotacao([0.0, 0.0, FRAC_PI_2 as f64]);
         let x = aplicar(&r, [1.0, 0.0, 0.0]);
-        assert!((x[1] - 1.0).abs() < 1e-6 && x[0].abs() < 1e-6, "ψ = π/2 leva +x a +y");
+        assert!(
+            (x[1] - 1.0).abs() < 1e-6 && x[0].abs() < 1e-6,
+            "ψ = π/2 leva +x a +y"
+        );
         let r = rotacao([0.2, 0.0, 0.0]);
         assert!(aplicar(&r, [0.0, 1.0, 0.0])[2] > 0.0, "φ > 0 sobe a asa +y");
     }
@@ -854,10 +1247,18 @@ mod testes {
     #[test]
     fn projecao_centra_o_alvo() {
         let b = Bounds::new(point(px(10.), px(20.)), size(px(800.), px(600.)));
-        for cam in [Camera::iso(), Camera::topo(), Camera::frente(), Camera::lado()] {
+        for cam in [
+            Camera::iso(),
+            Camera::topo(),
+            Camera::frente(),
+            Camera::lado(),
+        ] {
             let pr = Proj::new(&cam, b);
             let (x, y) = pr.tela(cam.alvo).unwrap();
-            assert!((x - 410.0).abs() < 1e-3 && (y - 320.0).abs() < 1e-3, "{cam:?}: {x} {y}");
+            assert!(
+                (x - 410.0).abs() < 1e-3 && (y - 320.0).abs() < 1e-3,
+                "{cam:?}: {x} {y}"
+            );
             if cam.elevacao < 1.0 {
                 let (_, y2) = pr.tela(soma(cam.alvo, [0.0, 0.0, 0.5])).unwrap();
                 assert!(y2 < y, "{cam:?}: z acima fica acima na tela");
@@ -873,7 +1274,10 @@ mod testes {
         let cam = Camera::iso();
         let pr = Proj::new(&cam, b);
         let (e, _, _) = cam.base();
-        assert!(pr.tela(soma(cam.alvo, mul(e, cam.distancia + 1.0))).is_none());
+        assert!(
+            pr.tela(soma(cam.alvo, mul(e, cam.distancia + 1.0)))
+                .is_none()
+        );
     }
 
     #[test]
@@ -893,7 +1297,11 @@ mod testes {
         assert_eq!(c.distancia, DIST_MAX);
         let mut t = Camera::topo();
         t.orbitar(0.0, 0.0);
-        assert_eq!(t.elevacao, Camera::topo().elevacao, "o preset topo já está dentro dos limites");
+        assert_eq!(
+            t.elevacao,
+            Camera::topo().elevacao,
+            "o preset topo já está dentro dos limites"
+        );
     }
 
     #[test]

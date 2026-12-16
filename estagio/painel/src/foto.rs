@@ -16,18 +16,33 @@ mod mac {
 
     #[link(name = "CoreGraphics", kind = "framework")]
     unsafe extern "C" {
-        fn CGWindowListCreateImage(r: CGRect, opcao: u32, janela: u32, imagem: u32) -> *const c_void;
+        fn CGWindowListCreateImage(
+            r: CGRect,
+            opcao: u32,
+            janela: u32,
+            imagem: u32,
+        ) -> *const c_void;
         fn CGImageRelease(img: *const c_void);
     }
     #[link(name = "ImageIO", kind = "framework")]
     unsafe extern "C" {
-        fn CGImageDestinationCreateWithURL(url: *const c_void, tipo: *const c_void, n: usize, op: *const c_void) -> *const c_void;
+        fn CGImageDestinationCreateWithURL(
+            url: *const c_void,
+            tipo: *const c_void,
+            n: usize,
+            op: *const c_void,
+        ) -> *const c_void;
         fn CGImageDestinationAddImage(d: *const c_void, img: *const c_void, prop: *const c_void);
         fn CGImageDestinationFinalize(d: *const c_void) -> bool;
     }
     #[link(name = "CoreFoundation", kind = "framework")]
     unsafe extern "C" {
-        fn CFURLCreateFromFileSystemRepresentation(a: *const c_void, b: *const u8, n: isize, dir: bool) -> *const c_void;
+        fn CFURLCreateFromFileSystemRepresentation(
+            a: *const c_void,
+            b: *const u8,
+            n: isize,
+            dir: bool,
+        ) -> *const c_void;
         fn CFStringCreateWithCString(a: *const c_void, s: *const i8, cod: u32) -> *const c_void;
         fn CFRelease(p: *const c_void);
     }
@@ -40,7 +55,12 @@ mod mac {
             if img.is_null() {
                 return Err("CGWindowListCreateImage devolveu nada".into());
             }
-            let url = CFURLCreateFromFileSystemRepresentation(std::ptr::null(), arquivo.as_ptr(), arquivo.len() as isize, false);
+            let url = CFURLCreateFromFileSystemRepresentation(
+                std::ptr::null(),
+                arquivo.as_ptr(),
+                arquivo.len() as isize,
+                false,
+            );
             let tipo_c = CString::new("public.png").unwrap();
             let tipo = CFStringCreateWithCString(std::ptr::null(), tipo_c.as_ptr(), 0x0800_0100);
             let d = CGImageDestinationCreateWithURL(url, tipo, 1, std::ptr::null());
@@ -54,7 +74,11 @@ mod mac {
             CFRelease(tipo);
             CFRelease(url);
             CGImageRelease(img);
-            if ok { Ok(()) } else { Err(format!("não gravei {arquivo}")) }
+            if ok {
+                Ok(())
+            } else {
+                Err(format!("não gravei {arquivo}"))
+            }
         }
     }
 }
@@ -64,7 +88,12 @@ pub fn fotografar(b: gpui::Bounds<gpui::Pixels>, arquivo: &str) -> Result<(), St
     #[cfg(target_os = "macos")]
     {
         let p = |v: gpui::Pixels| (v / gpui::px(1.)) as f64;
-        let r = mac::CGRect { x: p(b.origin.x), y: p(b.origin.y), w: p(b.size.width), h: p(b.size.height) };
+        let r = mac::CGRect {
+            x: p(b.origin.x),
+            y: p(b.origin.y),
+            w: p(b.size.width),
+            h: p(b.size.height),
+        };
         mac::salvar(r, arquivo)
     }
     #[cfg(not(target_os = "macos"))]
