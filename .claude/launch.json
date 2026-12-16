@@ -2,24 +2,24 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "caderno",
+      "name": "notebook",
       "runtimeExecutable": "bash",
       "runtimeArgs": [
         "-c",
-        "[ -s \"$HOME/.nvm/nvm.sh\" ] && . \"$HOME/.nvm/nvm.sh\"; exec npm --prefix caderno run dev -- --port 3210"
+        "[ -s \"$HOME/.nvm/nvm.sh\" ] && . \"$HOME/.nvm/nvm.sh\"; exec npm --prefix knowledge/notebook run dev -- --port 3210"
       ],
       "port": 3210
     },
     {
-      "name": "apresentacao-drone",
+      "name": "slides-drone",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "documentos/trajetoria/apresentacao"],
+      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "knowledge/documents/trajectory/slides"],
       "port": 8765
     },
     {
-      "name": "apresentacao-levitador",
+      "name": "slides-levitator",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8766", "--bind", "127.0.0.1", "--directory", "levitador/apresentacao"],
+      "runtimeArgs": ["-m", "http.server", "8766", "--bind", "127.0.0.1", "--directory", "knowledge/levitator/slides"],
       "port": 8766
     }
   ]

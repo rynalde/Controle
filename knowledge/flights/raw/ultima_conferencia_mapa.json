@@ -1,0 +1,9 @@
+{
+  "quando": "2026-12-15T21:10:54+00:00",
+  "drone": "radio://1/80/2M/E7E7E7E703",
+  "mapa_sha256": "453e06df881fb6cf893afe3525aff7e158ebda015255de0bd8d097c7ab9fdb8f",
+  "metodo": "geometria simples",
+  "aprovado": true,
+  "problemas": [],
+  "pontos": []
+}

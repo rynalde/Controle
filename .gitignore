@@ -26,15 +26,16 @@ __pycache__/
 # Saídas do simulador (registros de voo, cache do cflib)
 out/
 
-# Registros de voo guardados nos relatórios (os .log também são dados)
-!relatorios/dados/**/*.log
+# Registros de voo guardados no bundle (os .log também são dados)
+!knowledge/data/**/*.log
+!knowledge/flights/**/*.log
 
 # Locais (caches, ferramentas de agente, worktrees)
 cache/
 .serena/
 .delta/
 .ruff_cache/
-levitador/gemeo/target/
+knowledge/levitator/twin/target/
 .codegraph/
 
 # Segredos locais

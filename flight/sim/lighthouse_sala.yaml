@@ -1,0 +1,38 @@
+# Estações Lighthouse V2 "instaladas" na sala do CrazySim (a verdade da simulação), formato do cfclient.
+# Cópia da geometria da sala do laboratório (flight/mapa_sala.yaml de 2026-12-03). Mexer aqui = mover as
+# estações da sala simulada; o mapa gravado no drone simulado não muda (é o caso "mapa errado").
+calibs: {}
+geos:
+  0:
+    origin:
+    - 0.8827537894248962
+    - 0.9070407152175903
+    - 2.7450969219207764
+    rotation:
+    - - -0.3899175524711609
+      - 0.8132627010345459
+      - -0.43193528056144714
+    - - -0.3774001896381378
+      - -0.5689910650253296
+      - -0.7306286692619324
+    - - -0.8399603366851807
+      - -0.12187246978282928
+      - 0.5287851095199585
+  1:
+    origin:
+    - -0.9273481369018555
+    - -0.8980607390403748
+    - 2.7334330081939697
+    rotation:
+    - - 0.5253005027770996
+      - -0.6242027878761292
+      - 0.5782994627952576
+    - - 0.4233086407184601
+      - 0.7812530398368835
+      - 0.4587520658969879
+    - - -0.7381525635719299
+      - 0.0038164618890732527
+      - 0.6746230721473694
+systemType: 2
+type: lighthouse_system_configuration
+version: '1'

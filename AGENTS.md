@@ -1,8 +1,8 @@
-# Controle: state-space control for the Crazyflie, levitator as study bench
+# Controle: Crazyflie flight, state-space control, levitator as study bench
 
 Internship project (IFMA / LCP-UFMA). Workflow: **daily reports → article**.
 
-**`documentos/trajetoria` governs the repository** (trajectory control of the Crazyflie). Code it does not use leaves the repository, except `relatorios/`, `caderno/`, `levitador/` and `MEIA/` (kept by Rynalde's decision, 2026-11-25).
+The repository revolves around the Crazyflie flight in `flight/`; the rest is knowledge in `knowledge/`. Folder names are English; code identifiers may stay Portuguese.
 
 ## Scope
 
@@ -18,34 +18,39 @@ Internship project (IFMA / LCP-UFMA). Workflow: **daily reports → article**.
 
 | Path | What it is |
 |---|---|
-| `relatorios/` | Knowledge bundle, Open Knowledge Format (OKF) v0.2: daily reports, indexes, flight data (`dados/`). |
+| `flight/` | Code of the signed internship plan: safe hover of the Crazyflie by radio + Lighthouse, or CrazySim with simulated Lighthouse (`--sim`; map and logs in `out/voo_sim/`). `uv run python -m flight {geometria,conferir,verificar,voar,formacao,ponte} [--sim] [--drone cf3]`. `config.toml` (drones, limits), `mapa_sala.yaml` (room map), `drone.py`, `mapa.py` (Bitcraze geometry procedure via cflib, write + read-back, tape check), `checagens.py` (pre-flight), `voo.py` (firmware hover, envelope, landing), `formacao.py` (2-3 drone formation, onboard position control, CLI via `formacao --sim --n 3`, radio via panel), `enlace.py` (per-drone link: its USB cable if plugged in, several at once, else Crazyradio), `ponte.py` (JSON-lines bridge owning up to 3 drones, `python -m flight ponte [--sim]`), `panel/` (Rust GPUI panel for the 3 drones over the bridge, 3D map with the Menagerie cf2 model, formation flight strip, room-map window (`janela_mapa.rs`: geometry, tape check, map copy); `cargo run --release --manifest-path flight/panel/Cargo.toml -- [--sim|--demo] [--formacao circulo]`; contract in `panel/PROTOCOLO.md`). See `flight/README.md`. |
+| `flight/sim/` | CrazySim and simulated Lighthouse, formerly `simulador/`. `modelo.py`: parameters (mass, KF, mixer), model, LQR, trajectories; `malha_externa.py`: outer loop, unit conversions for the cflib setpoint; `crazysim.py`: CrazySim as a library, `Simulador` for N drones (`lighthouse=True`: simulated stations, `colocar` places a drone), `SimuladorEmProcesso` (one physics process per drone, keeps real time; `visor=True` opens `visor.py`, a MuJoCo window fed by shared memory) and `Ligacao` (cflib); `lighthouse.py` + `lighthouse_sala.yaml`: simulated Lighthouse V2 stations (sweep angles from the true pose); `lighthouse.patch`: Lighthouse deck and file-backed flash in the SITL firmware, applied by `instalar()` on every platform; `macos/`: patches that `instalar()` applies on macOS (FreeRTOS V11.1.0, Mach-O sections, mjpython; `mujoco==3.10.0`, last Intel-Mac wheel); `models/`: MuJoCo Menagerie Crazyflie 2. |
+| `knowledge/` | The single Open Knowledge Format (OKF) v0.2 bundle: daily reports (`daily/`), versioned flight logs (`flights/`), documents (`documents/`), data cited by reports (`data/`), study notebook (`notebook/`), levitator material (`levitator/`), plans (`plans/`), indexes and trajectory scripts (`references/`). |
+| `knowledge/documents/trajectory/` | The LaTeX trajectory-control document, figures and slides (`slides/`). Compiled PDFs are removed (regenerate with `latexmk -outdir` outside the repo). |
+| `knowledge/references/scripts/trajectory/` | Former `simulador/` GUI and analyses: `modelo` imports, `analises.py`: phases 1 to 6, `planta_mujoco.py`: MuJoCo tests, `app.py`: GUI. Figures go to `knowledge/documents/trajectory/figures/`. |
+| `knowledge/notebook/` | Next.js study notebook (formation only). Read `knowledge/notebook/AGENTS.md` before touching it. |
+| `knowledge/levitator/` | Bench data of 2026-11-10 (`data/`), PID firmware (`firmware/levitator_pid`), plot script (`uv run knowledge/levitator/plot_levitador_serial.py --arquivo <csv>`), `verificacao_levitador.py`, digital twin `twin/` (Rust, GPUI, MuJoCo via C shim on the `.venv` libmujoco; `cargo run --release --manifest-path knowledge/levitator/twin/Cargo.toml [log.csv]`). Twin code: `logica.rs` state, `interface.rs` widgets, `vistas.rs` the Simulação / Arduino / Arquivo views, `cena.rs` drawing. |
+| `knowledge/plans/` | `PLANO_Q2_Levitador_Crazyflie.md`, `TODO_caderno.md`. Planning documents. Reference only. |
 | `artigo/` | LaTeX article, written only from `stable` reports. Absent until the first one. |
-| `caderno/` | Next.js study notebook. Read `caderno/AGENTS.md` before touching it. |
-| `PLANO_Q2_Levitador_Crazyflie.md`, `TODO_caderno.md` | Planning documents. Reference only. |
-| `documentos/trajetoria/` | The governing LaTeX document and its PDF. |
-| `simulador/` | All the document's code (`uv run python -m simulador`, GUI). `modelo.py`: parameters (mass, KF, mixer), model, LQR, trajectories; `analises.py`: phases 1 to 6; `planta_mujoco.py`: MuJoCo tests (Menagerie model in `modelos/`); `malha_externa.py`: outer loop, unit conversions for the cflib setpoint; `crazysim.py`: CrazySim as a library, `Simulador` for N drones (`lighthouse=True`: simulated stations, `colocar` places a drone), `SimuladorEmProcesso` (one physics process per drone, keeps real time; `visor=True` opens `visor.py`, a MuJoCo window fed by shared memory) and `Ligacao` (cflib); `lighthouse.py` + `lighthouse_sala.yaml`: simulated Lighthouse V2 stations (sweep angles from the true pose); `lighthouse.patch`: Lighthouse deck and file-backed flash in the SITL firmware, applied by `instalar()` on every platform; `macos/`: patches that `instalar()` applies on macOS (FreeRTOS V11.1.0, Mach-O sections, mjpython; `mujoco==3.10.0`, last Intel-Mac wheel); `app.py`: GUI. Figures go to `documentos/trajetoria/figures/`, flight logs to `out/` (ignored). |
-| `estagio/` | Code of the signed internship plan: safe hover of the Crazyflie by radio + Lighthouse, or CrazySim with simulated Lighthouse (`--sim`; map and logs in `out/voo_sim/`). `uv run python -m estagio {geometria,conferir,verificar,voar,formacao} [--sim] [--drone cf3]`. `config.toml` (drones, limits), `mapa_sala.yaml` (room map), `drone.py`, `mapa.py` (Bitcraze geometry procedure via cflib, write + read-back, tape check), `checagens.py` (pre-flight), `voo.py` (firmware hover, envelope, landing), `formacao.py` (2-3 drone formation, onboard position control, CLI via `formacao --sim --n 3`, radio via panel), `enlace.py` (per-drone link: its USB cable if plugged in, several at once, else Crazyradio), `ponte.py` (JSON-lines bridge owning up to 3 drones, `python -m estagio ponte [--sim]`), `painel/` (Rust GPUI panel for the 3 drones over the bridge, 3D map with the Menagerie cf2 model, formation flight strip, room-map window (`janela_mapa.rs`: geometry, tape check, map copy); `cargo run --release --manifest-path estagio/painel/Cargo.toml -- [--sim|--demo] [--formacao circulo]`; contract in `painel/PROTOCOLO.md`). See `estagio/README.md`. |
-| `levitador/` | Bench data of 2026-11-10 (`dados/`), PID firmware (`firmware/`), plot script (`uv run levitador/plot_levitador_serial.py --arquivo <csv>`), `verificacao_levitador.py`, digital twin `gemeo/` (Rust, GPUI, MuJoCo via C shim on the `.venv` libmujoco; `cargo run --release --manifest-path levitador/gemeo/Cargo.toml [log.csv]`). Twin code: `logica.rs` state, `interface.rs` widgets, `vistas.rs` the Simulação / Arduino / Arquivo views, `cena.rs` drawing. |
-| `MEIA/` | Outside the internship. MEIA (ISEP) dissertation: capability-aware multi-agent negotiation (CBAA, CA-CBAA) over `simulador.crazysim`. `MEIA/PROMPT.md` is the master prompt. |
 
-Removed code: the 2026-11-23 cleanup is on branch `backup-antes-da-limpeza-2026-11-23`; the modelling document and pre-`simulador/` scripts are in commit `1482a06`. A report source pointing at removed code links there on GitHub.
+`MEIA/` and `MUJOCO_LOG.TXT` were removed. The pre-restructuring state is in commit `2825615` and branch `backup-antes-reestruturacao-2026-12-16`. The 2026-11-23 cleanup is on branch `backup-antes-da-limpeza-2026-11-23`; the modelling document and pre-`flight/sim/` scripts are in commit `1482a06`. A report source pointing at removed code links there on GitHub.
 
-## OKF bundle (`relatorios/`)
+## OKF bundle (`knowledge/`)
 
 Spec: <https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/main/SPEC.md>
 
 ```
-relatorios/
+knowledge/
   index.md               root index, carries okf_version
   log.md                 update log, newest first
-  diario/                index.md + AAAA-MM-DD.md, one report per working day
-  dados/                 flight data cited by reports (no code)
+  daily/                 index.md + AAAA-MM-DD.md, one report per working day
+  flights/               versioned raw flight logs (raw/AAAA-MM-DD/, incidents, map checks)
+  data/                  flight data cited by reports (no code)
+  documents/             LaTeX documents (formation, trajectory, control-theory)
+  notebook/              Next.js study notebook
+  levitator/             levitator bench, twin, firmware, notebook sections
+  plans/                 planning documents
   references/index.md    links the per-type indexes (notebooks, plans, scripts, datasets)
 ```
 
 ### Daily report
 
-File `relatorios/diario/AAAA-MM-DD.md`. Body in Portuguese, headings in order: `# Feito`, `# Resultados`, `# Pendências e dúvidas`, `# Próximo dia`.
+File `knowledge/daily/AAAA-MM-DD.md`. Body in Portuguese, headings in order: `# Feito`, `# Resultados`, `# Pendências e dúvidas`, `# Próximo dia`.
 
 ```yaml
 type: Relatório Diário
@@ -71,19 +76,19 @@ sources:
 
 - ISO 8601 UTC, from `date -u +%Y-%m-%dT%H:%M:%SZ`; never guessed.
 - Concept files: `date` and `last_updated` in frontmatter; every edit sets `last_updated` and `generated.at` to the same instant.
-- `index.md` and `log.md` have no frontmatter; last line is `_Created: AAAA-MM-DD · Last updated: AAAA-MM-DDTHH:MM:SSZ_`, refreshed on every edit. Exception: root `relatorios/index.md` keeps `okf_version`, `date`, `last_updated` in frontmatter.
+- `index.md` and `log.md` have no frontmatter; last line is `_Created: AAAA-MM-DD · Last updated: AAAA-MM-DDTHH:MM:SSZ_`, refreshed on every edit. Exception: root `knowledge/index.md` keeps `okf_version`, `date`, `last_updated` in frontmatter.
 
 ### Indexes
 
 - English, one bullet per file: `* [Title](relative-path) - one-line description`.
-- One index per file type. New type: create `relatorios/references/<type>/index.md` and link it from `relatorios/index.md` and `relatorios/references/index.md`.
-- A new notebook section also needs its line in `caderno/content/cadernos.ts`, with the same title as the section heading.
+- One index per file type. New type: create `knowledge/references/<type>/index.md` and link it from `knowledge/index.md` and `knowledge/references/index.md`.
+- A new notebook section also needs its line in `knowledge/notebook/content/cadernos.ts`, with the same title as the section heading.
 
 ### Checklist after writing or editing a report
 
 1. Frontmatter complete; `last_updated` and `generated.at` refreshed.
-2. Bullet in `relatorios/diario/index.md`; its last-updated line refreshed.
-3. Entry at the top of today's heading in `relatorios/log.md` (`* **Creation**: ...` or `* **Update**: ...`); its last-updated line refreshed.
+2. Bullet in `knowledge/daily/index.md`; its last-updated line refreshed.
+3. Entry at the top of today's heading in `knowledge/log.md` (`* **Creation**: ...` or `* **Update**: ...`); its last-updated line refreshed.
 4. Every footnote label matches a `sources[].id`.
 
 ## Article (`artigo/`)
@@ -93,11 +98,11 @@ sources:
 
 ## Numbers
 
-- A value enters a report or the article only after code in `simulador/` (or a script indexed in `relatorios/references/scripts/`) recomputes it.
+- A value enters a report or the article only after code in `flight/sim/` (or a script indexed in `knowledge/references/scripts/`) recomputes it.
 - A parameter not measured on the bench is a course example value, never data (`K = 1`, `τ = 1 s`).
 
 ## Do not
 
-- Delete or move `caderno/`, the plan or the backlog; reports cite them.
+- Delete or move `knowledge/notebook/`, the plan or the backlog; reports cite them.
 - Write LaTeX build files into the project; use `-outdir` outside it.
-- Duplicate drone constants or the CrazySim loop: import them from `simulador/`.
+- Duplicate drone constants or the CrazySim loop: import them from `flight/sim/`.

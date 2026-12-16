@@ -1,10 +1,14 @@
 {
   "discovery": {
     "ignoreGlobs": [
-      "caderno/.next/**",
-      "crazysim/**",
+      "knowledge/notebook/.next/**",
+      "knowledge/notebook/node_modules/**",
+      "knowledge/flights/raw/**",
+      "knowledge/data/**",
       "out/**",
-      ".ruff_cache/**"
+      "crazysim/**",
+      ".ruff_cache/**",
+      "**/target/**"
     ],
     "useGitignore": true
   }

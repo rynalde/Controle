@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "levitador/gemeo/**"
+      - "knowledge/levitator/twin/**"
+      - "flight/panel/vendor/xattr/**"
       - ".github/workflows/gemeo-windows.yml"
 
 jobs:
@@ -21,7 +22,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: levitador/gemeo
+          workspaces: knowledge/levitator/twin
 
       - name: MuJoCo (release oficial para Windows)
         shell: pwsh
@@ -38,19 +39,19 @@ jobs:
           "$env:RUNNER_TEMP\mujoco\bin" | Out-File $env:GITHUB_PATH -Append
 
       - name: Testes
-        run: cargo test --release --manifest-path levitador/gemeo/Cargo.toml
+        run: cargo test --release --manifest-path knowledge/levitator/twin/Cargo.toml
 
       - name: Build
-        run: cargo build --release --manifest-path levitador/gemeo/Cargo.toml
+        run: cargo build --release --manifest-path knowledge/levitator/twin/Cargo.toml
 
       - name: Pacote
         shell: pwsh
         run: |
           $p = "gemeo-windows-x86_64"
           New-Item -ItemType Directory $p | Out-Null
-          Copy-Item levitador/gemeo/target/release/gemeo.exe $p
+          Copy-Item knowledge/levitator/twin/target/release/gemeo.exe $p
           Copy-Item "$env:MUJOCO_DIR\bin\mujoco.dll" $p
-          Copy-Item levitador/gemeo/levitador.xml $p
+          Copy-Item knowledge/levitator/twin/levitador.xml $p
 
       - uses: actions/upload-artifact@v4
         with:
